@@ -4,7 +4,7 @@ import {addressSummarySections,renderAddressPlan,type AiSummary} from '../src/li
 import {practicalEvidence,verifiedWalkingGroups} from '../src/lib/practical-evidence.server';
 import type {SummaryRequest} from '../src/lib/ai-summary';
 import type {TransitRoutes} from '../src/lib/transit';
-import type {WalkingRoute} from '../src/lib/tmap';
+import type {WalkingRoute} from '../src/lib/kakao-route';
 import type {NoiseResult} from '../src/lib/noise';
 
 test('MOCK noise uses nearest coordinates within 1km and never relabels 22h rail measurements',async()=>{
@@ -19,7 +19,7 @@ test('MOCK noise uses nearest coordinates within 1km and never relabels 22h rail
 });
 
 test('MOCK verified walking buckets use seconds, deduplicate categories and exclude expired cache',()=>{
-  const walk=(seconds:number,expired=false):WalkingRoute=>({provider:'tmap',status:'ok',seconds,distanceMeters:100,fetchedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+(expired?-1000:60000)).toISOString()});
+  const walk=(seconds:number,expired=false):WalkingRoute=>({provider:'kakao',status:'ok',seconds,distanceMeters:100,fetchedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+(expired?-1000:60000)).toISOString()});
   const groups=verifiedWalkingGroups([{label:'편의점',walks:[walk(300),walk(600)]},{label:'약국',walks:[walk(600)]},{label:'세탁소',walks:[walk(601)]},{label:'카페',walks:[walk(60,true),null]}]);
   expect(groups.map(g=>g.entries.map(e=>e.label))).toEqual([['편의점'],['약국'],['세탁소']]);
 });
@@ -47,7 +47,7 @@ test('seven cards reject invented facts and keep contract checks short',()=>{
 
 test('LIVE three Seoul addresses: grounded seven cards, no additional routing, responsive readability',async({page},info)=>{
   test.setTimeout(300000);const report:unknown[]=[];let routes=0;
-  page.on('request',r=>{if(/\/api\/(tmap\/(walk|routes)|transit\/routes)/.test(r.url()))routes++;});
+  page.on('request',r=>{if(/\/api\/(routes\/(walk|transit)|transit\/routes)/.test(r.url()))routes++;});
   for(const [index,q] of ['서울 중구 세종대로 110','서울 마포구 와우산로 94','서울 송파구 올림픽로 300'].entries()){
     await page.setViewportSize(index===1?{width:390,height:844}:{width:1440,height:1000});
     await page.emulateMedia({colorScheme:index===1?'dark':'light'});

@@ -2,6 +2,7 @@
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {usePathname} from 'next/navigation';
 import {useApp} from './app-provider';
+import {isWorkspacePath} from '@/lib/workspace';
 import {facilityPrefix,selectedIdFor,useSelection} from './selection-provider';
 import {isFacilityCategory,nearestFacilities,type FacilityCategory,type FacilityPlace,type FacilityResponse} from '@/lib/facilities';
 type CategoryState={status:'loading'|'success'|'error';response?:FacilityResponse;error?:string};
@@ -16,7 +17,7 @@ export function FacilitiesProvider({children}:{children:ReactNode}){
   const lat=selected?.source==='kakao'?selected.coordinates?.lat:undefined,lng=selected?.source==='kakao'?selected.coordinates?.lng:undefined;
   const available=lat!==undefined&&lng!==undefined;const key=available?`${selected!.id}|${lat}|${lng}|${data.radius}`:'';
   const layerKey=data.layers.filter(isFacilityCategory).sort().join(',');
-  const active=pathname==='/'||pathname==='/explore';
+  const active=isWorkspacePath(pathname);
   useEffect(()=>{
     if(!ready||!available||!active)return;
     const controller=new AbortController();const enabled=layerKey.split(',').filter(isFacilityCategory);

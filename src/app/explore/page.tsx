@@ -1,2 +1,2 @@
-import {DesignScreen} from '@/components/design-screen';
-export default function Explore(){return <DesignScreen page="explore"/>;}
+import {MainScreen} from '@/components/main-screen';
+export default function Explore(){return <MainScreen initialView="life"/>;}

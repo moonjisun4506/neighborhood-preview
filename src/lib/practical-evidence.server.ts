@@ -3,31 +3,31 @@ import {nearestFacilities,type FacilityResponse} from './facilities';
 import type {Evidence,SummaryRequest} from './ai-summary';
 import type {TransitNearby,TransitRoutes} from './transit';
 import {monthlyTransportCost} from './transit';
-import {peekTmap} from './tmap.server';
-import {tmapFresh,type WalkingRoute} from './tmap';
+import {kakaoWalking} from './kakao-route.server';
+import {routeFresh,type WalkingRoute} from './kakao-route';
 import {noisePointsWithinRadius,type NoiseResult} from './noise';
 import type {RentResult} from './rent';
 
 export function verifiedWalkingGroups(groups:{label:string;walks:(WalkingRoute|null)[]}[]){
   const buckets=[{limit:300,label:'도보 5분 이내'},{limit:600,label:'도보 5분 초과 10분 이내'},{limit:Infinity,label:'도보 10분 초과'}];
   return buckets.map((bucket,i)=>({...bucket,entries:groups.flatMap(g=>{
-    const best=g.walks.filter((w):w is WalkingRoute=>!!w&&w.status==='ok'&&tmapFresh(w)&&w.seconds!==null).sort((a,b)=>a.seconds!-b.seconds!)[0];
+    const best=g.walks.filter((w):w is WalkingRoute=>!!w&&w.status==='ok'&&routeFresh(w)&&w.seconds!==null).sort((a,b)=>a.seconds!-b.seconds!)[0];
     return best&&best.seconds!<=bucket.limit&&(!i||best.seconds!>buckets[i-1].limit)?[{label:g.label,walk:best}]:[];
   })}));
 }
 
-// Read-only: a summary never initiates a pedestrian or transit routing request.
+// 카카오 도보 경로는 저장하지 않으므로 요약할 때 실시간으로 확인한다. 종류별 가장 가까운 1곳과 정류장·역 1곳씩만 조회한다.
 export async function practicalEvidence(input:SummaryRequest,address:AddressRecord,facilities:{label:string;data?:FacilityResponse}[],nearby:TransitNearby|null,routes:TransitRoutes|null,noise?:NoiseResult,rent?:RentResult):Promise<Omit<Evidence,'id'>[]>{
   const facts:Omit<Evidence,'id'>[]=[];
   const add=(section:Evidence['section'],text:string,source:string,expiresAt?:string)=>facts.push({section,text,source:'주소 카드 · '+source,...(expiresAt?{expiresAt}:{})});
   const origin=address.coordinates!;
-  const walking=async(destination:Coordinates)=>{try{const hit=await peekTmap<WalkingRoute>('walk',origin,destination);return hit?.value.status==='ok'&&tmapFresh(hit.value)&&hit.value.seconds!==null?hit.value:null;}catch{return null;}};
-  const groups=await Promise.all(facilities.map(async f=>{const places=f.data?nearestFacilities(origin,f.data.places,f.data.category,input.radius):[];return {...f,places,walks:await Promise.all(places.map(p=>walking(p.coordinates)))};}));
+  const walking=async(destination:Coordinates)=>{try{const walk=await kakaoWalking(origin,destination);return walk.status==='ok'&&walk.seconds!==null?walk:null;}catch{return null;}};
+  const groups=await Promise.all(facilities.map(async f=>{const places=f.data?nearestFacilities(origin,f.data.places,f.data.category,input.radius):[];return {...f,places,walks:await Promise.all(places.map((p,i)=>i===0?walking(p.coordinates):Promise.resolve(null)))};}));
   for(const bucket of verifiedWalkingGroups(groups)){
     const {entries}=bucket;
     if(entries.length){
       const provenance=entries.map(e=>{const group=groups.find(g=>g.label===e.label)!;const place=group.places[group.walks.indexOf(e.walk)];return `${place.name}: ${e.walk.seconds}초${e.walk.distanceMeters===null?'':', 도보 '+e.walk.distanceMeters+'m'} (${e.walk.fetchedAt} 조회)`;}).join(' · ');
-      add('facilities',`${bucket.label}에 ${entries.map(e=>e.label).join(', ')}이 있어 일상 용무를 볼 때 이용할 수 있습니다.`,'카카오 실제 시설 · TMAP 확인된 도보 경로 · '+provenance,entries.map(e=>e.walk.expiresAt).sort()[0]);
+      add('facilities',`${bucket.label}에 ${entries.map(e=>e.label).join(', ')}이 있어 일상 용무를 볼 때 이용할 수 있습니다.`,'카카오 실제 시설 · 카카오 확인된 도보 경로 · '+provenance,entries.map(e=>e.walk.expiresAt).sort()[0]);
     }
   }
   const unverified=groups.filter(g=>g.places.length&&!g.walks.some(Boolean));
@@ -41,7 +41,7 @@ export async function practicalEvidence(input:SummaryRequest,address:AddressReco
   for(const kind of ['subway','bus'] as const){
     const station=nearby?.stations.filter(s=>s.kind===kind).sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];if(!station)continue;
     const walk=await walking(station.coordinates);
-    add('accessibility',`가장 가까운 조회 ${kind==='subway'?'지하철역':'버스정류장'}은 ${station.name}이며, ${walk?`도보 약 ${Math.ceil(walk.seconds!/60)}분`:`직선 약 ${Math.round(station.distanceMeters)}m`}입니다.${kind==='subway'?' 역 대표 좌표 기준으로, 실제 출입구까지의 동선과는 다를 수 있습니다.':''}`,walk?'공식 정류장 위치 · TMAP 확인된 도보 경로':station.source??'공식 정류장 조회',walk?.expiresAt);
+    add('accessibility',`가장 가까운 조회 ${kind==='subway'?'지하철역':'버스정류장'}은 ${station.name}이며, ${walk?`도보 약 ${Math.ceil(walk.seconds!/60)}분`:`직선 약 ${Math.round(station.distanceMeters)}m`}입니다.${kind==='subway'?' 역 대표 좌표 기준으로, 실제 출입구까지의 동선과는 다를 수 있습니다.':''}`,walk?'공식 정류장 위치 · 카카오 확인된 도보 경로':station.source??'공식 정류장 조회',walk?.expiresAt);
   }
   if(!facts.some(f=>f.section==='accessibility'))add('accessibility','주변 지하철역·버스정류장 정보는 미확인입니다.','교통 접근성 미확인');
   const calc=input.monthlyCalculation;
@@ -50,9 +50,9 @@ export async function practicalEvidence(input:SummaryRequest,address:AddressReco
   const back=eligible?routes?.inbound.paths.find(p=>p.id===calc.inboundId):undefined;
   if(out&&input.destination){
     const lines=out.legs.filter(l=>l.mode!=='walk').map(l=>l.lines.join(' 또는 ')).filter(Boolean);
-    add('commute',`등록한 ${input.destination.label||input.destination.address}까지 ${out.minutes===null?'소요 시간은 미확인이며':'대중교통으로 약 '+out.minutes+'분이며'}, ${lines.length?lines.join(' → ')+'을 이용하는 경로입니다':'이용 노선은 미확인입니다'}.${out.transfers===null?'':' 환승은 '+out.transfers+'회입니다.'}`,`${routes!.provider==='tmap'?'TMAP':'ODsay'} 실제 경로`,routes?.expiresAt);
+    add('commute',`등록한 ${input.destination.label||input.destination.address}까지 ${out.minutes===null?'소요 시간은 미확인이며':'대중교통으로 약 '+out.minutes+'분이며'}, ${lines.length?lines.join(' → ')+'을 이용하는 경로입니다':'이용 노선은 미확인입니다'}.${out.transfers===null?'':' 환승은 '+out.transfers+'회입니다.'}`,`${routes!.provider==='kakao'?'카카오':'ODsay'} 실제 경로`,routes?.expiresAt);
     const cost=eligible?monthlyTransportCost(out.fare,back?.fare??null,input.days,true):null;
-    if(cost!==null)add('commute',`계산하신 월 ${input.days}일 왕복 기준 예상 교통비는 ${cost.toLocaleString('ko-KR')}원입니다. 실제 조회 요금 (${out.fare}원 + ${back!.fare}원) × ${input.days}일 기준입니다.`,`${routes!.provider==='tmap'?'TMAP':'ODsay'} 실제 왕복 요금 · 사용자 계산`,routes?.expiresAt);
+    if(cost!==null)add('commute',`계산하신 월 ${input.days}일 왕복 기준 예상 교통비는 ${cost.toLocaleString('ko-KR')}원입니다. 실제 조회 요금 (${out.fare}원 + ${back!.fare}원) × ${input.days}일 기준입니다.`,`${routes!.provider==='kakao'?'카카오':'ODsay'} 실제 왕복 요금 · 사용자 계산`,routes?.expiresAt);
     else add('commute','월 교통비는 실제 왕복 요금과 사용자가 계산한 이용 일수가 확인되어야 표시합니다.','월 교통비 미확인');
   }else add('commute','등록 목적지까지의 경로는 미확인입니다. 교통 탭에서 직접 경로를 조회해 주세요.','목적지 경로 미확인');
   const point=noisePointsWithinRadius(origin,noise?.points??[])[0];

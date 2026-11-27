@@ -1,20 +1,34 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
-import {useApp} from './app-provider';
-import {housingTypes,rentMonths,type HousingType,type RentResult} from '@/lib/rent';
-export function RentPanel(){const {selected}=useApp();return <RentForm key={selected?.id??'none'} lat={selected?.source==='kakao'?selected.coordinates?.lat:undefined} lng={selected?.source==='kakao'?selected.coordinates?.lng:undefined}/>;}
-function RentForm({lat,lng}:{lat?:number;lng?:number}){
-  const [type,setType]=useState<HousingType>('sh'),[month,setMonth]=useState(()=>rentMonths()[0]),[min,setMin]=useState('0'),[max,setMax]=useState('');
-  const [result,setResult]=useState<RentResult|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false);const controller=useRef<AbortController|null>(null);
-  useEffect(()=>{controller.current?.abort();setResult(null);setError('');setLoading(false);return()=>controller.current?.abort();},[lat,lng,type,month,min,max]);
-  const money=(value:number|null)=>value===null?'정보 없음':`${value.toLocaleString('ko-KR',{maximumFractionDigits:1})}만원`;
-  async function query(event:React.FormEvent){event.preventDefault();controller.current?.abort();const request=new AbortController();controller.current=request;setLoading(true);setError('');setResult(null);
-    try{const params=new URLSearchParams({lat:String(lat),lng:String(lng),type,month,minDeposit:min,maxDeposit:max});const response=await fetch(`/api/rent?${params}`,{signal:request.signal});const body=await response.json();if(!response.ok)throw new Error(body.error??'월세 자료를 조회하지 못했습니다.');if(!request.signal.aborted)setResult(body);}
-    catch(e){if(!request.signal.aborted)setError(e instanceof Error?e.message:'실거래 조회에 실패했습니다.');}finally{if(!request.signal.aborted)setLoading(false);}
-  }
-  return <section className="rent-panel" aria-label="지역 월세 실거래 참고 통계"><h3>지역 월세 실거래 참고 통계</h3><p>선택 주소가 속한 시·군·구 전체 통계입니다. 개별 집의 실제 월세나 지도 반경 내 시세가 아닙니다.</p>
-    <form onSubmit={query}><div className="rent-fields"><label>주택 유형<select value={type} onChange={e=>setType(e.target.value as HousingType)}>{Object.entries(housingTypes).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label>계약월<select aria-label="월세 기준 계약월" value={month} onChange={e=>setMonth(e.target.value)}>{rentMonths().map(m=><option key={m} value={m}>{m.slice(0,4)}년 {m.slice(4)}월</option>)}</select></label><label>최소 보증금 (만원)<input type="number" min="0" step="1" required value={min} onChange={e=>setMin(e.target.value)}/></label><label>최대 보증금 (만원)<input type="number" min={min||0} step="1" placeholder="상한 없음" value={max} onChange={e=>setMax(e.target.value)}/></label></div><button className="ui-button selected" type="submit" disabled={lat===undefined||lng===undefined||loading}>{loading?'실거래 조회 중…':'월세 통계 조회'}</button></form>
-    {lat===undefined&&<p>실제 주소를 검색·선택하면 조회할 수 있습니다.</p>}<div aria-live="polite">{error&&<p role="alert">{error} 조건을 확인한 후 다시 조회해 주세요.</p>}{result&&<><p><strong>{result.region.name}</strong> · 지역코드 {result.region.code}<br/>{result.month.slice(0,4)}년 {result.month.slice(4)}월 계약 · {housingTypes[result.type]}</p><p>보증금 {money(result.minDeposit)} 이상{result.maxDeposit===null?' · 상한 없음':` ~ ${money(result.maxDeposit)} 이하`}</p><p>조건에 맞는 월세 거래 <strong>{result.statistics.count}건</strong></p>{result.statistics.count===0?<p>해당 조건의 월세 거래가 없습니다. 평균·중앙값은 정보 없음입니다.</p>:<><dl className="rent-metrics"><div><dt>월세 중앙값</dt><dd>{money(result.statistics.medianRent)}</dd></div><div><dt>평균 월세</dt><dd>{money(result.statistics.meanRent)}</dd></div><div><dt>보증금 중앙값</dt><dd>{money(result.statistics.medianDeposit)}</dd></div></dl>{result.statistics.smallSample&&<p className="rent-warning">표본 부족: 5건 미만입니다. 소수 거래의 참고값이며 지역을 대표하지 않습니다.</p>}</>}<p className="field-help">전체 전월세 응답 {result.fetchedCount.toLocaleString()}건 중 월세가 0인 전세와 조건 밖 거래를 제외합니다.{result.excludedCount>0&&` 필수 금액·지역·계약일 확인 불가 ${result.excludedCount}건도 제외했습니다.`}<br/>조회 시각: {new Date(result.retrievedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} (한국 시간)</p></>}</div>
-    <p className="field-help">출처: 국토교통부 전월세 실거래 자료. 금액 단위는 만원이며 보증금을 월세로 환산하지 않습니다. 면적·층·계약 조건이 다른 거래가 섞여 있고 신고 지연·정정에 따라 달라질 수 있습니다. 최근 완료 월 24개월 중 한 달을 조회합니다.</p>
+import {useRent} from './rent-provider';
+import {housingTypes,rentMonths,type HousingType} from '@/lib/rent';
+const money=(value:number|null)=>value===null?'정보 없음':`${value.toLocaleString('ko-KR',{maximumFractionDigits:1})}만원`;
+/** 월세 상세: 조건 고르기(주택 유형·계약월·보증금) + 결과. 조건은 rent-provider가 들고 있어 동네정보 칸과 같은 값을 본다. */
+export function RentPanel(){
+  const {conditions,setConditions,state,available,query}=useRent();const result=state?.status==='done'?state.result:undefined;
+  const set=(patch:Partial<typeof conditions>)=>setConditions({...conditions,...patch});
+  return <section className="rent-panel zip-rent" aria-label="지역 월세 실거래 참고 통계">
+    <form className="rent-filter" onSubmit={e=>{e.preventDefault();query();}}>
+      <div className="rent-type-seg" role="group" aria-label="주택 유형">{(Object.entries(housingTypes) as [HousingType,string][]).map(([id,label])=><button key={id} type="button" className="mode-btn" aria-pressed={conditions.type===id} onClick={()=>set({type:id})}>{label}</button>)}</div>
+      <div className="rent-fields">
+        <label>계약월<select aria-label="월세 기준 계약월" value={conditions.month} onChange={e=>set({month:e.target.value})}>{rentMonths().map(m=><option key={m} value={m}>{m.slice(0,4)}년 {m.slice(4)}월</option>)}</select></label>
+        <label>최소 보증금 (만원)<input type="number" min="0" step="1" required value={conditions.min} onChange={e=>set({min:e.target.value})}/></label>
+        <label>최대 보증금 (만원)<input type="number" min={conditions.min||0} step="1" placeholder="상한 없음" value={conditions.max} onChange={e=>set({max:e.target.value})}/></label>
+      </div>
+      <button className="btn btn-primary btn-small" type="submit" disabled={!available||state?.status==='loading'}>{state?.status==='loading'?'실거래 조회 중…':'이 조건으로 월세 통계 조회'}</button>
+    </form>
+    {!available&&<p className="hint">실제 주소를 검색·선택하면 조회할 수 있습니다.</p>}
+    <div aria-live="polite">
+      {!state&&available&&<p className="hint">조건을 고른 뒤 조회를 눌러 주세요.</p>}
+      {state?.status==='error'&&<p role="alert" className="stat-warn">{state.error} 조건을 확인한 후 다시 조회해 주세요.</p>}
+      {result&&<div className="rent-detail">
+        <p className="rent-basis">{result.region.name} · {result.month.slice(0,4)}년 {result.month.slice(4)}월 계약 · {housingTypes[result.type]}</p>
+        <p className="rent-say">{result.statistics.count===0?'이 조건의 월세 거래가 없어요.':`월세 중앙값 ${money(result.statistics.medianRent)} · 거래 ${result.statistics.count}건`}</p>
+        <p className="rent-meta">보증금 {money(result.minDeposit)} 이상{result.maxDeposit===null?' · 상한 없음':` ~ ${money(result.maxDeposit)} 이하`} · 지역코드 {result.region.code}</p>
+        {result.statistics.count>0&&<dl className="rent-grid rent-metrics"><div className="rent-cell"><dt className="kpi-label">월세 중앙값</dt><dd className="kpi-value">{money(result.statistics.medianRent)}</dd></div><div className="rent-cell"><dt className="kpi-label">평균 월세</dt><dd className="kpi-value">{money(result.statistics.meanRent)}</dd></div><div className="rent-cell"><dt className="kpi-label">보증금 중앙값</dt><dd className="kpi-value">{money(result.statistics.medianDeposit)}</dd></div><div className="rent-cell"><dt className="kpi-label">조건에 맞는 거래</dt><dd className="kpi-value">{result.statistics.count}건</dd></div></dl>}
+        {result.statistics.smallSample&&<p className="stat-warn rent-warning">표본 부족: 5건 미만입니다. 소수 거래의 참고값이며 지역을 대표하지 않습니다.</p>}
+        <p className="hint">전체 전월세 응답 {result.fetchedCount.toLocaleString()}건 중 월세가 0인 전세와 조건 밖 거래를 제외합니다.{result.excludedCount>0&&` 필수 금액·지역·계약일 확인 불가 ${result.excludedCount}건도 제외했습니다.`} 조회 시각: {new Date(result.retrievedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} (한국 시간)</p>
+      </div>}
+    </div>
+    <p className="hint">출처: 국토교통부 전월세 실거래 자료. 선택 주소가 속한 시·군·구 전체 통계이며 개별 집의 실제 월세나 지도 반경 내 시세가 아닙니다. 금액 단위는 만원이며 보증금을 월세로 환산하지 않습니다. 최근 완료 월 24개월 중 한 달을 조회합니다.</p>
   </section>;
 }

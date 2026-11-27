@@ -1,2 +1,2 @@
-import {DesignScreen} from '@/components/design-screen';
-export default function Summary(){return <DesignScreen page="summary"/>;}
+import {MainScreen} from '@/components/main-screen';
+export default function Summary(){return <MainScreen initialView="ai"/>;}

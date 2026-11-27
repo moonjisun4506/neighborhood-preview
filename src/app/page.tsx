@@ -1,2 +1,2 @@
-import {DesignScreen} from '@/components/design-screen';
-export default function Home(){return <DesignScreen page="home"/>;}
+import {MainScreen} from '@/components/main-screen';
+export default function Home(){return <MainScreen/>;}
