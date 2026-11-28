@@ -1749,3 +1749,34 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .comparison-tray .ui-button.selected { background: var(--ink); color: var(--surface); border: 2px solid var(--ink); }
 .saved-page { margin-left: 12px; margin-right: 12px; }
 @media (min-width: 1124px) { .saved-page { margin-left: auto; margin-right: auto; } }
+
+/* 내 조건 · 쉬운 AI 요약 */
+.wish-chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.wish-chip { display: inline-block; padding: 0 8px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11.5px; font-weight: 800; line-height: 20px; }
+.wish-line { margin: 6px 0 0; font-size: 12.5px; font-weight: 700; }
+.wish-box h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; font-weight: 900; }
+.detail-body .wish-box { margin: 8px 0; padding: 10px; background: var(--bg); border: 1.5px dashed var(--ink); border-radius: 12px; }
+.wishes-editor { display: grid; gap: 6px; margin-top: 6px; }
+.wishes-editor .row-form input { min-height: 36px; font-size: 13px; }
+.wishes-editor .message { margin: 0; font-size: 12px; }
+.wishes-editor .hint { margin: 0; font-size: 11px; }
+.wish-picker { display: grid; gap: 6px; }
+.map-subs.wrap { flex-wrap: wrap; overflow: visible; }
+.wish-rent { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; }
+.wish-rent input { width: 90px; min-height: 30px; padding: 2px 8px; border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); }
+.friendly-summary { display: grid; gap: 8px; margin-top: 8px; }
+.friendly-part { padding: 10px 12px; background: var(--surface); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 2px 0 var(--ink); }
+.friendly-part h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13.5px; font-weight: 900; }
+.friendly-part p { margin: 0; font-size: 13.5px; line-height: 1.65; }
+.friendly-part.is-headline { background: var(--ink); color: var(--surface); }
+.friendly-part.is-headline h3, .detail-body .friendly-part.is-headline h3 { color: var(--surface); }
+.fallback-note { color: var(--muted); font-size: 11px; }
+.friendly-part.is-headline .fallback-note { color: var(--line); }
+.friendly-evidence .evidence-group h4 { margin: 8px 0 2px; }
+.friendly-evidence ul { margin: 0; padding-left: 16px; list-style: disc; font-size: 12.5px; }
+.friendly-evidence li small { color: var(--muted); }
+.detail-body .friendly-part.is-headline p, .friendly-part.is-headline p { color: var(--surface); }
+.note-body .cand-box { min-width: 0; overflow-wrap: anywhere; }
+.note-body .wish-form, .wishes-editor .wish-form { flex-wrap: wrap; }
+.note-body .wish-form input { flex: 1 1 100%; }
+.note-body .wish-form .btn { flex: 1 1 auto; }

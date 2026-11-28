@@ -12,10 +12,13 @@ import {practicalEvidence} from './practical-evidence.server';
 import {kakaoRoutes} from './kakao-route.server';
 import {nearbyStations} from './nearby-stations.server';
 import {nearbyKindFact} from './nearby-stations';
+import {validWishes} from './wishes';
+import {easyFacts,monthlyFor} from './friendly-summary.server';
 export function validateSummaryRequest(value:unknown):value is SummaryRequest{
   if(!value||typeof value!=='object')return false;const v=value as SummaryRequest;
   const calculation=v.monthlyCalculation;
   if(calculation!==undefined&&(!calculation||typeof calculation!=='object'||!['addressId','destinationId','outboundId','inboundId'].every(k=>typeof (calculation as Record<string,unknown>)[k]==='string'&&String((calculation as Record<string,unknown>)[k]).length<=200)||!Number.isInteger(calculation.days)||calculation.days!==v.days))return false;
+  if(v.wishes!==undefined&&!validWishes(v.wishes))return false;
   return Array.isArray(v.addresses)&&v.addresses.length>=1&&v.addresses.length<=3&&new Set(v.addresses.map(a=>a?.id)).size===v.addresses.length&&v.addresses.every(a=>validAddress(a)&&a.source==='kakao'&&validCoordinates(a.coordinates))&&[300,500,1000].includes(v.radius)&&(v.destination===null||(validAddress(v.destination)&&v.destination.source==='kakao'&&validCoordinates(v.destination.coordinates)))&&Number.isInteger(v.days)&&v.days>=0&&v.days<=31&&typeof v.roundTrip==='boolean'&&rentMonths().includes(v.month)&&Object.hasOwn(housingTypes,v.type)&&Number.isSafeInteger(v.min)&&v.min>=0&&(v.max===null||(Number.isSafeInteger(v.max)&&v.max>=v.min))&&Array.isArray(v.transit)&&v.transit.length<=3;
 }
 function same(a:unknown,b:{lat:number;lng:number}){return validCoordinates(a)&&Math.abs(a.lat-b.lat)<1e-7&&Math.abs(a.lng-b.lng)<1e-7;}
@@ -42,7 +45,6 @@ async function publicData(input:SummaryRequest,index:number):Promise<PublicData>
   const data={facilities,rent};if(cache.size>=40)cache.delete(cache.keys().next().value!);cache.set(key,{until:Date.now()+3*60*1000,data});return data;
 }
 export async function collectEvidence(input:SummaryRequest){
-  const routeExpiry:string[]=[];
   const evidence:Evidence[]=[];const add=(section:SectionKey,text:string,source:string)=>{evidence.push({id:`e${evidence.length+1}`,section,text,source});};
   const all:PublicData[]=[];
   for(let i=0;i<input.addresses.length;i++){
@@ -54,7 +56,7 @@ export async function collectEvidence(input:SummaryRequest){
       const nearest=f.data.places[0];add('facilities',`${prefix}${f.label} 조회 ${f.data.places.length}곳${f.data.limited||f.data.warning?'(일부 결과)':''}.${nearest?` 가장 가까운 조회 장소는 ${nearest.name}, 직선 약 ${Math.round(nearest.distanceMeters)}m입니다.`:' 검색 반경 내 반환된 장소가 없습니다.'} 전체 시설 수·도보 거리·영업 여부를 보장하지 않습니다.`,'카카오 실제 시설 조회');
       if(nearest)add('benefits',`${prefix}조회된 ${f.label} 위치(${nearest.name}, 직선 약 ${Math.round(nearest.distanceMeters)}m)는 일상 동선을 확인할 때 참고할 수 있습니다. 실제 보행 경로와 운영시간은 별도 확인이 필요합니다.`,'카카오 실제 시설 조회·확인 안내');
     }
-    const submitted=input.transit.find(t=>t?.addressId===address.id),nearby=submitted?.nearby?.provider==='public'&&same(submitted.nearby.origin,address.coordinates!)&&submitted.nearby.radius===input.radius?await nearbyStations(address.coordinates!,input.radius):cleanNearby(submitted?.nearby??null,address.coordinates!,input.radius),routes=submitted?.routes?.provider==='kakao'&&input.destination?.coordinates?await kakaoRoutes(address.coordinates!,input.destination.coordinates).catch(()=>null):cleanRoutes(submitted?.routes??null,address.coordinates!,input.destination);if(routes?.provider==='kakao'&&routes.expiresAt)routeExpiry.push(routes.expiresAt);
+    const submitted=input.transit.find(t=>t?.addressId===address.id),nearby=submitted?.nearby?.provider==='public'&&same(submitted.nearby.origin,address.coordinates!)&&submitted.nearby.radius===input.radius?await nearbyStations(address.coordinates!,input.radius):cleanNearby(submitted?.nearby??null,address.coordinates!,input.radius),routes=submitted?.routes?.provider==='kakao'&&input.destination?.coordinates?await kakaoRoutes(address.coordinates!,input.destination.coordinates).catch(()=>null):cleanRoutes(submitted?.routes??null,address.coordinates!,input.destination);
     if(nearby)for(const kind of ['bus','subway'] as const){const fact=nearbyKindFact(nearby,kind);add('transit',prefix+fact.text,fact.source);}else add('transit',`${prefix}주변 버스정류장·지하철역 정보 없음. 조회 실패·미조회 또는 오래된 자료이므로 추가 확인이 필요합니다.`,'교통 자료 미확인');
     const fastest=(paths:TransitRoutes['outbound']['paths'])=>[...paths].filter(p=>p.minutes!==null).sort((a,b)=>a.minutes!-b.minutes!)[0],out=fastest(routes?.outbound.paths??[]),back=fastest(routes?.inbound.paths??[]);
     if(out){add('transit',`${prefix}등록 목적지 ${input.destination!.address}까지 제공된 가는 편 경로 중 최단 ${out.minutes}분입니다. 실제 운행·대기 시간은 달라질 수 있습니다.`,`${routes?.provider==='kakao'?'카카오':'ODsay'} 경로 응답·조회 자료`);const cost=input.monthlyCalculation?.addressId===address.id&&input.monthlyCalculation.destinationId===input.destination?.id&&input.monthlyCalculation.days===input.days&&input.monthlyCalculation.outboundId===out.id&&input.monthlyCalculation.inboundId===back?.id?monthlyTransportCost(out.fare,back?.fare??null,input.days,input.roundTrip):null;add('transit',`${prefix}월 ${input.days}일 ${input.roundTrip?'왕복':'편도'} 예상 교통비: ${cost===null?'정보 없음 · 필요한 실제 요금이 제공되지 않았습니다':cost.toLocaleString('ko-KR')+'원(제공된 요금 기준)'}.`,`${routes?.provider==='kakao'?'카카오':'ODsay'} 실제 요금·입력 일수 계산`);}
@@ -66,6 +68,8 @@ export async function collectEvidence(input:SummaryRequest){
     let noisePoint:import('./noise').NoisePoint|undefined,noiseResult:import('./noise').NoiseResult|undefined;
     try{const noise=await nearbyNoise(address.coordinates!);noiseResult=noise;noisePoint=noise.points[0];for(const point of noise.points.slice(0,2))add('checks',`${prefix}반경 1km 이내 공식 소음 측정 지점 ${point.name}(선택 주소에서 직선 약 ${Math.round(point.distanceMeters)}m)의 ${point.measuredPeriod} 자료: ${point.metrics.map(m=>`${m.label} ${m.db} dB(A)`).join(', ')}. 출처: ${point.source} (${point.sourceUrl}). 측정 지점의 과거 참고값으로, 이 집의 실제 소음·위험 등급이 아닙니다.`,'국가소음정보시스템 공식 측정자료');}catch{/* Missing or failed noise observations never become inferred noise values. */}
     if(input.addresses.length===1)for(const fact of await practicalEvidence(input,address,data.facilities,nearby,routes,noiseResult,data.rent)){add(fact.section,fact.text,fact.source);if(fact.expiresAt)evidence[evidence.length-1].expiresAt=fact.expiresAt;}
+    // 쉬운 말투 요약에 쓰는 생활 감각 숫자(조건과의 차이, 1년 환산, 하루 교통비, 소음 크기 예시)도 코드가 계산해 근거로 넘긴다.
+    if(input.addresses.length===1)for(const text of easyFacts({wishes:input.wishes,rent:data.rent,noise:noiseResult,origin:address.coordinates!,routes,monthly:monthlyFor(input,address.id,routes)}))add('easy',text,'쉬운 설명 · 코드 계산');
     let safetyConfirmed=false;
     try{
       const {result}=await safetyData(address.coordinates!),text=safetyEvidenceText(result);
@@ -81,5 +85,7 @@ export async function collectEvidence(input:SummaryRequest){
     for(let c=0;c<facilityCategories.length;c++){if(all.every(d=>d.facilities[c].data))add('facilities',`${facilityCategories[c][1]}의 같은 반경 내 조회 건수는 ${input.addresses.map((a,i)=>`${a.address} ${all[i].facilities[c].data!.places.length}곳`).join(', ')}입니다. 검색에 반환된 건수 차이이며 지역의 우열을 의미하지 않습니다.`,'카카오 동일 조건 비교');}}
   add('checks','시설 종류나 개수만으로 소음·범죄·치안·안전 수준을 판단할 수 없습니다. 소음·채광·관리 상태·보행 동선은 현장에서 직접 확인해 주세요.','계약 전 확인 안내 · 실제 환경 판정 아님');
   add('checks','시설 운영시간, 실제 통학 시간대의 배차·환승, 관리비·보증금·계약 조건은 운영기관·중개인·계약서에서 추가 확인해 주세요.','계약 전 확인 안내');
-  return evidence.map(e=>!e.expiresAt&&e.source.includes('카카오')&&e.source.includes('경로')&&routeExpiry.length?{...e,expiresAt:routeExpiry.sort()[0]}:e);
+  // 카카오 경로·도보는 저장 기한이 정해진 캐시가 아니라 요약할 때 실시간으로 확인한 값이다.
+  // 요약에 유효기간을 붙이면 저장한 요약이 숨겨지거나 정리 작업에서 지워지므로, 대신 생성 시각(generatedAt)을 조회 기준으로 표시한다.
+  return evidence.map(e=>{const {expiresAt,...fact}=e;void expiresAt;return fact;});
 }
