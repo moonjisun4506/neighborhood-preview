@@ -12,11 +12,11 @@ function AddressAi(){
   const {data,selected,storageStatus,storageBusy,cloudIds,saveAddress,update}=useApp(),transit=useTransit();
   const [type,setType]=useState('sh'),[month,setMonth]=useState(()=>rentMonths()[0]),[min,setMin]=useState('0'),[max,setMax]=useState('');
   const [summary,setSummary]=useState<AiSummary|null>(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false);const controller=useRef<AbortController|null>(null);
-  const signature=JSON.stringify([selected?.id,selected?.coordinates,data.radius,data.destinationLocation,data.commuteDays,data.commuteRoundTrip,transit.monthlyCalculation,type,month,min,max]);
+  const signature=JSON.stringify([selected?.id,selected?.coordinates,data.radius,data.destinationLocation,data.commuteDays,data.commuteRoundTrip,transit.monthlyCalculation,transit.selectedRoute,type,month,min,max]);
   useEffect(()=>{controller.current?.abort();setSummary(null);setBusy(false);setError('');setSaved(false);return()=>controller.current?.abort();},[signature]);
   async function generate(event:React.FormEvent){event.preventDefault();if(!selected)return;controller.current?.abort();const abort=new AbortController();controller.current=abort;setBusy(true);setError('');setSummary(null);setSaved(false);
     try{const routes=transit.routes?.data??null;
-      const input:SummaryRequest={monthlyCalculation:transit.monthlyCalculation,addresses:[selected],radius:data.radius,destination:data.destinationLocation,days:data.commuteDays,roundTrip:data.commuteRoundTrip,month,type,min:Number(min),max:max===''?null:Number(max),transit:[{addressId:selected.id,nearby:transit.nearby?.data??null,routes}]};
+      const input:SummaryRequest={monthlyCalculation:transit.monthlyCalculation,selectedRoute:transit.selectedRoute??undefined,addresses:[selected],radius:data.radius,destination:data.destinationLocation,days:data.commuteDays,roundTrip:data.commuteRoundTrip,month,type,min:Number(min),max:max===''?null:Number(max),transit:[{addressId:selected.id,nearby:transit.nearby?.data??null,routes}]};
       const result=await post('/api/ai/summary',input,abort.signal);if(!abort.signal.aborted)setSummary(result);
     }catch(e){if(!abort.signal.aborted)setError(e instanceof Error?e.message:'요약 생성 실패');}finally{if(!abort.signal.aborted)setBusy(false);}
   }

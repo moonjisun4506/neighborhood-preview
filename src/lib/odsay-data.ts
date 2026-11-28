@@ -32,7 +32,8 @@ export function normalizeDirection(result:RecordValue|null,emptyCode:string|null
       legs.push({mode:kind===1?'subway':kind===2?'bus':'walk',minutes:numberOrNull(sub.sectionTime),lines:[...new Set(lines)],startName:text(sub.startName),endName:text(sub.endName),direction:text(sub.way),wayCode:kind===1&&(sub.wayCode===1||sub.wayCode===2)?sub.wayCode:null,distanceMeters:numberOrNull(sub.distance),stationCount:numberOrNull(sub.stationCount),startExit:text(sub.startExitNo),endExit:text(sub.endExitNo),transferDoor:text(sub.door)});
     }
     const boardings=legs.filter(leg=>leg.mode!=='walk').length;
-    paths.push({id:`path-${index}`,minutes:numberOrNull(info.totalTime),fare:numberOrNull(info.payment),transfers:boardings?boardings-1:null,legs});
+    const walkLegs=legs.filter(leg=>leg.mode==='walk');
+    paths.push({id:`path-${index}`,walkMinutes:walkLegs.some(leg=>leg.minutes===null)?null:walkLegs.reduce((sum,leg)=>sum+(leg.minutes??0),0),minutes:numberOrNull(info.totalTime),fare:numberOrNull(info.payment),transfers:boardings?boardings-1:null,legs});
   }
   return paths.length?{status:'ok',paths}:{status:'no_route',paths:[],message:'조회된 대중교통 경로가 없습니다.'};
 }

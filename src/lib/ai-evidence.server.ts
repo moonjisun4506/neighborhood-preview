@@ -15,6 +15,8 @@ import {nearbyKindFact} from './nearby-stations';
 export function validateSummaryRequest(value:unknown):value is SummaryRequest{
   if(!value||typeof value!=='object')return false;const v=value as SummaryRequest;
   const calculation=v.monthlyCalculation;
+  const route=v.selectedRoute;
+  if(route!==undefined&&(!route||typeof route!=='object'||!['addressId','destinationId'].every(k=>typeof (route as Record<string,unknown>)[k]==='string')||!['outboundId','inboundId'].every(k=>{const x=(route as Record<string,unknown>)[k];return x===null||typeof x==='string'&&x.length<=200;})))return false;
   if(calculation!==undefined&&(!calculation||typeof calculation!=='object'||!['addressId','destinationId','outboundId','inboundId'].every(k=>typeof (calculation as Record<string,unknown>)[k]==='string'&&String((calculation as Record<string,unknown>)[k]).length<=200)||!Number.isInteger(calculation.days)||calculation.days!==v.days))return false;
   return Array.isArray(v.addresses)&&v.addresses.length>=1&&v.addresses.length<=3&&new Set(v.addresses.map(a=>a?.id)).size===v.addresses.length&&v.addresses.every(a=>validAddress(a)&&a.source==='kakao'&&validCoordinates(a.coordinates))&&[300,500,1000].includes(v.radius)&&(v.destination===null||(validAddress(v.destination)&&v.destination.source==='kakao'&&validCoordinates(v.destination.coordinates)))&&Number.isInteger(v.days)&&v.days>=0&&v.days<=31&&typeof v.roundTrip==='boolean'&&rentMonths().includes(v.month)&&Object.hasOwn(housingTypes,v.type)&&Number.isSafeInteger(v.min)&&v.min>=0&&(v.max===null||(Number.isSafeInteger(v.max)&&v.max>=v.min))&&Array.isArray(v.transit)&&v.transit.length<=3;
 }

@@ -1,6 +1,7 @@
 'use client';
 export interface LatLng {getLat():number;getLng():number;}
-export interface KakaoMap {getCenter():LatLng;setCenter(position:LatLng):void;panTo(position:LatLng):void;getLevel():number;setLevel(level:number):void;relayout():void;getProjection():{pointFromCoords(position:LatLng):{x:number;y:number}};}
+export interface LatLngBounds {extend(position:LatLng):void;}
+export interface KakaoMap {setBounds?(bounds:LatLngBounds,padding?:number):void;getCenter():LatLng;setCenter(position:LatLng):void;panTo(position:LatLng):void;getLevel():number;setLevel(level:number):void;relayout():void;getProjection():{pointFromCoords(position:LatLng):{x:number;y:number}};}
 export interface Overlay {setMap(map:KakaoMap|null):void;setZIndex?(zIndex:number):void;}
 interface AbstractOverlay extends Overlay {getProjection():{pointFromCoords(position:LatLng):{x:number;y:number}};getPanels():{overlayLayer:HTMLElement};onAdd():void;draw():void;onRemove():void;}
 export interface Marker extends Overlay {getPosition():LatLng;}
@@ -11,6 +12,8 @@ export interface KakaoMaps {
   Marker:new(options:{position:LatLng;map?:KakaoMap;title?:string;zIndex?:number})=>Marker;
   CustomOverlay:new(options:{position:LatLng;content:HTMLElement;xAnchor?:number;yAnchor?:number;zIndex?:number;map?:KakaoMap})=>Overlay;
   AbstractOverlay:new()=>AbstractOverlay;
+  Polygon?:new(options:{path:LatLng[];strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle?:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
+  LatLngBounds?:new()=>LatLngBounds;
   Circle:new(options:{center:LatLng;radius:number;strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
   event:{addListener(target:KakaoMap,event:string,listener:()=>void):void;removeListener(target:KakaoMap,event:string,listener:()=>void):void;};
 }

@@ -7,7 +7,8 @@ type Kind='transit'|'walk';type Cached<T>={value:T;fetchedAt:string;expiresAt:st
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 const db=()=>{if(!process.env.DATABASE_URL)throw new TmapError('CONFIG',503,'TMAP 호출량 보호용 DB 설정이 필요합니다.');return neon(process.env.DATABASE_URL);};
 function namespace(){const key=process.env.TMAP_APP_KEY?.trim();if(!key)throw new TmapError('CONFIG',503,'서버의 TMAP_APP_KEY 설정이 필요합니다.');return hash(key);}
-function id(kind:Kind,start:Coordinates,end:Coordinates){return hash(JSON.stringify([namespace(),kind,start.lng,start.lat,end.lng,end.lat]));}
+// Transit cache v2 holds up to 10 itineraries; v1 single-path rows are never reused for route comparison.
+function id(kind:Kind,start:Coordinates,end:Coordinates){return hash(JSON.stringify([namespace(),kind==='transit'?'transit-multi-v2':kind,start.lng,start.lat,end.lng,end.lat]));}
 export async function peekTmap<T>(kind:Kind,start:Coordinates,end:Coordinates):Promise<Cached<T>|null>{const rows=await db()`SELECT content FROM np_tmap_cache WHERE id=${id(kind,start,end)} AND expires_at>now()`;return rows[0]?.content as Cached<T>??null;}
 const pending=new Map<string,Promise<Cached<unknown>>>();
 async function cached<T>(kind:Kind,start:Coordinates,end:Coordinates):Promise<Cached<T>>{
@@ -19,7 +20,7 @@ async function cached<T>(kind:Kind,start:Coordinates,end:Coordinates):Promise<Ca
       const limit=kind==='transit'?10:1000,ns=namespace();
       const reservation=await sql`INSERT INTO np_tmap_daily(namespace,day,kind,used) VALUES(${ns},(now() AT TIME ZONE 'Asia/Seoul')::date,${kind},1) ON CONFLICT(namespace,day,kind) DO UPDATE SET used=np_tmap_daily.used+1 WHERE np_tmap_daily.used<${limit} AND NOT np_tmap_daily.blocked RETURNING used`;
       if(!reservation.length)throw new TmapError('QUOTA',429,'TMAP 일일 무료 호출 한도에 도달했습니다. 자동 재시도하지 않습니다. 기존 유효 캐시만 사용할 수 있습니다.');
-      let response:Response;try{response=await fetch(kind==='transit'?'https://apis.openapi.sk.com/transit/routes':'https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1',{method:'POST',headers:{appKey:process.env.TMAP_APP_KEY!.trim(),accept:'application/json','Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),body:JSON.stringify({startX:String(start.lng),startY:String(start.lat),endX:String(end.lng),endY:String(end.lat),...(kind==='transit'?{count:1,lang:0,format:'json'}:{startName:encodeURIComponent('출발지'),endName:encodeURIComponent('도착지'),reqCoordType:'WGS84GEO',resCoordType:'WGS84GEO'})})});}catch{throw new TmapError('NETWORK',502,'TMAP 연결이 지연되거나 실패했습니다. 자동 재시도하지 않습니다.');}
+      let response:Response;try{response=await fetch(kind==='transit'?'https://apis.openapi.sk.com/transit/routes':'https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1',{method:'POST',headers:{appKey:process.env.TMAP_APP_KEY!.trim(),accept:'application/json','Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),body:JSON.stringify({startX:String(start.lng),startY:String(start.lat),endX:String(end.lng),endY:String(end.lat),...(kind==='transit'?{count:10,lang:0,format:'json'}:{startName:encodeURIComponent('출발지'),endName:encodeURIComponent('도착지'),reqCoordType:'WGS84GEO',resCoordType:'WGS84GEO'})})});}catch{throw new TmapError('NETWORK',502,'TMAP 연결이 지연되거나 실패했습니다. 자동 재시도하지 않습니다.');}
       let body;try{body=await response.json();}catch{throw new TmapError('UPSTREAM',502,'TMAP 응답을 읽지 못했습니다.');}
       const raw=String(body?.error?.message??body?.result?.message??''),code=String(body?.error?.code??body?.error?.id??body?.result?.status??'');
       if(response.status===429||/quota|limit.*exceed|too many requests|한도|초과/i.test(raw)){
@@ -46,3 +47,5 @@ export async function peekTmapWalks(origin:Coordinates,destinations:Coordinates[
   const found=new Map(rows.map(row=>[String(row.id),(row.content as Cached<WalkingRoute>)?.value??null]));
   return ids.map(value=>found.get(value)??null);
 }
+/** One-way transit (one TMAP call, same cache/lock/daily guard). Used by the neighborhood recommender. */
+export const tmapTransitOneWay=(origin:Coordinates,destination:Coordinates)=>cached<TransitDirection>('transit',origin,destination).then(r=>r.value);

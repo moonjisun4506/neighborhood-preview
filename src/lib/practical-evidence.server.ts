@@ -2,7 +2,7 @@ import type {AddressRecord,Coordinates} from './demo-data';
 import {nearestFacilities,type FacilityResponse} from './facilities';
 import type {Evidence,SummaryRequest} from './ai-summary';
 import type {TransitNearby,TransitRoutes} from './transit';
-import {monthlyTransportCost} from './transit';
+import {monthlyTransportCost,pathKind,pathWalkMinutes,sortPaths} from './transit';
 import {peekTmap} from './tmap.server';
 import {tmapFresh,type WalkingRoute} from './tmap';
 import {noisePointsWithinRadius,type NoiseResult} from './noise';
@@ -45,12 +45,16 @@ export async function practicalEvidence(input:SummaryRequest,address:AddressReco
   }
   if(!facts.some(f=>f.section==='accessibility'))add('accessibility','주변 지하철역·버스정류장 정보는 미확인입니다.','교통 접근성 미확인');
   const calc=input.monthlyCalculation;
-  const eligible=calc?.addressId===address.id&&calc.destinationId===input.destination?.id&&calc.days===input.days;
-  const out=eligible?routes?.outbound.paths.find(p=>p.id===calc.outboundId):routes?.outbound.paths[0];
-  const back=eligible?routes?.inbound.paths.find(p=>p.id===calc.inboundId):undefined;
+  // The route the user selected on screen; otherwise the provider's fastest path (same default as the screen).
+  const pick=input.selectedRoute?.addressId===address.id&&input.selectedRoute.destinationId===input.destination?.id?input.selectedRoute:undefined;
+  const out=routes?.outbound.paths.find(p=>p.id===pick?.outboundId)??sortPaths(routes?.outbound.paths??[],'time')[0];
+  const back=routes?.inbound.paths.find(p=>p.id===pick?.inboundId)??sortPaths(routes?.inbound.paths??[],'time')[0];
+  // A monthly fare is only stated when the user's calculation used exactly these two routes.
+  const eligible=calc?.addressId===address.id&&calc.destinationId===input.destination?.id&&calc.days===input.days&&calc.outboundId===out?.id&&calc.inboundId===back?.id;
   if(out&&input.destination){
     const lines=out.legs.filter(l=>l.mode!=='walk').map(l=>l.lines.join(' 또는 ')).filter(Boolean);
-    add('commute',`등록한 ${input.destination.label||input.destination.address}까지 ${out.minutes===null?'소요 시간은 미확인이며':'대중교통으로 약 '+out.minutes+'분이며'}, ${lines.length?lines.join(' → ')+'을 이용하는 경로입니다':'이용 노선은 미확인입니다'}.${out.transfers===null?'':' 환승은 '+out.transfers+'회입니다.'}`,`${routes!.provider==='tmap'?'TMAP':'ODsay'} 실제 경로`,routes?.expiresAt);
+    const walk=pathWalkMinutes(out),details=[out.transfers===null?null:`환승 ${out.transfers}회`,walk===null?null:`도보 약 ${walk}분`].filter(Boolean);
+    add('commute',`등록한 ${input.destination.label||input.destination.address}까지 ${out.minutes===null?'소요 시간은 미확인이며':'대중교통으로 약 '+out.minutes+'분이며'}, ${lines.length?lines.join(' → ')+'을 이용하는 '+pathKind(out)+' 경로입니다':'이용 노선은 미확인입니다'}.${details.length?' '+details.join(', ')+'입니다.':''}`,`${routes!.provider==='tmap'?'TMAP':'ODsay'} 실제 경로 · 선택한 경로`,routes?.expiresAt);
     const cost=eligible?monthlyTransportCost(out.fare,back?.fare??null,input.days,true):null;
     if(cost!==null)add('commute',`계산하신 월 ${input.days}일 왕복 기준 예상 교통비는 ${cost.toLocaleString('ko-KR')}원입니다. 실제 조회 요금 (${out.fare}원 + ${back!.fare}원) × ${input.days}일 기준입니다.`,`${routes!.provider==='tmap'?'TMAP':'ODsay'} 실제 왕복 요금 · 사용자 계산`,routes?.expiresAt);
     else add('commute','월 교통비는 실제 왕복 요금과 사용자가 계산한 이용 일수가 확인되어야 표시합니다.','월 교통비 미확인');
