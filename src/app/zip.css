@@ -999,6 +999,7 @@ body {                                   /* 바탕화면 점 무늬 */
 }
 .menubar-item:hover, .menubar-item:focus-visible { background: var(--ink); color: var(--surface); outline: none; }
 .menubar-clock {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1;
   margin-left: auto;
   padding-left: 12px;
   font-weight: 700;

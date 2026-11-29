@@ -42,7 +42,7 @@ for(const width of [1440,390])test(`MOCK chat: question with options, search, ca
   // The separate tab is gone; old links redirect to the map workspace and recommendations run in the fixed AI chat.
   await page.goto('/recommend');await expect(page).toHaveURL(/\/explore$/);await page.goto('/summary');await expect(page.getByRole('tab',{name:'AI 동네 추천'})).toHaveCount(0);
   const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'}),fab=page.getByRole('button',{name:'AI 챗봇 열기'});
-  const openChat=async()=>{if(await fab.isVisible())await fab.click();await expect(chat).toBeVisible();};
+  const openChat=async()=>{await expect(async()=>{if(!await chat.isVisible())await fab.click({timeout:2000});await expect(chat).toBeVisible();}).toPass({timeout:10000});};
   const closeChat=async()=>{const close=chat.getByRole('button',{name:'챗봇 닫기'});if(await close.isVisible())await close.click();};
   await openChat();await startRec(page);
   const input=chat.getByLabel('동네 조건 입력');await input.fill('연세대학교까지 30분, 편의점이랑 세탁소 도보 5분인 동네 2곳');await chat.getByRole('button',{name:'보내기',exact:true}).click();

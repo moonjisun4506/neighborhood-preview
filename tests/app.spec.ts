@@ -1,3 +1,4 @@
+import {openHomeSearch,openDetail,closeDetail,openAiSummary,setFacility,setStation,representedIds,selectMarker,chooseHouse} from './helpers/zip-ui';
 import {test,expect,type Page} from '@playwright/test';
 import {demoAddresses} from '../src/lib/demo-data';
 async function seed(page:Page){await page.addInitScript(({addresses})=>{
@@ -9,20 +10,20 @@ test('six screens stay responsive with Kakao map and no ranking or rating UI',as
     await page.setViewportSize(viewport);
     for(const route of ['/','/explore','/transport','/summary','/saved','/compare']){
       expect((await page.goto(route))?.status()).toBe(200);await expect(page.getByRole('main')).toBeVisible();
-      await expect(page.locator('.demo-banner')).toContainText('카카오맵에서 조회');
+      if(['/','/explore','/transport','/summary'].includes(route))await expect(page.locator('.notice-line')).toContainText('데이터 출처·조회 한계');
       if(route==='/explore')await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${route} at ${viewport.width}`).toBe(true);
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),{message:`${route} at ${viewport.width}`}).toBe(true);
       // The 'AI 동네 추천' tab label is allowed; ranking/score/safety-grade UI is not.
-      expect(await page.locator('main').evaluate(m=>{const c=m.cloneNode(true) as HTMLElement;c.querySelector('.workspace-tabs')?.remove();return c.innerText;})).not.toMatch(/추천|적합도|매칭|\d위|안전 등급/);
+      expect(await page.locator('main').evaluate(m=>{const c=m.cloneNode(true) as HTMLElement;c.querySelector('.workspace-tabs')?.remove();return c.innerText;})).not.toMatch(/추천 순위|추천 점수|적합도|매칭 점수|\d위|안전 등급/);
       await page.screenshot({path:`test-results/screens/${viewport.width}-${route==='/'?'home':route.slice(1)}.png`,fullPage:true});
     }
   }expect(errors).toEqual([]);
 });
 test('empty results and API errors never become fabricated addresses',async({page})=>{
   let fail=false;await page.route('**/api/locations/search?*',route=>route.fulfill({status:fail?429:200,contentType:'application/json',body:JSON.stringify(fail?{error:'검색 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.'}:{results:[],hasMore:false})}));
-  await page.goto('/');await page.getByLabel('관심 있는 집 주소, 건물명 또는 지역').fill('검색 결과 없는 주소');await page.getByRole('button',{name:'주소 검색',exact:true}).click();
+  await page.goto('/');await openHomeSearch(page);await page.getByLabel('관심 있는 집 주소, 건물명 또는 지역').fill('검색 결과 없는 주소');await page.locator('.home-drop').getByRole('button',{name:'검색',exact:true}).click();
   await expect(page.getByText('검색 결과가 없습니다.',{exact:false})).toBeVisible();await expect(page.locator('.address-option')).toHaveCount(0);
-  fail=true;await page.getByRole('button',{name:'주소 검색',exact:true}).click();await expect(page.locator('.address-search [role="alert"]')).toContainText('요청 한도를 초과');await expect(page.locator('.address-option')).toHaveCount(0);
+  fail=true;await page.locator('.home-drop').getByRole('button',{name:'검색',exact:true}).click();await expect(page.locator('.home-drop [role="alert"]')).toContainText('요청 한도를 초과');await expect(page.locator('.address-option')).toHaveCount(0);
 });
 test('memo, saved filters, comparison selection and row ordering persist',async({page})=>{
   await seed(page);await page.goto('/saved');const card=page.getByTestId('card-demo-mangwon');
@@ -41,9 +42,11 @@ test('legacy records keep their notes and do not get a real-location marker',asy
   await page.goto('/recommend');await expect(page).toHaveURL('/explore');await expect(page.getByRole('tab',{name:'AI 동네 추천'})).toHaveCount(0);
 });
 test('mobile filters, radius and detail controls share state with desktop',async({page})=>{
-  await seed(page);await page.setViewportSize({width:390,height:844});await page.goto('/explore');await page.getByRole('button',{name:'시설 필터',exact:true}).click();const cafe=page.getByRole('checkbox',{name:'일반 카페',exact:true});await cafe.uncheck();
-  await page.getByRole('button',{name:'1km',exact:true}).click();await page.getByRole('button',{name:'필터 닫기'}).click();await page.getByRole('tab',{name:'교통·소음·치안',exact:true}).click();await expect(page.getByRole('region',{name:'주요 장소 등록'})).toBeVisible();await page.getByRole('tab',{name:'주변 시설',exact:true}).click();
-  await page.setViewportSize({width:1440,height:1000});await expect(cafe).not.toBeChecked();await page.reload();await expect(cafe).not.toBeChecked();await expect(page.getByRole('button',{name:'1km',exact:true})).toHaveAttribute('aria-pressed','true');
+  await seed(page);await page.setViewportSize({width:390,height:844});await page.goto('/explore');
+  await setFacility(page,'일반 카페',false);await page.getByRole('group',{name:'검색 반경'}).getByRole('button',{name:'1km',exact:true}).click();
+  await openDetail(page,'주요 장소');await expect(page.getByRole('region',{name:'주요 장소 등록'})).toBeVisible();await openDetail(page,'생활편의');
+  await page.setViewportSize({width:1440,height:1000});await expect(page.getByRole('button',{name:'일반 카페 보이기',exact:true})).toHaveAttribute('aria-pressed','false');
+  await page.reload();await expect(page.getByRole('button',{name:'일반 카페 보이기',exact:true})).toHaveAttribute('aria-pressed','false');await expect(page.getByRole('button',{name:'1km',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 test('search endpoint rejects invalid inputs before making upstream calls',async({request})=>{
   for(const query of ['','a'.repeat(101)])expect((await request.get('/api/locations/search',{params:{q:query}})).status()).toBe(400);

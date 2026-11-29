@@ -1,3 +1,4 @@
+import {chooseHouse} from './helpers/zip-ui';
 import {test,expect,type Page,type BrowserContext,type APIRequestContext} from '@playwright/test';
 import {loadEnvConfig} from '@next/env';
 import {neon} from '@neondatabase/serverless';
@@ -102,8 +103,14 @@ test('REAL browser + DB: guest import, PC→mobile sync, memo edits, AI summary,
   expect((await sql`SELECT count(*)::int AS n FROM np_saved_addresses WHERE owner_hash=${anonOwner} AND address_id=${A1.id}`)[0].n).toBe(1);
   // 4) Save A2 with a memo on PC (account box).
   await pc.goto('/saved');await expect(pc.getByTestId('card-'+A1.id)).toContainText('계정 DB 보관함');
-  await pc.evaluate(id=>{const v=JSON.parse(localStorage.getItem('neighborhood-preview-v2')!);v.selectedId=id;localStorage.setItem('neighborhood-preview-v2',JSON.stringify(v));},A2.id);
-  await pc.goto('/explore');await pc.getByRole('button',{name:'📝 메모',exact:true}).click();await pc.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('계정 보관함');
+  // Select through the current UI; writing localStorage while React is mounted races its persistence effect.
+  await pc.route('**/api/locations/search?**',r=>r.fulfill({json:{results:[A2],hasMore:false}}));
+  await pc.goto('/explore');await chooseHouse(pc,A2.label);
+  await pc.getByRole('button',{name:'📝 메모',exact:true}).click();
+  const savedA2=pc.waitForResponse(r=>r.url().endsWith('/api/saved')&&r.request().method()==='PUT'&&r.request().postDataJSON().address.id===A2.id);
+  await pc.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true}).click();expect((await savedA2).ok()).toBe(true);
+  await expect(pc.getByRole('button',{name:'♥ 저장한 집 (누르면 저장 해제)',exact:true})).toBeEnabled();
+  await expect(pc.locator('.toast')).toContainText('계정 보관함');
   const note=pc.locator('#memo-panel');await note.getByLabel('✏️ 내 메모').fill('PC에서 쓴 메모');await note.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('계정 DB');await pc.goto('/saved');const pcCard=pc.getByTestId('card-'+A2.id);await expect(pcCard.getByLabel('나의 임장 메모')).toHaveValue('PC에서 쓴 메모');
   // 5) AI summary saved on PC (real save endpoint; the generation row is a synthetic fixture to avoid a paid AI call).
   const generation=crypto.randomUUID(),summary={id:generation,mode:'address',style:'cards',addressIds:[A2.id],generatedAt:new Date().toISOString(),model:'fixture',conditions:{radius:500,destination:null,days:20,roundTrip:true,month:'202610',type:'sh',min:0,max:null},sections:[{key:'overview',title:'한눈에 보는 동네',items:[{evidenceId:'e1',text:'동기화 검증용 요약 문장',source:'주소 카드 · fixture'}]}],evidence:[{id:'e1',section:'overview',text:'동기화 검증용 요약 문장',source:'주소 카드 · fixture'}]};

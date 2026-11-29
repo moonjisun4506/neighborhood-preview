@@ -98,7 +98,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     const group=(g:{x:number;y:number;items:Pin[]})=>{
       const counts=new Map<string,{n:number;it:Pin}>();for(const it of g.items){const k=it.kind==='facility'?it.category!:it.stationKind!;const c=counts.get(k);counts.set(k,{n:(c?.n??0)+1,it:c?.it??it});}
       const kinds=[...counts.values()].sort((a,b)=>b.n-a.n);
-      const button=document.createElement('button');button.type='button';button.className='map-pin map-cluster';button.dataset.count=String(g.items.length);
+      const button=document.createElement('button');button.type='button';button.className='map-pin map-cluster';button.dataset.count=String(g.items.length);button.dataset.members=JSON.stringify(g.items.map(({key,id,kind,category,stationKind})=>({key,id,kind,category,stationKind})));
       const circle=document.createElement('span');circle.className='map-icon map-cluster-icons map-cluster-'+Math.min(kinds.length,4);
       for(const k of kinds.slice(0,4)){const mini=document.createElement('span');mini.className='map-mini';const inner=icon(k.it);mini.append(...Array.from(inner.childNodes));circle.appendChild(mini);}
       const badge=document.createElement('span');badge.className='map-badge';badge.textContent=String(g.items.length);button.append(circle,badge);

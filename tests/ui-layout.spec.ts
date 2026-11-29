@@ -1,3 +1,4 @@
+import {representedIds,selectMarker} from './helpers/zip-ui';
 import {test,expect,type Page} from '@playwright/test';
 import type {AddressRecord} from '../src/lib/demo-data';
 // MOCK: facilities/stops/noise/saved are fixtures; Kakao route and AI calls are blocked. Checks the reorganised main screen.
@@ -21,7 +22,7 @@ test('mobile selected card stays inside map and opens details; overlapping buses
   await page.route('**/api/transit/nearby?**',r=>r.fulfill({json:{provider:'public',origin:house.coordinates,radius:500,stations:[0,1].map(i=>({id:'overlap-'+i,kind:'bus',name:'겹친 정류장 '+i,coordinates:north(-100),distanceMeters:100,lineName:null,arsId:i?'01002':'01001',source:'서울시'})),fetchedAt:new Date().toISOString()}}));
   await page.route('**/api/transit/bus-routes?**',r=>r.fulfill({json:{routes:[]}}));
   await page.goto('/');await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});
-  await page.locator('.facility-map-marker[data-place-id="near"]').dispatchEvent('click');
+  await selectMarker(page,'near');
   const card=page.getByRole('dialog',{name:'시설 상세 정보'});await expect(card).toContainText('가까운 편의점');
   const map=await page.locator('.address-map').boundingBox(),box=await card.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(map!.y);expect(box!.y+box!.height).toBeLessThanOrEqual(map!.y+map!.height);
@@ -29,7 +30,7 @@ test('mobile selected card stays inside map and opens details; overlapping buses
   await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail .picked-place')).toContainText('가까운 편의점');
   await page.getByRole('button',{name:'닫고 메인으로'}).click();await card.getByRole('button',{name:'시설 상세 닫기'}).click();
   await page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'교통',exact:true}).click();
-  const marker=page.locator('.transit-map-marker[data-station-id="overlap-1"]');await expect(marker).toHaveAttribute('data-count','2');await marker.click();
+  await expect.poll(()=>representedIds(page,'station','bus')).toEqual(['overlap-0','overlap-1']);await expect(page.locator('.map-cluster[data-count="2"]')).toHaveCount(1);await selectMarker(page,'overlap-1','station');
   const stationCard=page.getByRole('dialog',{name:'정류장 상세 정보'}),chooser=stationCard.getByRole('group',{name:'겹친 버스정류장 선택'});
   await chooser.getByRole('button',{name:'겹친 정류장 0 · 01001',exact:true}).click();await expect(stationCard.locator('h3')).toHaveText('겹친 정류장 0');
   await expect(page.locator('.transit-map-marker[data-station-id="overlap-0"]')).toHaveClass(/is-selected/);
@@ -57,11 +58,11 @@ test('PC: logo + AI area left, chat shown, AI 동네 추천 / AI 요약 folded a
   await page.goto('/summary');await expect(page.locator('#ai-summary-card .ai-fold-head')).toHaveAttribute('aria-expanded','true');
 });
 
-test('radius 300m / 500m / 1km filters markers and list together, draws the dashed circle and drops an out-of-range selection',async({page})=>{
+test('radius 300m / 500m / 1km filters markers and list together, preserves the circle-free zip map and drops an out-of-range selection',async({page})=>{
   await setup(page);await page.setViewportSize({width:1440,height:900});await page.goto('/explore');
   const radius=page.getByRole('group',{name:'검색 반경'});await expect(radius.getByRole('button',{name:'500m'})).toHaveAttribute('aria-pressed','true');
   await expect(rows(page)).toHaveCount(2);await expect(markers(page)).toHaveCount(2);// nearest 2 inside 500m: 150m, 420m
-  await expect.poll(()=>page.locator('.address-map svg ellipse').evaluateAll(es=>es.some(e=>/stroke-dasharray/.test(e.getAttribute('style')??'')))).toBe(true);
+  await expect.poll(()=>page.locator('.address-map svg ellipse').evaluateAll(es=>es.some(e=>/stroke-dasharray/.test(e.getAttribute('style')??'')))).toBe(false);
   await rows(page).filter({hasText:'중간 편의점'}).click();await expect(page.locator('.picked-place')).toContainText('중간 편의점');
   await radius.getByRole('button',{name:'300m'}).click();await expect(rows(page)).toHaveCount(1);await expect(markers(page)).toHaveCount(1);
   await expect(page.locator('.picked-place')).toHaveCount(0);// 420m place left the radius → selection cleared
@@ -70,12 +71,12 @@ test('radius 300m / 500m / 1km filters markers and list together, draws the dash
 
 test('PC: marker ↔ 생활편의 list selection sync, station selection with bus badges',async({page})=>{
   await setup(page);await page.setViewportSize({width:1440,height:900});await page.goto('/explore');
-  const nearMarker=page.locator('.facility-map-marker[data-place-id="near"]');await expect(nearMarker).toBeAttached({timeout:30000});
-  await nearMarker.dispatchEvent('click');
+  const nearMarker=page.locator('.facility-map-marker[data-place-id="near"]');await expect.poll(()=>representedIds(page)).toContain('near');
+  await selectMarker(page,'near');
   await expect(page.getByRole('tab',{name:'생활편의',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('.picked-place')).toContainText('가까운 편의점');await expect(page.locator('.picked-place')).toContainText('편의점');
   await expect(rows(page).filter({hasText:'가까운 편의점'})).toHaveAttribute('aria-pressed','true');await expect(nearMarker).toHaveClass(/is-selected/);
-  await rows(page).filter({hasText:'중간 편의점'}).click();await expect(nearMarker).not.toHaveClass(/is-selected/);await expect(page.locator('.facility-map-marker[data-place-id="mid"]')).toHaveClass(/is-selected/);
+  await rows(page).filter({hasText:'중간 편의점'}).click();await expect(page.locator('.facility-map-marker.is-selected[data-place-id="near"]')).toHaveCount(0);await expect(page.locator('.facility-map-marker[data-place-id="mid"]')).toHaveClass(/is-selected/);
   await page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'교통',exact:true}).click();
   await page.locator('.facility-station-marker[data-station-id="seoul-bus-ui"]').dispatchEvent('click');
   await expect(page.getByRole('tab',{name:'정류장',exact:true})).toHaveAttribute('aria-selected','true');

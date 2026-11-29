@@ -69,7 +69,7 @@ export function MainScreen({initialView=null,focusSummary=false}:{initialView?:D
     </div>
     <LogoColumn/>
     <AiArea/>
-    <NoteWindow onClose={()=>setMemoOpen(false)}/>
+    <NoteWindow open={memoOpen} onClose={()=>setMemoOpen(false)}/>
   </div>;
 }
 function LogoColumn(){const {selected}=useApp();return <header className="col-logo">
@@ -182,7 +182,8 @@ function LifeTiles(){
     <details className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><summary>검색 기준 · 반경 {radiusText(data.radius)} 안 종류별 가까운 2곳</summary><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 직선거리 기준이며 도보 시간과 달라요.</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></details></>;
 }
 /* ---------- 메모장.txt ---------- */
-function NoteWindow({onClose}:{onClose:()=>void}){
+function NoteWindow({open,onClose}:{open:boolean;onClose:()=>void}){
+  useEffect(()=>{if(!open)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onClose();}};document.addEventListener('keydown',close,true);return()=>document.removeEventListener('keydown',close,true);},[open,onClose]);
   const {selected,cloudIds,storageAccount}=useApp();
   const where=selected&&cloudIds.includes(selected.id)?(storageAccount?'계정 DB 보관함':'익명 DB 보관함'):'이 브라우저';
   // 저장하지 않은 메모 초안은 집을 바꿔도 이 화면에 남겨 둔다(예전 메모 창과 같은 동작).

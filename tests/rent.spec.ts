@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {writeFile} from 'node:fs/promises';
 import {summarizeRent,rentMonths,type RentTrade} from '../src/lib/rent';
-import {parseRentXml} from '../src/lib/molit-xml';
+import {parseRentXml,RentError} from '../src/lib/molit-xml';
 import {GET} from '../src/app/api/rent/route';
 import {loadEnvConfig} from '@next/env';
 loadEnvConfig(process.cwd());
@@ -69,7 +69,7 @@ test('LIVE MOLIT: three housing types, full XML responses and independent arithm
     const rows:RentTrade[]=[];let total=0,received=0;
     for(let page=1;page<=100;page++){
       const url=new URL(`https://apis.data.go.kr/1613000/RTMSDataSvc${svc}/getRTMSDataSvc${svc}`);url.search=new URLSearchParams({serviceKey:key,LAWD_CD:'11440',DEAL_YMD:month,numOfRows:'1000',pageNo:String(page)}).toString();
-      const response=await fetch(url,{signal:AbortSignal.timeout(15000)});expect(response.ok,'MOLIT HTTP success').toBe(true);const body=parseRentXml(await response.text(),'11440',month);total=body.total;received+=body.itemsCount;rows.push(...body.trades);if(received===total)break;expect(body.itemsCount).toBeGreaterThan(0);
+      const response=await fetch(url,{signal:AbortSignal.timeout(15000)});expect(response.ok,'MOLIT HTTP success').toBe(true);const xmlBody=await response.text();let body:ReturnType<typeof parseRentXml>;try{body=parseRentXml(xmlBody,'11440',month);}catch(error){if(error instanceof RentError&&error.upstreamCode==='04')info.annotations.push({type:'external-api',description:'MOLIT resultCode 04; upstream HTTP '+response.status});throw error;}total=body.total;received+=body.itemsCount;rows.push(...body.trades);if(received===total)break;expect(body.itemsCount).toBeGreaterThan(0);
     }
     expect(received).toBe(total);const monthly=rows.filter(t=>t.monthlyRent>0),sorted=monthly.map(t=>t.monthlyRent).sort((a,b)=>a-b),stats=summarizeRent(rows,0,null);
     expect(stats.count).toBe(monthly.length);expect(stats.meanRent).toBe(monthly.length?monthly.reduce((sum,t)=>sum+t.monthlyRent,0)/monthly.length:null);expect(stats.medianRent).toBe(sorted.length?(sorted[Math.floor(sorted.length/2)]+sorted[Math.ceil(sorted.length/2)-1])/2:null);

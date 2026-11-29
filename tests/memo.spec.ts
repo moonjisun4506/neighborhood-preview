@@ -29,7 +29,8 @@ for(const width of [1440,390,320])test(`memo introduction and address-specific e
   const memo=page.locator('#memo-panel'),input=memo.getByLabel('✏️ 내 메모');
   await expect(input).toHaveValue('기존 메모 A');await expect(memo).toContainText('서울 집 A');
   await expect(memo.getByText('🎯 내 조건')).toHaveCount(0);await expect(memo.getByText('✨ AI가 만든 요약')).toHaveCount(0);
-  expect((await input.boundingBox())!.height).toBeGreaterThanOrEqual(200);
+  // Compare CSS pixels without DOMRect floating-point noise at narrow widths.
+  expect(Math.round((await input.boundingBox())!.height)).toBeGreaterThanOrEqual(200);
   await input.fill('수정한 메모 A');await expect(memo.getByRole('status')).toHaveText('저장 안 됨');
   await memo.getByRole('button',{name:'메모 저장'}).click();await expect(memo.getByRole('status')).toHaveText('저장됨');
   await memo.getByRole('button',{name:'메모장 닫기'}).click();
