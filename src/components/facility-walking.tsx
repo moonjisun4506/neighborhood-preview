@@ -15,10 +15,28 @@ export function useWalkingStatus(destination:Coordinates):WalkingStatus{
   return status;
 }
 const minutes=(seconds:number)=>Math.max(1,Math.ceil(seconds/60));
+/** 화면에 보이는 장소의 실제 도보 경로를 누르지 않아도 차례로 조회한다(동시에 3건). 이미 조회했거나 실패한 곳은 다시 부르지 않는다. */
+export function useAutoWalking(destinations:Coordinates[]){
+  const origin=useOrigin();const signature=JSON.stringify(destinations.map(d=>[d.lat,d.lng]));
+  useEffect(()=>{
+    if(!origin||!destinations.length)return;let stopped=false;
+    const queue=destinations.filter(d=>walkingStatus(origin,d).state==='idle');
+    const work=async()=>{while(queue.length&&!stopped){const d=queue.shift()!;if(walkingStatus(origin,d).state!=='idle')continue;try{await fetchWalking(origin,d);}catch{/* 실패한 곳은 '도보 정보 확인 불가'로 보인다 */}}};
+    const timer=setTimeout(()=>{void Promise.all(Array.from({length:Math.min(3,queue.length)},work));},250);
+    return()=>{stopped=true;clearTimeout(timer);};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[origin?.lat,origin?.lng,signature]);
+}
+/** 실제 도보 시간만 보여 준다. 직선거리를 시간으로 바꾸지 않는다. */
+export function WalkTime({destination,compact=false,stacked=false}:{destination:Coordinates;compact?:boolean;stacked?:boolean}){
+  const status=useWalkingStatus(destination);
+  if(status.state==='ok')return <span className="walk-time" data-walking="ok">도보 {minutes(status.route.seconds)}분{compact?'':<small>{stacked?'걷는 길 ':' · '}{Math.round(status.route.distanceMeters).toLocaleString('ko-KR')}m</small>}</span>;
+  return <span className="walk-time walk-pending" data-walking={status.state}>{status.state==='unavailable'?'도보 정보 없음':'도보 확인 중'}</span>;
+}
 /** List label: actual Kakao walking time and distance only; straight-line distance is never converted. */
 export function WalkingLabel({destination}:{destination:Coordinates}){
   const status=useWalkingStatus(destination);
-  return <span className="walking-label" data-walking={status.state}>{status.state==='ok'?`도보 약 ${minutes(status.route.seconds)}분 · ${Math.round(status.route.distanceMeters)}m`:status.state==='loading'?'도보 조회 중…':status.state==='unavailable'?'도보 정보 확인 불가':'선택 시 도보 확인'}</span>;
+  return <span className="walking-label" data-walking={status.state}>{status.state==='ok'?`도보 약 ${minutes(status.route.seconds)}분 · ${Math.round(status.route.distanceMeters)}m`:status.state==='loading'?'도보 조회 중…':status.state==='unavailable'?'도보 정보 확인 불가':'도보 확인 대기'}</span>;
 }
 /** Desktop side panel only: bring a selected row into view without moving the page on mobile. */
 export function revealInPanel(element:HTMLElement|null){

@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {WalkingLabel,revealInPanel} from './facility-walking';
+import {WalkingLabel,revealInPanel,useAutoWalking} from './facility-walking';
 import {useApp} from './app-provider';
 import {useTransit} from './transit-provider';
 import {monthlyTransportCost,type TransitDirection,type TransitLeg,type TransitRoutes} from '@/lib/transit';
@@ -13,7 +13,7 @@ export function RouteSummary(){const {routes,canRoute}=useTransit();return <><st
 function NearbySources({sources,showBus,showSubway,retry}:{sources:NonNullable<import('@/lib/transit').TransitNearby['sources']>;showBus:boolean;showSubway:boolean;retry:()=>void}){const visible=Object.entries(sources).filter(([kind])=>kind==='bus'?showBus:showSubway),failed=visible.filter(([,value])=>!['ok','empty'].includes(value.status));return <div className="nearby-source-status">{failed.map(([kind,value])=><p role="status" key={kind} data-nearby-kind={kind} data-source-status={value.status}>{kind==='bus'?'버스':'지하철'}: {value.message}</p>)}{failed.some(([,s])=>s.status!=='unsupported')&&<Button onClick={retry}>정류장 다시 조회</Button>}<details><summary>정류장 출처·조회 상태</summary>{visible.map(([kind,value])=><p key={kind}><a href={value.sourceUrl} target="_blank" rel="noreferrer">{value.source}</a><br/>{value.status==='empty'?'반경 내 반환 결과 없음 · ':''}{value.message}</p>)}</details></div>;}
 export function TransitNearbyPanel({showFilters=true}:{showFilters?:boolean}){
   const {nearby,allStations:stations,showBus,showSubway,retryNearby,focusStation,focusStationId}=useTransit();const [expanded,setExpanded]=useState(false);const list=useRef<HTMLDivElement>(null);
-  const visible=expanded?stations:stations.slice(0,8);
+  const visible=expanded?stations:stations.slice(0,8);useAutoWalking(visible.map(s=>s.coordinates));
   // A stop picked on the map may sit beyond the first eight rows; expand so it can be highlighted.
   const hiddenSelection=!expanded&&!!focusStationId&&stations.findIndex(s=>s.id===focusStationId)>=8;
   useEffect(()=>{if(hiddenSelection)setExpanded(true);},[hiddenSelection]);
