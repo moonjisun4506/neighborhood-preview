@@ -21,14 +21,14 @@ export async function saveUserGeneration(userId:string,generatorOwner:string,gen
 }
 
 // --- Synced settings: destination, commute days, comparison selection, search radius ---
-export type AccountSettings={destinationLocation:AddressRecord|null;commuteDays:number;commuteRoundTrip:boolean;compare:string[];radius:300|500|1000};
+export type AccountSettings={destinationLocation:AddressRecord|null;destinationType?:'school'|'work'|'place';destinationName?:string;commuteDays:number;commuteRoundTrip:boolean;compare:string[];radius:300|500|1000};
 export function validSettings(value:unknown):value is AccountSettings{
   if(!value||typeof value!=='object')return false;const s=value as AccountSettings;
-  return (s.destinationLocation===null||(validAddress(s.destinationLocation)&&s.destinationLocation.source==='kakao'&&!!s.destinationLocation.coordinates))&&Number.isInteger(s.commuteDays)&&s.commuteDays>=0&&s.commuteDays<=31&&typeof s.commuteRoundTrip==='boolean'&&Array.isArray(s.compare)&&s.compare.length<=3&&s.compare.every(id=>typeof id==='string'&&id.length>0&&id.length<=200)&&[300,500,1000].includes(s.radius);
+  return (s.destinationLocation===null||(validAddress(s.destinationLocation)&&s.destinationLocation.source==='kakao'&&!!s.destinationLocation.coordinates))&&Number.isInteger(s.commuteDays)&&s.commuteDays>=0&&s.commuteDays<=31&&typeof s.commuteRoundTrip==='boolean'&&Array.isArray(s.compare)&&s.compare.length<=3&&s.compare.every(id=>typeof id==='string'&&id.length>0&&id.length<=200)&&[300,500,1000].includes(s.radius)&&(s.destinationType===undefined||['school','work','place'].includes(s.destinationType))&&(s.destinationName===undefined||typeof s.destinationName==='string'&&s.destinationName.length<=30);
 }
 export async function getSettings(userId:string){const rows=await db()`SELECT settings,updated_at FROM np_user_settings WHERE user_id=${userId}::uuid`;return rows[0]?{settings:rows[0].settings as AccountSettings,updatedAt:new Date(rows[0].updated_at).toISOString()}:null;}
 export async function putSettings(userId:string,s:AccountSettings){
-  const clean:AccountSettings={destinationLocation:s.destinationLocation?cleanAddress(s.destinationLocation):null,commuteDays:s.commuteDays,commuteRoundTrip:s.commuteRoundTrip,compare:[...new Set(s.compare)],radius:s.radius};
+  const clean:AccountSettings={destinationLocation:s.destinationLocation?cleanAddress(s.destinationLocation):null,destinationType:s.destinationType??'school',destinationName:(s.destinationName??'').trim(),commuteDays:s.commuteDays,commuteRoundTrip:s.commuteRoundTrip,compare:[...new Set(s.compare)],radius:s.radius};
   await db()`INSERT INTO np_user_settings(user_id,settings) VALUES(${userId}::uuid,${JSON.stringify(clean)}::jsonb) ON CONFLICT(user_id) DO UPDATE SET settings=EXCLUDED.settings,updated_at=now()`;
 }
 

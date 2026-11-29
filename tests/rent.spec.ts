@@ -10,7 +10,7 @@ function item(deposit:string,rent:string,code='11110'){return `<item><sggCd>${co
 const xml=(items:string,total:number,code='000')=>`<response><header><resultCode>${code}</resultCode></header><body><items>${items}</items><totalCount>${total}</totalCount></body></response>`;
 test('rent XML and statistics exclude jeonse, missing amounts and wrong regions',()=>{
   const parsed=parseRentXml(xml(item('1,000','30')+item('2,000','50')+item('3,000','70')+item('4,000','90')+item('50,000','0')+item('','80')+item('1,000','999','99999'),7),'11110',month);
-  expect(parsed.excluded).toBe(2);expect(summarizeRent(parsed.trades,0,null)).toEqual({count:4,meanRent:60,medianRent:60,medianDeposit:2500,smallSample:true});
+  expect(parsed.excluded).toBe(2);expect(summarizeRent(parsed.trades,0,null)).toEqual({count:4,meanRent:60,medianRent:60,meanDeposit:2500,medianDeposit:2500,smallSample:true});
   expect(summarizeRent(parsed.trades,2000,3000)).toMatchObject({count:2,meanRent:60,medianRent:60,medianDeposit:2500});
   expect(summarizeRent(parsed.trades,60000,null)).toMatchObject({count:0,meanRent:null,medianRent:null,medianDeposit:null,smallSample:false});
   expect(parseRentXml(xml('',0,'03'),'11110',month).total).toBe(0);

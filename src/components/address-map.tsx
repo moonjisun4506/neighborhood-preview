@@ -5,7 +5,8 @@ import {Button} from './ui';
 import {loadKakaoMaps,type KakaoMaps,type KakaoMap,type Marker,type Overlay} from '@/lib/kakao-maps';
 import type {Coordinates} from '@/lib/demo-data';
 import {useFacilities} from './facilities-provider';
-import {facilityCategories,type FacilityPlace} from '@/lib/facilities';
+import type {FacilityPlace} from '@/lib/facilities';
+import {createPlaceIconElement,placeIcons} from '@/lib/place-icons';
 import {useTransit} from './transit-provider';
 import {useNoise} from './noise-provider';
 import {NoisePointDetails} from './noise-panel';
@@ -82,7 +83,8 @@ export function AddressMap({mode='facilities'}:{mode?:'facilities'|'transport'|'
       const button=document.createElement('button');button.type='button';button.className='facility-map-marker';
       button.dataset.category=place.category;button.dataset.placeId=place.id;button.dataset.placeIds=group.map(p=>p.id).join(' ');button.dataset.count=String(group.length);button.dataset.lat=String(place.coordinates.lat);button.dataset.lng=String(place.coordinates.lng);button.dataset.distance=String(place.distanceMeters);
       button.setAttribute('aria-label','시설: '+place.name+(group.length>1?` 외 ${group.length-1}곳`:''));button.title=group.map(p=>p.name).join(', ');
-      const symbol=document.createElement('span');symbol.className='material-symbols-outlined';symbol.setAttribute('aria-hidden','true');symbol.textContent=facilityCategories.find(c=>c[0]===place.category)?.[2]??'place';button.appendChild(symbol);
+      button.dataset.iconKey=place.category;button.appendChild(createPlaceIconElement(place.category));
+      const brand=placeIcons[place.category].label;if(brand){const tag=document.createElement('span');tag.className='place-icon-label';tag.setAttribute('aria-hidden','true');tag.textContent=brand;button.appendChild(tag);}
       if(group.length>1){const count=document.createElement('span');count.className='facility-marker-count';count.textContent=String(group.length);button.appendChild(count);}
       button.onclick=()=>focus(place.id);
       const overlay=new api.CustomOverlay({map:activeMap,position:new api.LatLng(place.coordinates.lat,place.coordinates.lng),content:button,yAnchor:place.distanceMeters<25?-.3:1,zIndex:15});
@@ -101,7 +103,7 @@ export function AddressMap({mode='facilities'}:{mode?:'facilities'|'transport'|'
     const overlays=stations.map(station=>{
       const button=document.createElement('button');button.type='button';button.className='transit-map-marker facility-station-marker';button.dataset.kind=station.kind;button.dataset.stationId=station.id;
       button.setAttribute('aria-label',`${station.kind==='bus'?'버스정류장':'지하철역'}: ${station.name}`);button.title=station.name;
-      const icon=document.createElement('span');icon.className='material-symbols-outlined';icon.textContent=station.kind==='bus'?'directions_bus':'directions_subway';icon.setAttribute('aria-hidden','true');button.appendChild(icon);button.onclick=()=>focusStation(station.id);
+      button.dataset.iconKey=station.kind;button.appendChild(createPlaceIconElement(station.kind));button.onclick=()=>focusStation(station.id);
       const overlay=new api.CustomOverlay({map:activeMap,position:new api.LatLng(station.coordinates.lat,station.coordinates.lng),content:button,yAnchor:1,zIndex:6});
       return {button,overlay,ids:[station.id],zIndex:6};
     });stationMarkers.current=overlays;return()=>{overlays.forEach(entry=>entry.overlay.setMap(null));if(stationMarkers.current===overlays)stationMarkers.current=[];};

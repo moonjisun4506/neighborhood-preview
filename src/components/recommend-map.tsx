@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {loadKakaoMaps,type KakaoMap,type KakaoMaps} from '@/lib/kakao-maps';
-import {anchorRoleLabels,categoryLabel,zoneStatusLabels,type Destination,type ZoneResult} from '@/lib/recommend';
+import {anchorRoleLabels,categoryLabel,kmText,limitText,zoneStatusLabels,type Destination,type ZoneResult} from '@/lib/recommend';
 import {Button} from './ui';
 const statusText={ok:'충족',over:'초과',none:'반경 내 없음',unknown:'확인 불가',quota:'한도 도달 · 확인 불가',skipped:'조회 생략'} as const;
 /** Map for the recommender: zone extent (polygon), verification points coloured by verdict, destination. */
@@ -36,7 +36,7 @@ export function RecommendMap({result,destination,onSummary}:{result:ZoneResult|n
     {result&&<div className="recommend-map-legend" role="note"><span data-verdict="pass">✓ 충족</span><span data-verdict="fail">✕ 미충족</span><span data-verdict="unknown">? 확인 불가</span><small>{zoneStatusLabels[result.status]} · 점선은 행정동 내 탐색 격자 범위</small></div>}
     {anchor&&<div className="facility-popup anchor-popup" role="dialog" aria-label="기준점 검증 결과"><button type="button" className="facility-popup-close" aria-label="기준점 결과 닫기" onClick={()=>setAnchorId(null)}>×</button>
       <small>{anchorRoleLabels[anchor.role]} 기준점 · {anchor.source==='residential'?'주거시설 위치':'격자 위치(주거시설 검색 결과 없음)'}</small><h3>{anchor.name}</h3><p>{anchor.address}</p>
-      <ul className="anchor-checks">{checks.map(c=><li key={c.key} data-status={c.status}><strong>{categoryLabel(c.key)}{c.required?'':' (선호)'}</strong><span>{c.minutes!==null?`${c.key==='destination'?'':'도보 '}${c.minutes}분`:statusText[c.status]} · 기준 {c.limit}분</span>{(c.target||c.detail)&&<small>{[c.target,c.detail].filter(Boolean).join(' · ')}</small>}</li>)}</ul>
+      <ul className="anchor-checks">{checks.map(c=><li key={c.key} data-status={c.status}><strong>{categoryLabel(c.key)}{c.required?'':' (선호)'}</strong><span>{c.minutes!==null?`${c.key==='destination'?'':'도보 '}${c.minutes}분`:c.key==='distance'&&c.meters!==null?`직선 ${kmText(c.meters)}`:statusText[c.status]} · 기준 {limitText(c.key,c.limit)}</span>{(c.target||c.detail)&&<small>{[c.target,c.detail].filter(Boolean).join(' · ')}</small>}</li>)}</ul>
       <Button onClick={()=>onSummary(anchor.id)}>이 위치로 AI 요약 보기</Button></div>}
   </section>;
 }

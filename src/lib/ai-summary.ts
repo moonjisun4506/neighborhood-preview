@@ -2,7 +2,7 @@ import type {AddressRecord} from './demo-data';
 import type {TransitNearby,TransitRoutes} from './transit';
 export const summarySections={overview:'한 줄 생활환경 요약',facilities:'주변 생활 편의시설의 특징',transit:'대중교통 및 통학 정보',rent:'월세 참고 정보',benefits:'생활하면서 편리할 수 있는 점',checks:'계약 전 추가 확인 사항'} as const;
 export type SectionKey=keyof typeof summarySections|'accessibility'|'commute'|'safety'|'noise';
-export const addressSummarySections={overview:'한눈에 보는 동네',facilities:'주변 생활 편의시설',accessibility:'지하철·버스 접근성',commute:'학교·직장 이동 및 월 교통비',safety:'주변 치안',noise:'주변 소음',checks:'계약 전 확인사항'} as const;
+export const addressSummarySections={overview:'한눈에 보는 동네',facilities:'주변 생활 편의시설',accessibility:'지하철·버스 접근성',commute:'주요 장소 이동 및 월 교통비',safety:'주변 치안',noise:'주변 소음',checks:'계약 전 확인사항'} as const;
 export type AddressSectionKey=keyof typeof addressSummarySections;
 export type Evidence={id:string;section:SectionKey;text:string;source:string;expiresAt?:string};
 export type AiSummary={id:string;mode:'address'|'compare';style?:'concise'|'cards';addressIds:string[];generatedAt:string;model:string;expiresAt?:string;conditions:{radius:number;destination:string|null;days:number;roundTrip:boolean;month:string;type:string;min:number;max:number|null};sections:{key:SectionKey;title:string;items:{evidenceId:string;text:string;source:string}[]}[];evidence:Evidence[]};

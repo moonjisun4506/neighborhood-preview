@@ -4,7 +4,7 @@ import {searchFacilities} from './facility-search.server';
 import {TmapError} from './tmap';
 import {tmapTransitOneWay,tmapWalking} from './tmap.server';
 import {sortPaths} from './transit';
-import {anchorVerdict,zoneStatus,type Anchor,type AnchorResult,type AnchorRole,type Check,type Conditions,type Zone,type ZoneResult} from './recommend';
+import {anchorVerdict,zoneStatus,hasDistanceCondition,hasTimeCondition,type Anchor,type AnchorResult,type AnchorRole,type Check,type Conditions,type Zone,type ZoneResult} from './recommend';
 
 const kakaoKey=()=>{const key=process.env.KAKAO_REST_API_KEY?.trim();if(!key)throw new Error('KAKAO_REST_API_KEY');return key;};
 async function kakao(path:string,params:Record<string,string>,signal:AbortSignal){
@@ -42,8 +42,11 @@ export const searchRadius=(minutes:number)=>Math.min(2000,Math.ceil(minutes*60*1
 
 /** Seoul 행정동 zones around the destination; prefiltered by straight distance and facility coordinates only (no route calls). */
 export async function candidateZones(c:Conditions,signal:AbortSignal):Promise<{zones:Zone[];scanned:number;excluded:number}>{
-  const dest=c.destination!.coordinates,walk=c.mode==='walk';
-  const reach=walk?Math.min(4000,c.maxMinutes!*85):Math.min(7000,Math.max(2000,c.maxMinutes!*180)),spacing=walk?Math.max(200,Math.round(reach/7)):800;
+  const dest=c.destination!.coordinates,walk=c.mode==='walk',timed=hasTimeCondition(c);
+  // Time and distance are independent: the grid covers what both allow. Distance is a plain coordinate radius.
+  const timeReach=!timed?Infinity:walk?Math.min(4000,c.maxMinutes!*85):Math.min(7000,Math.max(2000,c.maxMinutes!*180));
+  const reach=Math.min(timeReach,hasDistanceCondition(c)?Math.round(c.maxKm!*1000):Infinity);
+  const spacing=Math.min(timed&&!walk?800:Infinity,Math.max(timed&&walk?200:250,Math.round(reach/7)));
   const grid:Coordinates[]=[];
   for(let n=-reach;n<=reach;n+=spacing)for(let e=-reach;e<=reach;e+=spacing)if(Math.hypot(n,e)<=reach)grid.push(offset(dest,n,e));
   const regions=await pool(grid,10,signal,p=>region(p,signal).catch(()=>null));
@@ -103,6 +106,11 @@ async function facilityCheck(anchor:Anchor,category:FacilityCategory,limit:numbe
   }
   return last!;
 }
+/** Straight-line distance from the destination, from coordinates only (no route API, never turned into minutes). */
+function distanceCheck(anchor:Anchor,c:Conditions):Check{
+  const limit=Math.round(c.maxKm!*1000),meters=Math.round(straightLineDistance(anchor.coordinates,c.destination!.coordinates));
+  return {key:'distance',required:c.destinationRequired,limit,status:meters<=limit?'ok':'over',minutes:null,meters,target:c.destination!.label,detail:'좌표 기준 직선거리'};
+}
 async function destinationCheck(anchor:Anchor,c:Conditions):Promise<Check>{
   const base={key:'destination' as const,required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label};
   try{
@@ -116,12 +124,17 @@ async function destinationCheck(anchor:Anchor,c:Conditions):Promise<Check>{
 /** Verifies one zone. Facilities first; destination transit is skipped for anchors already failing a required facility. */
 export async function verifyZone(zone:Zone,c:Conditions,signal:AbortSignal):Promise<ZoneResult>{
   const results:AnchorResult[]=await pool(zone.anchors,3,signal,async anchor=>{
-    const checks:Check[]=[];for(const f of c.facilities){signal.throwIfAborted();checks.push(await facilityCheck(anchor,f.category,f.maxWalkMinutes,f.required,signal));}
+    const checks:Check[]=[];
+    if(hasDistanceCondition(c)){const d=distanceCheck(anchor,c);checks.push(d);
+      // Outside the required radius: skip facility route checks for this point (saves TMAP calls).
+      if(d.required&&d.status==='over'){for(const f of c.facilities)checks.push({key:f.category,required:f.required,limit:f.maxWalkMinutes,status:'skipped',minutes:null,meters:null,target:null,detail:'직선거리 조건 미충족으로 조회 생략(호출량 절약)'});return {anchorId:anchor.id,checks,verdict:anchorVerdict(checks)};}}
+    for(const f of c.facilities){signal.throwIfAborted();checks.push(await facilityCheck(anchor,f.category,f.maxWalkMinutes,f.required,signal));}
     return {anchorId:anchor.id,checks,verdict:anchorVerdict(checks)};
   });
   let quotaHit=results.some(r=>r.checks.some(c=>c.status==='quota'));
   for(const r of results){
     signal.throwIfAborted();const anchor=zone.anchors.find(a=>a.id===r.anchorId)!;
+    if(!hasTimeCondition(c))continue;// Distance-only: no destination route call at all.
     if(r.verdict==='fail'&&c.mode==='transit')r.checks.unshift({key:'destination',required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label,status:'skipped',minutes:null,meters:null,detail:'다른 필수 조건 미충족으로 대중교통 조회 생략(호출량 절약)'});
     else if(quotaHit&&c.mode==='transit')r.checks.unshift({key:'destination',required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label,status:'quota',minutes:null,meters:null,detail:'TMAP 일일 호출 한도 도달 · 확인 불가'});
     else{const check=await destinationCheck(anchor,c);if(check.status==='quota')quotaHit=true;r.checks.unshift(check);}

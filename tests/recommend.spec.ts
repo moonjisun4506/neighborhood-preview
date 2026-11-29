@@ -37,7 +37,7 @@ async function mock(page:Page){
 for(const width of [1440,390])test(`MOCK chat: question with options, search, cards, relax only on consent, cancel, map points and preview at ${width}px`,async({page},info)=>{
   await page.setViewportSize({width,height:950});const {log,release}=await mock(page);
   await page.goto('/summary');const tab=page.getByRole('tab',{name:'AI 동네 추천',exact:true});await expect(tab).toBeVisible();await tab.click();await expect(page).toHaveURL(/\/recommend$/);
-  const input=page.getByLabel('동네 조건 입력');await input.fill('연세대학교까지 30분, 편의점이랑 세탁소 도보 5분인 동네 2곳');await page.getByRole('button',{name:'보내기'}).click();
+  const input=page.getByLabel('동네 조건 입력');await input.fill('연세대학교까지 30분, 편의점이랑 세탁소 도보 5분인 동네 2곳');await page.getByRole('button',{name:'보내기',exact:true}).click();
   const chat=page.getByRole('region',{name:'AI 동네 추천 대화'});await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');expect(log.candidates).toBe(0);
   await chat.getByRole('button',{name:'대중교통 30분'}).click();await expect.poll(()=>log.lastMessages[0]).toBe('대중교통 30분');
   // Cards: 연희동 meets everything; 신촌동 is an alternative with laundry failing at some points.
@@ -59,7 +59,7 @@ for(const width of [1440,390])test(`MOCK chat: question with options, search, ca
   await cards.first().getByRole('button',{name:'동네 미리보기'}).click();await expect(page).toHaveURL(/\/explore$/);await expect(page.getByLabel('관심 있는 집 주소, 건물명 또는 지역')).toHaveValue('서울 서대문구 연희동');
   await page.getByRole('tab',{name:'AI 동네 추천',exact:true}).click();await expect(cards).toHaveCount(2);await expect(chat.locator('.recommend-conditions')).toContainText('세탁소 도보 10분');
   // Cancel during a search: the run stops and says so; no further zones are verified.
-  await page.getByLabel('동네 조건 입력').fill('다시 찾아 줘');await page.getByRole('button',{name:'보내기'}).click();await expect(page.getByRole('button',{name:'검색 취소'})).toBeVisible();await expect.poll(()=>log.verify.length).toBe(5);
+  await page.getByLabel('동네 조건 입력').fill('다시 찾아 줘');await page.getByRole('button',{name:'보내기',exact:true}).click();await expect(page.getByRole('button',{name:'검색 취소'})).toBeVisible();await expect.poll(()=>log.verify.length).toBe(5);
   await page.getByRole('button',{name:'검색 취소'}).click();release();await expect(chat).toContainText('검색을 취소했습니다.');await expect(page.getByRole('button',{name:'검색 취소'})).toHaveCount(0);expect(log.verify).toHaveLength(5);
 });
 
@@ -68,7 +68,7 @@ test('LIVE walk-mode recommendation: real parse, real 행정동 zones and TMAP-v
   test.skip(process.env.RUN_RECOMMEND_LIVE!=='1','Opt-in: real OpenAI, Kakao and TMAP pedestrian calls');test.setTimeout(300000);
   const verify:ZoneResult[]=[];page.on('response',async r=>{if(r.url().endsWith('/api/recommend/verify')&&r.ok())verify.push(await r.json());});
   await page.setViewportSize({width:1440,height:950});await page.goto('/recommend');
-  await page.getByLabel('동네 조건 입력').fill('연세대학교까지 도보 20분 이내이고 편의점은 도보 5분, 세탁소는 도보 10분 이내인 동네 3곳 추천해 줘');await page.getByRole('button',{name:'보내기'}).click();
+  await page.getByLabel('동네 조건 입력').fill('연세대학교까지 도보 20분 이내이고 편의점은 도보 5분, 세탁소는 도보 10분 이내인 동네 3곳 추천해 줘');await page.getByRole('button',{name:'보내기',exact:true}).click();
   await expect(page.locator('.recommend-card').first()).toBeVisible({timeout:240000});await expect(page.getByRole('button',{name:'검색 취소'})).toHaveCount(0,{timeout:240000});
   expect(verify.length).toBeGreaterThan(0);
   for(const r of verify)for(const a of r.anchors)for(const c of a.checks)if(c.minutes!==null){expect(['ok','over']).toContain(c.status);expect(c.status==='ok').toBe(c.minutes<=c.limit);}

@@ -6,13 +6,13 @@ import {useSavedDatabase,cloudIdsKey} from './saved-database';
 import {demoAddresses,legacyAddresses,facilityCategories,type AddressRecord,type Coordinates} from '@/lib/demo-data';
 export type Data = {
   aiSummaries:Record<string,AiSummary>; addresses: AddressRecord[]; selectedId: string | null; saved: string[]; compare: string[];
-  notes: Record<string,string>; search: string; destination: string; destinationType: string;
+  notes: Record<string,string>; search: string; destination: string; destinationType: string; destinationName: string;
   radius: 300 | 500 | 1000; layers: string[]; mapCenter: Coordinates | null;
   facilityLayerVersion:number;
   destinationLocation:AddressRecord|null;commuteDays:number;commuteRoundTrip:boolean;
   legacyPreferences?: Record<string,unknown>;
 };
-const initial:Data={aiSummaries:{},addresses:demoAddresses,selectedId:null,saved:[],compare:[],notes:{},search:'',destination:'',destinationType:'school',radius:500,layers:facilityCategories.map(c=>c[0]),mapCenter:null,facilityLayerVersion:1,destinationLocation:null,commuteDays:20,commuteRoundTrip:true};
+const initial:Data={aiSummaries:{},addresses:demoAddresses,selectedId:null,saved:[],compare:[],notes:{},search:'',destination:'',destinationType:'school',destinationName:'',radius:500,layers:facilityCategories.map(c=>c[0]),mapCenter:null,facilityLayerVersion:1,destinationLocation:null,commuteDays:20,commuteRoundTrip:true};
 const Context=createContext<{data:Data;ready:boolean;update:(patch:Partial<Data>)=>void;notify:(s:string)=>void;toggleSaved:(id:string)=>void;toggleCompare:(id:string)=>void;selectAddress:(id:string)=>void;chooseAddress:(address:AddressRecord)=>void;addManualAddress:(query:string)=>string;selected:AddressRecord|undefined;storageAccount:string|null;storageStatus:string;storageError:string;storageBusy:boolean;cloudIds:string[];retryStorage:()=>Promise<void>;saveAddress:(id:string)=>Promise<boolean>;saveMemo:(id:string,memo:string)=>Promise<boolean>}>(null!);
 function isAddress(v:unknown):v is AddressRecord {
   if(!v||typeof v!=='object')return false;
@@ -38,7 +38,7 @@ export function AppProvider({children}:{children:ReactNode}){
       if(raw){
         const v=JSON.parse(raw);const addresses:AddressRecord[]=Array.isArray(v.addresses)?v.addresses.filter(isAddress):demoAddresses;
         const valid=(id:unknown)=>typeof id==='string'&&addresses.some((a:AddressRecord)=>a.id===id);
-        setData({...initial,addresses,selectedId:valid(v.selectedId)?v.selectedId:null,saved:Array.isArray(v.saved)?v.saved.filter(valid):[],compare:Array.isArray(v.compare)?v.compare.filter(valid).slice(0,3):[],notes:readNotes(v.notes),search:typeof v.search==='string'?v.search:'',destination:typeof v.destination==='string'?v.destination:'',destinationType:v.destinationType==='work'?'work':'school',destinationLocation:isAddress(v.destinationLocation)&&v.destinationLocation.source==='kakao'&&v.destinationLocation.coordinates?v.destinationLocation:null,commuteDays:Number.isInteger(v.commuteDays)&&v.commuteDays>=0&&v.commuteDays<=31?v.commuteDays:20,commuteRoundTrip:typeof v.commuteRoundTrip==='boolean'?v.commuteRoundTrip:true,radius:[300,500,1000].includes(v.radius)?v.radius:500,layers:readLayers(v.layers,v.facilityLayerVersion),mapCenter:v.mapCenter&&Number.isFinite(v.mapCenter.lat)&&Number.isFinite(v.mapCenter.lng)?v.mapCenter:addresses.find(a=>a.id===v.selectedId)?.coordinates??null,legacyPreferences:v.legacyPreferences});
+        setData({...initial,addresses,selectedId:valid(v.selectedId)?v.selectedId:null,saved:Array.isArray(v.saved)?v.saved.filter(valid):[],compare:Array.isArray(v.compare)?v.compare.filter(valid).slice(0,3):[],notes:readNotes(v.notes),search:typeof v.search==='string'?v.search:'',destination:typeof v.destination==='string'?v.destination:'',destinationType:v.destinationType==='work'||v.destinationType==='place'?v.destinationType:'school',destinationName:typeof v.destinationName==='string'?v.destinationName.slice(0,30):'',destinationLocation:isAddress(v.destinationLocation)&&v.destinationLocation.source==='kakao'&&v.destinationLocation.coordinates?v.destinationLocation:null,commuteDays:Number.isInteger(v.commuteDays)&&v.commuteDays>=0&&v.commuteDays<=31?v.commuteDays:20,commuteRoundTrip:typeof v.commuteRoundTrip==='boolean'?v.commuteRoundTrip:true,radius:[300,500,1000].includes(v.radius)?v.radius:500,layers:readLayers(v.layers,v.facilityLayerVersion),mapCenter:v.mapCenter&&Number.isFinite(v.mapCenter.lat)&&Number.isFinite(v.mapCenter.lng)?v.mapCenter:addresses.find(a=>a.id===v.selectedId)?.coordinates??null,legacyPreferences:v.legacyPreferences});
       }else{
         const old=localStorage.getItem('neighborhood-preview-v1');
         if(old){const v=JSON.parse(old);const valid=(id:string)=>legacyAddresses.some(a=>a.id===id);setData({...initial,addresses:[...demoAddresses,...legacyAddresses],saved:Array.isArray(v.saved)?v.saved.filter(valid):[],compare:Array.isArray(v.compare)?v.compare.filter(valid).slice(0,3):[],notes:readNotes(v.notes),destination:typeof v.destination==='string'?v.destination:'',legacyPreferences:{commute:v.commute,budget:v.budget,tags:v.tags}});}
@@ -51,13 +51,13 @@ export function AppProvider({children}:{children:ReactNode}){
   const accountIds=database.storageAccount?database.cloudIds:null;
   useEffect(()=>{if(ready&&!accountLeaving())try{localStorage.setItem('neighborhood-preview-v2',JSON.stringify({...data,aiSummaries:{},notes:accountIds?Object.fromEntries(Object.entries(data.notes).filter(([id])=>!accountIds.includes(id))):data.notes}));}catch{}},[data,ready,accountIds]);
   // Account settings (destination, commute days, comparison, radius) follow the user across devices.
-  const settingsLoaded=useRef(false);const settings=JSON.stringify({destinationLocation:data.destinationLocation,commuteDays:data.commuteDays,commuteRoundTrip:data.commuteRoundTrip,compare:data.compare,radius:data.radius});
+  const settingsLoaded=useRef(false);const settings=JSON.stringify({destinationLocation:data.destinationLocation,destinationType:data.destinationType,destinationName:data.destinationName,commuteDays:data.commuteDays,commuteRoundTrip:data.commuteRoundTrip,compare:data.compare,radius:data.radius});
   const putSettings=(body:string)=>fetch('/api/account/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:'{"settings":'+body+'}'}).then(r=>{if(r.status===401)return r.json().then(b=>{if(b.code==='SESSION_EXPIRED')sessionExpired();});}).catch(()=>{});
   useEffect(()=>{
     if(auth.status!=='user'||!database.storageAccount||database.storageStatus!=='ready'||settingsLoaded.current)return;
     fetch('/api/account/settings',{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r)).then(body=>{
       const remote=body.settings?.settings;
-      if(remote)setData(d=>({...d,destinationLocation:remote.destinationLocation??null,commuteDays:remote.commuteDays,commuteRoundTrip:remote.commuteRoundTrip,radius:remote.radius,compare:(remote.compare as string[]).filter(id=>d.saved.includes(id)).slice(0,3)}));
+      if(remote)setData(d=>({...d,destinationLocation:remote.destinationLocation??null,...(['school','work','place'].includes(remote.destinationType)?{destinationType:remote.destinationType}:{}),...(typeof remote.destinationName==='string'?{destinationName:remote.destinationName.slice(0,30)}:{}),commuteDays:remote.commuteDays,commuteRoundTrip:remote.commuteRoundTrip,radius:remote.radius,compare:(remote.compare as string[]).filter(id=>d.saved.includes(id)).slice(0,3)}));
       else void putSettings(settings);
       settingsLoaded.current=true;
     }).catch(()=>{});

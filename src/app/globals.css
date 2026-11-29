@@ -145,3 +145,97 @@
 .anchor-checks{display:flex;flex-direction:column;gap:5px;margin:8px 0}.anchor-checks li{font-size:11px;padding:6px 8px;border-radius:8px;background:#f8f9ff;border-left:3px solid #c9d6e3}.anchor-checks li[data-status=ok]{border-left-color:#16865c}.anchor-checks li[data-status=over],.anchor-checks li[data-status=none]{border-left-color:#b4443b}.anchor-checks strong{font-size:11px;margin:0;display:inline}.anchor-checks span{float:right}.anchor-checks small{display:block;clear:both;font-size:10px;color:#61716b;margin-top:3px}
 .preview-app .recommend-map .kakao-map-canvas{min-height:0;flex:1}
 @media(max-width:767px){.recommend-messages{max-height:300px}.workspace-tabs>a{font-size:11px;padding:9px 3px}}
+
+/* Place icons: one rounded chip shared by map markers, filter rows and result rows. */
+[data-icon-key=convenience]{--tone:#2f8f6b;--soft:#e2f4ec;--deep:#1a5c43}
+[data-icon-key=market]{--tone:#e0782c;--soft:#fdeedf;--deep:#994810}
+[data-icon-key=daiso]{--tone:#d64545;--soft:#fde5e5;--deep:#982222}
+[data-icon-key=oliveyoung]{--tone:#73a22a;--soft:#edf6db;--deep:#476a12}
+[data-icon-key=cafe]{--tone:#9a6a44;--soft:#f5ebe1;--deep:#623f1e}
+[data-icon-key=study]{--tone:#5a62c9;--soft:#e9eafb;--deep:#333a92}
+[data-icon-key=print]{--tone:#3a86a6;--soft:#e1f1f7;--deep:#1d566f}
+[data-icon-key=laundry]{--tone:#3797d6;--soft:#e1f1fc;--deep:#196497}
+[data-icon-key=park]{--tone:#41a046;--soft:#e4f4e4;--deep:#226829}
+[data-icon-key=medical]{--tone:#df5479;--soft:#fde6ed;--deep:#a02a4a}
+[data-icon-key=bus]{--tone:#2f6fd6;--soft:#e3edfc;--deep:#17479b}
+[data-icon-key=subway]{--tone:#8a56c2;--soft:#f0e8fa;--deep:#5a2c8f}
+.place-icon{flex-shrink:0;width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:var(--soft,#eef2ef);color:var(--tone,#1b4332);transition:background-color .15s ease,color .15s ease,transform .15s ease}
+.place-icon>.material-symbols-outlined{font-size:17px;font-weight:500;line-height:1}
+.place-icon-label{font:700 11px/1 Pretendard,'Malgun Gothic',sans-serif;color:var(--deep);padding:0 7px 0 1px;white-space:nowrap;letter-spacing:-.2px}
+
+/* Map markers (facilities and stations) */
+.facility-map-marker[data-icon-key],.transit-map-marker.facility-station-marker[data-icon-key]{--pick:var(--deep);position:relative;width:auto;height:auto;min-width:0;display:inline-flex;align-items:center;gap:3px;padding:2px;background:#fff;color:var(--tone);border:2px solid var(--tone);border-radius:999px;box-shadow:0 2px 6px #01241a33;cursor:pointer;transform-origin:50% 100%}
+.facility-map-marker[data-icon-key]::after,.transit-map-marker.facility-station-marker[data-icon-key]::after{content:'';position:absolute;left:50%;bottom:-5px;width:7px;height:7px;margin-left:-3.5px;background:#fff;border-right:2px solid var(--tone);border-bottom:2px solid var(--tone);transform:rotate(45deg);border-bottom-right-radius:2px}
+.facility-map-marker[data-icon-key]:has(.place-icon-label)::after{left:17px}
+.transit-map-marker.facility-station-marker[data-icon-key] .place-icon{width:22px;height:22px}
+.transit-map-marker.facility-station-marker[data-icon-key] .place-icon>.material-symbols-outlined{font-size:14px}
+.facility-map-marker[data-icon-key]:hover,.facility-map-marker[data-icon-key]:focus-visible,.transit-map-marker.facility-station-marker[data-icon-key]:hover,.transit-map-marker.facility-station-marker[data-icon-key]:focus-visible{background:#fff;color:var(--tone);transform:translateY(-2px);z-index:20}
+.facility-map-marker[data-icon-key]:hover .place-icon,.transit-map-marker.facility-station-marker[data-icon-key]:hover .place-icon{background:var(--tone);color:#fff}
+.facility-map-marker[data-icon-key].is-selected,.transit-map-marker.facility-station-marker[data-icon-key].is-selected{background:#fff;border-color:var(--deep);color:var(--deep);transform:scale(1.18);box-shadow:0 0 0 3px #ffffffd9,0 4px 12px #01241a40}
+.facility-map-marker[data-icon-key].is-selected::after,.transit-map-marker.facility-station-marker[data-icon-key].is-selected::after{border-color:var(--deep)}
+.facility-map-marker[data-icon-key].is-selected .place-icon,.transit-map-marker.facility-station-marker[data-icon-key].is-selected .place-icon{background:var(--deep);color:#fff}
+.facility-map-marker[data-icon-key] .facility-marker-count{background:var(--deep);right:-6px;top:-7px}
+
+/* Filter rows: icon greys out while the layer is hidden */
+.facility-list label[data-icon-key]>.place-icon{width:30px;height:30px}
+.facility-list label[data-icon-key]:has(input:not(:checked))>.place-icon{background:#eceff1;color:#9aa5a0}
+
+/* Result rows: same chip, darker and slightly larger when selected */
+.facility-result[data-icon-key]{--pick:var(--deep);justify-content:flex-start}
+.facility-result[data-icon-key]>.place-row-text{flex:1;min-width:0}
+.facility-result[data-icon-key][aria-pressed=true]>.place-icon{background:var(--deep);color:#fff;transform:scale(1.12)}
+@media (prefers-reduced-motion:reduce){.place-icon,.facility-map-marker[data-icon-key],.transit-map-marker.facility-station-marker[data-icon-key]{transition:none}}
+
+/* 주요 장소 form */
+.destination-meta-line{display:flex;gap:5px;margin-bottom:6px}.destination-meta-line select{flex-shrink:0}.destination-meta-line input{flex:1;min-width:0}
+.registered-destination>small:first-child{display:block;font-size:10px;font-weight:700;color:#006c48;margin-bottom:2px}
+.safety-stats-status ul{margin:6px 0;padding-left:16px;font-size:11px;line-height:1.7}
+
+/* Workspace + always-on AI chat (PC ≥1280px: side column; smaller screens: floating button + sheet) */
+.chat-dock[hidden],.chat-fab[hidden]{display:none!important}
+.chat-dock{display:flex;flex-direction:column;background:#fff;border:1px solid #dce4e9;border-radius:18px;box-shadow:0 6px 24px #012d1d14;overflow:hidden;min-height:0}
+.chat-head{display:flex;align-items:center;gap:10px;padding:13px 14px;border-bottom:1px solid #edf0f5;background:#f6faf7}
+.chat-head>div{flex:1;min-width:0}.chat-head strong{display:block;font-size:14px;color:#1b4332}.chat-head small{display:block;font-size:10px;color:#61716b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#1b4332;color:#fff;flex-shrink:0}.chat-avatar .material-symbols-outlined{font-size:19px}
+.chat-close{display:none;background:none;border:0;color:#1b4332;cursor:pointer;padding:4px}
+.chat-log{flex:1;min-height:0;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin}
+.chat-empty p{font-size:12px;color:#40524b;line-height:1.7;margin:0 0 10px}.chat-suggestions{display:flex;flex-wrap:wrap;gap:6px}
+.chat-suggestions button{border:1px solid #cfe0d6;background:#f1f6f3;color:#1b4332;border-radius:999px;padding:6px 10px;font-size:11px;cursor:pointer}.chat-suggestions button:disabled{opacity:.5;cursor:default}
+.chat-bubble{max-width:92%;border-radius:14px;padding:9px 12px;font-size:12.5px;line-height:1.65}.chat-bubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-user{align-self:flex-end;background:#1b4332;color:#fff;border-bottom-right-radius:4px}
+.chat-assistant{align-self:flex-start;background:#f1f5f9;color:#1d2b26;border-bottom-left-radius:4px}
+.chat-error{align-self:flex-start;background:#fdeceb;color:#8a2a22}
+.chat-typing p{color:#61716b}
+.chat-address{display:block;font-size:9.5px;color:#61716b;margin-bottom:3px}
+.chat-notice{align-self:center;text-align:center;font-size:10.5px;color:#7a5a00;background:#fff7df;border:1px solid #f3e2ad;border-radius:10px;padding:6px 10px;margin:2px 0;line-height:1.6}
+.chat-sources{margin-top:6px;font-size:10.5px}.chat-sources summary{cursor:pointer;color:#006c48;font-weight:600}.chat-sources ul{margin:5px 0 0;padding-left:14px}.chat-sources li{margin-bottom:5px}.chat-sources li small{display:block;color:#7b8a84;font-size:9.5px}
+.chat-input{display:flex;gap:6px;padding:10px 12px;border-top:1px solid #edf0f5;align-items:flex-end}
+.chat-input textarea{flex:1;min-width:0;resize:none;border:1px solid #d6dee6;border-radius:12px;padding:8px 10px;font:inherit;font-size:12.5px;line-height:1.5}
+.chat-input .ui-button{padding:8px 10px;border-radius:12px;display:grid;place-items:center}
+.chat-foot{margin:0;padding:0 12px 10px;font-size:9.5px;color:#7b8a84}
+.chat-fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:70;display:inline-flex;align-items:center;gap:6px;padding:12px 16px;border:0;border-radius:999px;background:#1b4332;color:#fff;font-weight:700;font-size:13px;box-shadow:0 8px 22px #012d1d4d;cursor:pointer}
+.chat-fab i{position:absolute;top:6px;right:8px;width:8px;height:8px;border-radius:50%;background:#ffb547}
+@media(min-width:768px){.chat-fab{bottom:24px;right:24px}}
+@media(max-width:1279px){
+  .chat-dock{display:none;position:fixed;z-index:80;right:12px;left:12px;bottom:12px;top:72px;max-width:440px;margin-left:auto}
+  .chat-dock.chat-open{display:flex}
+  .chat-close{display:block}
+}
+@media(min-width:1280px){
+  .app-body:has(>.chat-dock:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:0 18px;max-width:1940px;margin:0 auto;padding-right:22px;align-items:start}
+  .app-body>.chat-dock{position:sticky;top:86px;height:calc(100dvh - 130px);margin-top:22px}
+  .chat-fab{display:none!important}
+  .app-body:has(>.chat-dock:not([hidden])) .preview-app{padding-right:0}
+  .preview-app .address-map{height:calc(100dvh - 320px);min-height:460px;max-height:720px}
+}
+
+/* AI 동네 추천 inside the fixed chat (same session as the 추천 tab) */
+.chat-recommend-guide{margin:12px 12px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#eaf5ee,#f4f8ff);border:1px solid #d5e7dc}
+.chat-recommend-guide strong{display:block;font-size:13px;color:#1b4332}.chat-recommend-guide p{margin:4px 0 9px;font-size:11.5px;color:#40524b;line-height:1.6}
+.chat-recommend-guide .ui-button{font-size:12px;padding:7px 12px}
+.chat-recommend{flex:1;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+.chat-mode-bar{display:flex;align-items:center;gap:6px}.chat-mode-bar strong{flex:1;display:flex;align-items:center;gap:4px;font-size:12.5px;color:#1b4332}.chat-mode-bar .material-symbols-outlined{font-size:17px}.chat-mode-bar .ui-button{font-size:11px;padding:5px 9px}
+.chat-recommend .recommend-messages-compact{max-height:none;min-height:140px}
+.chat-recommend .recommend-results{display:flex;flex-direction:column;gap:8px}
+.chat-recommend .recommend-card{padding:12px}
+.recommend-distance{margin:2px 0 4px;font-size:12px;color:#1b4332}.recommend-distance strong{font-size:13px}.recommend-distance small{color:#61716b;font-size:10px}
