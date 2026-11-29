@@ -7,6 +7,7 @@ import type {Coordinates} from '@/lib/demo-data';
 import {useFacilities} from './facilities-provider';
 import type {FacilityPlace} from '@/lib/facilities';
 import {createPlaceIconElement,placeIcons} from '@/lib/place-icons';
+import {BusRouteBadges} from './bus-route-badges';
 import {useTransit} from './transit-provider';
 import {useNoise} from './noise-provider';
 import {NoisePointDetails} from './noise-panel';
@@ -144,7 +145,7 @@ export function AddressMap({mode='facilities'}:{mode?:'facilities'|'transport'|'
     {!loaded&&<div className="kakao-map-status" role={error?'alert':'status'}>{error?<><p>{error}</p><Button onClick={()=>setAttempt(v=>v+1)}>지도 다시 불러오기</Button></>:<p>카카오 지도를 불러오는 중입니다…</p>}</div>}
     <div className="map-controls"><Button disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1))}>＋ 확대</Button><Button disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1))}>− 축소</Button><Button disabled={!loaded||!coordinate} onClick={()=>{if(coordinate&&sdk.current)map.current?.panTo(new sdk.current.LatLng(coordinate.lat,coordinate.lng));}}>선택 주소로 복귀</Button></div>
     {focused&&<PlaceWalkingDetails place={focused} onClose={()=>focus(null)}>{coLocated.length>1&&<div className="co-located-places"><small>같은 위치의 {coLocated.length}개 장소</small>{coLocated.map(place=><button type="button" key={place.id} aria-pressed={place.id===focusId} onClick={()=>focus(place.id)}>{place.name}</button>)}</div>}</PlaceWalkingDetails>}
-    {focusedStation&&<PlaceWalkingDetails place={focusedStation} onClose={()=>focusStation(null)}/>}
+    {focusedStation&&<PlaceWalkingDetails place={focusedStation} onClose={()=>focusStation(null)}>{focusedStation.kind==='bus'&&<BusRouteBadges arsId={focusedStation.arsId}/>}</PlaceWalkingDetails>}
     {loaded&&coordinate&&<div className="facility-map-status" role="status">{mode==='facilities'?`시설 ${places.length}곳${facilitiesLoading?' · 조회 중…':''} · 정류장 ${stations.length}곳`:mode==='transport'?`소음 지점 ${noisePoints.length}곳`:'선택한 집 위치'} · 지도 기본 POI와 별개</div>}
     <div className="map-state"><div data-testid="selected-address" data-address-id={selected?.id??''}><strong>기준 주소</strong><span>{selected?.address??'선택 안 됨'}</span></div><div data-testid="map-center"><strong>지도 화면 중심</strong><span>{loaded&&center?`${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}`:'지도 로딩 대기'}</span></div>{selected&&selected.source!=='kakao'&&<small>기존 미확인·예시 기록에는 기준 마커를 표시하지 않습니다. 주소를 다시 검색해 주세요.</small>}<small>지도를 드래그해도 선택한 기준 주소와 마커는 변경되지 않습니다.</small></div>
     <MemoLauncher/>

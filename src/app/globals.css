@@ -239,3 +239,18 @@
 .chat-recommend .recommend-results{display:flex;flex-direction:column;gap:8px}
 .chat-recommend .recommend-card{padding:12px}
 .recommend-distance{margin:2px 0 4px;font-size:12px;color:#1b4332}.recommend-distance strong{font-size:13px}.recommend-distance small{color:#61716b;font-size:10px}
+
+/* Bus routes at the selected stop (official snapshot; badge colour by Seoul route type) */
+.bus-routes{display:block;margin-top:6px;font-size:11px;color:#61716b}
+.bus-routes[data-status=empty]{color:#8a5a00}
+.bus-route-list{display:flex;flex-wrap:wrap;gap:4px}
+.bus-route-badge{--bus:#6b7280;display:inline-flex;align-items:center;min-width:30px;justify-content:center;padding:2px 7px;border-radius:999px;background:var(--bus);color:#fff;font:700 11px/1.4 Pretendard,'Malgun Gothic',sans-serif;letter-spacing:-.2px;white-space:nowrap}
+.bus-route-badge[data-kind=trunk]{--bus:#3d5bab}
+.bus-route-badge[data-kind=branch]{--bus:#3c9a2e}
+.bus-route-badge[data-kind=express]{--bus:#e0262b}
+.bus-route-badge[data-kind=circular]{--bus:#e9a800;color:#3a2a00}
+.bus-route-badge[data-kind=village]{--bus:#e6f2d9;color:#2f6b1f;box-shadow:inset 0 0 0 1px #8bbf6a}
+.bus-route-badge[data-kind=night]{--bus:#26324f}
+.bus-route-badge[data-kind=custom]{--bus:#8a6d3b}
+.bus-route-badge[data-kind=airport]{--bus:#2c8fc9}
+.bus-routes-note{display:block;margin-top:4px;font-size:9.5px;color:#7b8a84}
