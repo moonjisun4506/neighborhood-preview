@@ -1,4 +1,3 @@
-import type {Metadata} from 'next';
-import {DesignScreen} from '@/components/design-screen';
-export const metadata:Metadata={title:'AI 동네 추천'};
-export default function Recommend(){return <DesignScreen page="recommend"/>;}
+import {redirect} from 'next/navigation';
+// The separate AI 동네 추천 tab was removed; recommendations now run in the fixed AI chat. Old links land on the map workspace.
+export default function Recommend(){redirect('/explore');}

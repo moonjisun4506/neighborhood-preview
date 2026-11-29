@@ -22,11 +22,12 @@ export function RecommendConversation({inputId='recommend-input',compact=false}:
     <form className="recommend-input" onSubmit={(e:FormEvent)=>{e.preventDefault();submit();}}><label htmlFor={inputId} className="sr-only">동네 조건 입력</label><textarea id={inputId} rows={2} maxLength={500} value={input} placeholder="조건을 입력하거나 위 버튼으로 답해 주세요" onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();submit();}}}/><button type="submit" className="ui-button selected" disabled={busy!=='idle'||!input.trim()}>보내기</button></form>
   </>;
 }
-/** Up to 3 verified recommendation cards; "지도에서 보기" opens the recommendation map tab when needed. */
-export function RecommendResultCards(){
-  const {shown,conditions,reasons,selected,setSelected}=useRecommend();const {update}=useApp();const router=useRouter(),path=usePathname();
-  const preview=(r:ZoneResult)=>{update({search:`서울 ${r.zone.district} ${r.zone.name}`});router.push('/explore');};
-  const showOnMap=(r:ZoneResult)=>{setSelected(r.zone.code);if(path!=='/recommend')router.push('/recommend');};
+const mapPaths=['/','/explore','/transport','/summary'];
+/** Up to 3 verified recommendation cards; "지도에서 보기" shows the zone in the workspace map area (no separate tab). */
+export function RecommendResultCards({onShowMap}:{onShowMap?:()=>void}){
+  const {shown,conditions,reasons,selected,setSelected,setMapOpen}=useRecommend();const {update}=useApp();const router=useRouter(),path=usePathname();
+  const preview=(r:ZoneResult)=>{setMapOpen(false);update({search:`서울 ${r.zone.district} ${r.zone.name}`});router.push('/explore');};
+  const showOnMap=(r:ZoneResult)=>{setSelected(r.zone.code);setMapOpen(true);onShowMap?.();if(!mapPaths.includes(path))router.push('/explore');else requestAnimationFrame(()=>document.querySelector('.workspace-map')?.scrollIntoView({block:'nearest'}));};
   return shown.length>0?<section className="recommend-results" aria-label="추천 동네">{shown.map((r,i)=>{const n=counts(r),dest=minuteRange(r.anchors,'destination'),km=distanceRange(r.anchors),fails=failures(r),alt=r.status!=='met';
     return <article key={r.zone.code} className="workspace-card recommend-card" data-status={r.status} aria-current={selected===r.zone.code}>
       <header><span className="recommend-rank">{alt?'대안 추천':`추천 ${i+1}`}</span><h3>{r.zone.district} {r.zone.name}</h3><span className="recommend-status" data-status={r.status}>{zoneStatusLabels[r.status]}</span></header>
@@ -41,18 +42,12 @@ export function RecommendResultCards(){
       <div className="recommend-actions"><Button className={selected===r.zone.code?'selected':''} onClick={()=>showOnMap(r)}>지도에서 보기</Button><Button onClick={()=>preview(r)}>동네 미리보기</Button></div>
     </article>;})}</section>:null;
 }
-export function RecommendWorkspace(){
-  const {chooseAddress}=useApp();const router=useRouter();const {conditions,current,busy,reset}=useRecommend();
-  const summary=(r:ZoneResult,anchorId:string)=>{const a=r.zone.anchors.find(x=>x.id===anchorId)!;chooseAddress({id:'recommend-'+anchorId,label:a.name,address:a.address,source:'kakao',coordinates:a.coordinates});router.push('/summary');};
-  return <>
-    <div className="workspace-map"><RecommendMap result={current} destination={conditions.destination} onSummary={id=>current&&summary(current,id)}/></div>
-    <aside className="workspace-side" aria-label="AI 동네 추천 도구">
-      <section className="workspace-card recommend-chat" aria-label="AI 동네 추천 대화">
-        <div className="recommend-chat-head"><h2>AI 동네 추천</h2><button type="button" className="ui-button" onClick={reset} disabled={busy==='thinking'}>새 대화</button></div>
-        <p className="field-help">실제 매물이 아니라 조건에 맞는 서울 동네(행정동)를 찾습니다. 시간은 TMAP 경로로 확인한 값만 표시합니다.</p>
-        <RecommendConversation/>
-      </section>
-      <RecommendResultCards/>
-    </aside>
-  </>;
+/** Recommended zone (range + verification points) shown in the workspace map area in place of the house map. */
+export function RecommendMapPanel(){
+  const {chooseAddress}=useApp();const router=useRouter();const {conditions,current,setMapOpen}=useRecommend();
+  const summary=(r:ZoneResult,anchorId:string)=>{const a=r.zone.anchors.find(x=>x.id===anchorId)!;setMapOpen(false);chooseAddress({id:'recommend-'+anchorId,label:a.name,address:a.address,source:'kakao',coordinates:a.coordinates});router.push('/summary');};
+  return <div className="recommend-map-panel">
+    <div className="recommend-map-banner" role="status"><span><strong>추천 동네 지도 · {current?`${current.zone.district} ${current.zone.name}`:''}</strong><small>범위와 검증 기준점 {current?.anchors.length??0}곳 · 기준점을 누르면 검증 결과를 볼 수 있어요</small></span><button type="button" className="ui-button" onClick={()=>setMapOpen(false)}>집 주소 지도로 돌아가기</button></div>
+    <RecommendMap result={current} destination={conditions.destination} onSummary={id=>current&&summary(current,id)}/>
+  </div>;
 }

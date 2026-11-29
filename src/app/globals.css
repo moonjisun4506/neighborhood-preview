@@ -254,3 +254,8 @@
 .bus-route-badge[data-kind=custom]{--bus:#8a6d3b}
 .bus-route-badge[data-kind=airport]{--bus:#2c8fc9}
 .bus-routes-note{display:block;margin-top:4px;font-size:9.5px;color:#7b8a84}
+
+/* Recommended zone shown in the workspace map area (replaces the removed AI 동네 추천 tab) */
+.recommend-map-banner{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:8px;padding:10px 12px;border-radius:14px;background:#eaf5ee;border:1px solid #cfe5d7}
+.recommend-map-banner strong{display:block;font-size:13px;color:#1b4332}.recommend-map-banner small{display:block;font-size:10.5px;color:#40524b}
+.recommend-map-banner .ui-button{flex-shrink:0;font-size:11px;padding:7px 10px}

@@ -32,13 +32,14 @@ function relaxSuggestion(results:ZoneResult[]):Action[]|null{
   return [{label:`네, ${categoryLabel(top.key)} ${toText(top.key,to)} 다시 찾기`,kind:'relax',relax:{key:top.key,to}},{label:'아니요, 지금 조건 유지',kind:'keep'}];
 }
 type Busy='idle'|'thinking'|'searching';
-type Value={messages:Message[];conditions:Conditions;results:ZoneResult[];reasons:Record<string,string>;selected:string|null;setSelected:(code:string|null)=>void;busy:Busy;progress:string;error:string;send:(text:string)=>Promise<void>;act:(action:Action)=>void;reset:()=>void;cancel:()=>void;shown:ZoneResult[];current:ZoneResult|null};
+type Value={mapOpen:boolean;setMapOpen:(open:boolean)=>void;messages:Message[];conditions:Conditions;results:ZoneResult[];reasons:Record<string,string>;selected:string|null;setSelected:(code:string|null)=>void;busy:Busy;progress:string;error:string;send:(text:string)=>Promise<void>;act:(action:Action)=>void;reset:()=>void;cancel:()=>void;shown:ZoneResult[];current:ZoneResult|null};
 const Context=createContext<Value|null>(null);
 export function useRecommend(){const v=useContext(Context);if(!v)throw new Error('RecommendProvider missing');return v;}
 // One recommendation session shared by the AI 동네 추천 tab and the fixed chat; lives in the root layout so it survives tab changes.
 export function RecommendProvider({children}:{children:ReactNode}){
   const {data}=useApp();
   const [messages,setMessages]=useState<Message[]>([intro]),[conditions,setConditions]=useState<Conditions>(emptyConditions),[results,setResults]=useState<ZoneResult[]>([]),[reasons,setReasons]=useState<Record<string,string>>({}),[selected,setSelected]=useState<string|null>(null);
+  const [mapOpen,setMapOpen]=useState(false);// recommended zone shown in the workspace map area
   const [busy,setBusy]=useState<Busy>('idle'),[progress,setProgress]=useState(''),[error,setError]=useState('');const controller=useRef<AbortController|null>(null);const [restored,setRestored]=useState(false);
   useEffect(()=>{try{const v:Saved=JSON.parse(sessionStorage.getItem(storageKey)??'null');if(v?.messages?.length){setMessages(v.messages);setConditions(v.conditions);setResults(v.results);setReasons(v.reasons);setSelected(v.selected);}}catch{}setRestored(true);return()=>controller.current?.abort();},[]);
   // Saved only after the restore has been applied, so the first render never overwrites the stored conversation.
@@ -83,7 +84,7 @@ export function RecommendProvider({children}:{children:ReactNode}){
     const {key,to}=action.relax!;const c:Conditions=key==='distance'?{...conditions,maxKm:to/1000}:key==='destination'?{...conditions,maxMinutes:to}:{...conditions,facilities:conditions.facilities.map(f=>f.category===key?{...f,maxWalkMinutes:to}:f)};
     setConditions(c);void runSearch(c);
   }
-  const reset=()=>{controller.current?.abort();setMessages([intro]);setConditions(emptyConditions);setResults([]);setReasons({});setSelected(null);setError('');};
+  const reset=()=>{controller.current?.abort();setMapOpen(false);setMessages([intro]);setConditions(emptyConditions);setResults([]);setReasons({});setSelected(null);setError('');};
   const shown=ranked(results,conditions.count),current=results.find(r=>r.zone.code===selected)??null;
-  return <Context.Provider value={{messages,conditions,results,reasons,selected,setSelected,busy,progress,error,send,act,reset,cancel:()=>controller.current?.abort(),shown,current}}>{children}</Context.Provider>;
+  return <Context.Provider value={{mapOpen,setMapOpen,messages,conditions,results,reasons,selected,setSelected,busy,progress,error,send,act,reset,cancel:()=>controller.current?.abort(),shown,current}}>{children}</Context.Provider>;
 }

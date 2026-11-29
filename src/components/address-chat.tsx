@@ -10,7 +10,7 @@ import {rentMonths} from '@/lib/rent';
 import type {SummaryRequest} from '@/lib/ai-summary';
 type Source={id:string;text:string;source:string};
 type Message={id:number;role:'user'|'assistant'|'notice'|'error';text:string;addressId:string|null;addressLabel?:string;sources?:Source[]};
-const workspacePaths=['/','/explore','/transport','/summary','/recommend'];
+const workspacePaths=['/','/explore','/transport','/summary'];
 const suggestions=['가까운 편의점은 어디야?','주요 장소까지 얼마나 걸려?','이 지역 월세 통계 알려줘','주변 소음 측정값은?'];
 let nextId=1;
 /** Chat messages asking for neighbourhood recommendations go to the existing AI 동네 추천 flow. */
@@ -53,9 +53,9 @@ export function AddressChatDock(){
     <aside className={'chat-dock'+(open?' chat-open':'')} hidden={!show} aria-label="AI 동네 챗봇">
       <header className="chat-head"><span className="chat-avatar"><Icon name="smart_toy"/></span><div><strong>AI 동네 챗봇</strong><small>{usable?`기준 주소 · ${selected!.address}`:'주소를 선택하면 질문할 수 있어요'}</small></div><button type="button" className="chat-close" aria-label="챗봇 닫기" onClick={()=>setOpen(false)}><Icon name="close"/></button></header>
       {mode==='recommend'?<div className="chat-recommend">
-        <div className="chat-mode-bar"><strong><Icon name="travel_explore"/> AI 동네 추천 중</strong><button type="button" className="ui-button" onClick={recommend.reset} disabled={recommend.busy==='thinking'}>새 대화</button><button type="button" className="ui-button" onClick={()=>setMode('general')}>추천 종료</button></div>
+        <div className="chat-mode-bar"><strong><Icon name="travel_explore"/> AI 동네 추천 중</strong><button type="button" className="ui-button" onClick={recommend.reset} disabled={recommend.busy==='thinking'}>새 대화</button><button type="button" className="ui-button" onClick={()=>{setMode('general');recommend.setMapOpen(false);}}>추천 종료</button></div>
         <p className="field-help">서울 동네(행정동) 추천 대화입니다. 현재 선택한 집 주소 질문과 따로 진행되며, 종료해도 조건과 결과는 유지됩니다.</p>
-        {path==='/recommend'?<p className="chat-notice" role="status">왼쪽 AI 동네 추천 화면에서 같은 대화가 이어지고 있어요. 다른 탭으로 이동하면 여기에서 계속할 수 있어요.</p>:<><RecommendConversation inputId="chat-recommend-input" compact/><RecommendResultCards/></>}
+        <RecommendConversation inputId="chat-recommend-input" compact/><RecommendResultCards onShowMap={()=>setOpen(false)}/>
       </div>:<>
       <section className="chat-recommend-guide" aria-label="AI 동네 추천 안내"><strong>나에게 맞는 동네를 찾고 있나요?</strong><p>학교·직장과의 거리, 주변 편의시설 등 원하는 조건을 알려주세요.</p><button type="button" className="ui-button selected" onClick={()=>setMode('recommend')}>AI 동네 추천 시작</button></section>
       <div className="chat-log" ref={log} aria-live="polite">
