@@ -13,11 +13,11 @@ import {useSafety} from './safety-provider';
 import {inspectSafetyRaster} from '@/lib/safety-raster';
 import {PlaceWalkingDetails} from './facility-walking';
 import {facilityIcon,facilityShort,homeIcon,iconNode,stationIcon} from '@/lib/zip-icons';
-const fitNearMeters=700,fitMaxLevel=5;
+const fitNearMeters=1000,fitFarMeters=2000,fitMaxLevel=7;
 export type MapLayers={facilities:boolean;stations:boolean;noise:boolean;safety:boolean};
 export function AddressMap({layers}:{layers:MapLayers}){
   const {data,selected,update,ready}=useApp();const container=useRef<HTMLDivElement>(null);
-  const {places:allPlaces,focusId,focus,loading:facilitiesLoading}=useFacilities();
+  const {places:allPlaces,focusId,focus,loading:facilitiesLoading,enabled:enabledCategories}=useFacilities();
   const {stations:allStations,focusStationId,focusStation}=useTransit();
   const places=useMemo(()=>layers.facilities?allPlaces:[],[layers.facilities,allPlaces]);
   const stations=useMemo(()=>layers.stations?allStations:[],[layers.stations,allStations]);
@@ -124,19 +124,24 @@ export function AddressMap({layers}:{layers:MapLayers}){
   useEffect(()=>{
     if(focused&&loaded&&sdk.current)map.current?.panTo(new sdk.current.LatLng(focused.coordinates.lat,focused.coordinates.lng));
   },[focused?.id,loaded]);
-  // my-area처럼 집과, 종류마다 가장 가까운 곳(700m 안)이 화면에 다 들어오게 확대·축소를 맞춘다.
-  // 700m 안에 없으면 가장 가까운 3곳까지만 넣고, 레벨 5(축척 약 250m)보다 멀리는 축소하지 않는다.
+  // 지도 확대·축소 기준: 집 + 종류마다 가장 가까운 1곳.
+  // - 전체·생활: 1km(걸어서 15분쯤) 안에 있는 곳만 넣는다. 1km 밖의 가장 가까운 곳은 동네정보·목록에 글로 보여 주고 지도는 넓히지 않는다.
+  // - 교통만 볼 때: 가장 가까운 버스정류장·지하철역 1곳씩을 2km까지 넣는다.
+  // - 시설 종류를 1~2개만 켰을 때: 사용자가 골라 보는 종류라 2km까지 넣는다.
+  // - 기준 안에 아무것도 없으면 가장 가까운 3곳에 맞춘다. 소음·치안은 측정소·치안 지도 범위에 맞춘다.
   // 보이는 장소가 바뀔 때만 다시 맞추므로, 사용자가 직접 확대·축소한 뒤에는 그대로 둔다.
   const fitTargets=useMemo(()=>{
     type Item={id:string;group:string;distance:number;lat:number;lng:number};
+    const facilityReach=enabledCategories.length<=2?fitFarMeters:fitNearMeters;
+    const stationReach=layers.facilities?fitNearMeters:fitFarMeters;
     const items:Item[]=[...places.map(p=>({id:'f:'+p.id,group:'f:'+p.category,distance:p.distanceMeters,lat:p.coordinates.lat,lng:p.coordinates.lng})),...stations.map(s=>({id:'s:'+s.id,group:'s:'+s.kind,distance:s.distanceMeters,lat:s.coordinates.lat,lng:s.coordinates.lng}))];
     const nearest=new Map<string,Item>();for(const item of items){const cur=nearest.get(item.group);if(!cur||item.distance<cur.distance)nearest.set(item.group,item);}
-    let near=[...nearest.values()].filter(item=>item.distance<=fitNearMeters);
+    let near=[...nearest.values()].filter(item=>item.distance<=(item.group.startsWith('s:')?stationReach:facilityReach));
     if(!near.length)near=[...items].sort((a,b)=>a.distance-b.distance).slice(0,3);
     const noise=noisePoints.map(p=>({id:'n:'+p.id,group:'noise',distance:p.distanceMeters,lat:p.coordinates.lat,lng:p.coordinates.lng}));
     const safetyBox=layers.safety&&safety.visible&&safetyResult?.status==='available'?[{id:'safety-n',group:'safety',distance:0,lat:safetyResult.bounds.north,lng:safetyResult.bounds.west},{id:'safety-s',group:'safety',distance:0,lat:safetyResult.bounds.south,lng:safetyResult.bounds.east}]:[];
     return [...near,...noise,...safetyBox].sort((a,b)=>a.id.localeCompare(b.id));
-  },[places,stations,noisePoints,layers.safety,safety.visible,safetyResult]);
+  },[places,stations,noisePoints,layers.facilities,layers.safety,safety.visible,safetyResult,enabledCategories.length]);
   const fitSignature=JSON.stringify([coordinate?.lat,coordinate?.lng,fitTargets.map(t=>t.id)]);
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap||!coordinate)return;
@@ -146,7 +151,7 @@ export function AddressMap({layers}:{layers:MapLayers}){
       if(!fitTargets.length){activeMap.panTo(home);return;}
       const bounds=new api.LatLngBounds();bounds.extend(home);for(const t of fitTargets)bounds.extend(new api.LatLng(t.lat,t.lng));
       activeMap.setBounds(bounds,48,48,48,48);
-      if(activeMap.getLevel()>fitMaxLevel)activeMap.setLevel(fitMaxLevel,{anchor:home});
+      if(activeMap.getLevel()>fitMaxLevel)activeMap.setLevel(fitMaxLevel,{anchor:home});   // 2km 범위가 다 들어오는 정도까지만 축소
     },350);
     return()=>clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
