@@ -26,7 +26,7 @@ const respond=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Ca
 export async function GET(request:Request){
   const params=new URL(request.url).searchParams;
   const lat=Number(params.get('lat')),lng=Number(params.get('lng')),radius=Number(params.get('radius')),category=params.get('category')??'';
-  if(!params.get('lat')?.trim()||!params.get('lng')?.trim()||!Number.isFinite(lat)||!Number.isFinite(lng)||lat< -90||lat>90||lng< -180||lng>180||!(allowedRadii as readonly number[]).includes(radius)||!isFacilityCategory(category))return respond({error:'기준 좌표, 시설 종류와 반경(300/500/1000m)을 확인해 주세요.'},400);
+  if(!params.get('lat')?.trim()||!params.get('lng')?.trim()||!Number.isFinite(lat)||!Number.isFinite(lng)||lat< -90||lat>90||lng< -180||lng>180||!(allowedRadii as readonly number[]).includes(radius)||!isFacilityCategory(category))return respond({error:'기준 좌표, 시설 종류와 반경(300m·500m·1km·2km)을 확인해 주세요.'},400);
   const key=process.env.KAKAO_REST_API_KEY?.trim();if(!key)return respond({error:'시설 검색 서버 설정이 필요합니다.'},503);
   const origin={lat,lng};
   const lookups=await Promise.allSettled(recipes[category].map(async recipe=>{
