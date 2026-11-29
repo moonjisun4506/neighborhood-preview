@@ -4,6 +4,7 @@ const facility:Partial<Record<FacilityCategory,string>>={cafe:'/icons/cafe.png',
 const short:Record<FacilityCategory,string>={convenience:'편의',market:'마트',daiso:'다이소',oliveyoung:'올영',cafe:'카페',study:'스터디',print:'프린트',laundry:'세탁',park:'공원',medical:'병원'};
 export const stationIcon={bus:'/icons/bus.png',subway:'/icons/subway.png'} as const;
 export const homeIcon='/icons/home.png';
+export const noiseIcon='/icons/noise.png';
 export function facilityIcon(category:FacilityCategory){return facility[category]??null;}
 export function facilityShort(category:FacilityCategory){return short[category];}
 /** Builds the white round icon used on the map and in lists (DOM, for Kakao overlays). */

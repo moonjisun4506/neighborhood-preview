@@ -13,7 +13,7 @@ import {useSafety} from './safety-provider';
 import {inspectSafetyRaster} from '@/lib/safety-raster';
 import {PlaceWalkingDetails} from './facility-walking';
 import {BusRouteBadges} from './bus-route-badges';
-import {facilityIcon,facilityShort,homeIcon,iconNode,stationIcon} from '@/lib/zip-icons';
+import {facilityIcon,facilityShort,homeIcon,iconNode,noiseIcon,stationIcon} from '@/lib/zip-icons';
 const fitNearMeters=1000,fitFarMeters=2000,fitMaxLevel=7;
 export type MapLayers={facilities:boolean;stations:boolean;noise:boolean;safety:boolean};
 export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetails?:(view:'life'|'transit'|'noise')=>void}){
@@ -128,7 +128,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
   const focusedStation=stations.find(station=>station.id===focusStationId);
   useEffect(()=>{if(noise.focusId){focus(null);focusStation(null);}},[noise.focusId,focus,focusStation]);
   useEffect(()=>{if(focusId||focusStationId)noise.focus(null);},[focusId,focusStationId,noise.focus]);
-  useEffect(()=>{const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap)return;const overlays=noisePoints.map(point=>{const button=document.createElement('button');button.type='button';button.className='noise-map-marker map-pin';button.dataset.noiseId=point.id;button.setAttribute('aria-label',`소음 측정 지점: ${point.name}`);button.appendChild(iconNode(null,'소음'));button.onclick=()=>noise.focus(point.id);return new api.CustomOverlay({map:activeMap,position:new api.LatLng(point.coordinates.lat,point.coordinates.lng),content:button,yAnchor:1,zIndex:7});});return()=>overlays.forEach(o=>o.setMap(null));},[loaded,noisePoints,noise.focus]);
+  useEffect(()=>{const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap)return;const overlays=noisePoints.map(point=>{const button=document.createElement('button');button.type='button';button.className='noise-map-marker map-pin';button.dataset.noiseId=point.id;button.setAttribute('aria-label',`소음 측정 지점: ${point.name}`);button.appendChild(iconNode(noiseIcon,'소음'));button.onclick=()=>noise.focus(point.id);return new api.CustomOverlay({map:activeMap,position:new api.LatLng(point.coordinates.lat,point.coordinates.lng),content:button,yAnchor:1,zIndex:7});});return()=>overlays.forEach(o=>o.setMap(null));},[loaded,noisePoints,noise.focus]);
   useEffect(()=>{if(focusedNoise&&loaded&&sdk.current)map.current?.panTo(new sdk.current.LatLng(focusedNoise.coordinates.lat,focusedNoise.coordinates.lng));},[focusedNoise?.id,loaded]);
   useEffect(()=>{if(focusedStation&&loaded&&sdk.current)map.current?.panTo(new sdk.current.LatLng(focusedStation.coordinates.lat,focusedStation.coordinates.lng));},[focusedStation?.id,loaded]);
   useEffect(()=>{
