@@ -1823,3 +1823,7 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .address-map .safety-map-legend i { display: block; width: auto; min-width: 0; height: 10px; }
 .address-map .safety-map-legend small { font-size: 10.5px; white-space: normal; }
 .address-map .safety-map-credit { left: 10px; right: auto; bottom: 40px; max-width: calc(100% - 70px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+
+/* 계정 메뉴의 로그인·회원가입: 예전 .header-login(초록 글씨) 규칙 때문에 먹색 버튼 위 글씨가 안 보이던 문제 */
+.acct-drop a.header-login { background: var(--ink); color: var(--surface); border: 2px solid var(--ink); font-size: 13px; padding: 4px 12px; }
+.acct-drop a.header-signup { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); font-size: 13px; padding: 4px 12px; }
