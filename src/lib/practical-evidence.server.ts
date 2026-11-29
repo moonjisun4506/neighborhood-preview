@@ -1,5 +1,5 @@
 import type {AddressRecord,Coordinates} from './demo-data';
-import {nearestFacilities,type FacilityResponse} from './facilities';
+import {nearestFacilities,radiusLabel,type FacilityResponse} from './facilities';
 import type {Evidence,SummaryRequest} from './ai-summary';
 import type {TransitNearby,TransitRoutes} from './transit';
 import {monthlyTransportCost} from './transit';
@@ -36,7 +36,7 @@ export async function practicalEvidence(input:SummaryRequest,address:AddressReco
   // At most three short facility facts; a missing-time note does not displace verified facts.
   const facilityFacts=facts.filter(f=>f.section==='facilities');if(facilityFacts.length>3)facts.splice(facts.indexOf(facilityFacts[3]),1);
   const names=groups.filter(g=>g.places.length).slice(0,3).map(g=>g.label);
-  add('overview',`${address.address}에서 반경 ${input.radius}m 안에 ${names.length?names.join(', ')+'의 실제 검색 결과를 확인했습니다':'확인된 생활시설 자료가 부족합니다'}.`,'선택 주소 · 카카오 조회');
+  add('overview',`${address.address}에서 반경 ${radiusLabel(input.radius)} 안에 ${names.length?names.join(', ')+'의 실제 검색 결과를 확인했습니다':'확인된 생활시설 자료가 부족합니다'}.`,'선택 주소 · 카카오 조회');
   if(rent?.statistics.medianRent!==null&&rent?.statistics.medianRent!==undefined)add('overview',`${rent.region.name}의 ${rent.month} 거래 ${rent.statistics.count}건에서 월세 중앙값은 ${rent.statistics.medianRent}만원입니다. 개별 집의 월세가 아닌 선택한 주택 유형·보증금 조건의 지역 참고 통계입니다${rent.statistics.smallSample?'(표본 5건 미만)':''}.`,'국토교통부 실제 월세 통계');
   for(const kind of ['subway','bus'] as const){
     const station=nearby?.stations.filter(s=>s.kind===kind).sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];if(!station)continue;

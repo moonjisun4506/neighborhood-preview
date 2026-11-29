@@ -1,5 +1,5 @@
 import type {AddressRecord} from './demo-data';
-import {nearestFacilities,type FacilityResponse} from './facilities';
+import {nearestFacilities,radiusLabel,type FacilityResponse} from './facilities';
 import {monthlyTransportCost,type TransitNearby,type TransitRoutes} from './transit';
 import {housingTypes,type RentResult} from './rent';
 import {noiseReferenceText,noisePointsWithinRadius,type NoisePoint,type NoiseResult} from './noise';
@@ -11,7 +11,7 @@ export function addressEvidence(input:SummaryRequest,address:AddressRecord,facil
   const available=groups.filter(f=>f.nearest.length);
   const order=['convenience','market','medical','cafe','daiso','oliveyoung','study','print','laundry','park'];
   const main=[...available].sort((a,b)=>order.indexOf(a.data!.category)-order.indexOf(b.data!.category)).slice(0,4);
-  add('overview',`${address.address}를 기준으로 반경 ${input.radius}m 안의 생활시설과 확인 가능한 교통·주거비 자료를 살펴봤습니다.`,'선택 주소·조회 조건');
+  add('overview',`${address.address}를 기준으로 반경 ${radiusLabel(input.radius)} 안의 생활시설과 확인 가능한 교통·주거비 자료를 살펴봤습니다.`,'선택 주소·조회 조건');
   add('overview',main.length?`가까운 조회 시설은 ${main.slice(0,3).map(f=>`${f.label} 직선 약 ${Math.round(f.nearest[0].distanceMeters)}m`).join(', ')}에 있어 실제 생활 동선을 확인할 때 참고할 수 있습니다.`:'주변 생활시설의 확인 가능한 조회 결과가 부족해 생활 편의성을 판단할 수 없습니다.','카카오 실제 시설 조회');
   const fastest=(paths:TransitRoutes['outbound']['paths'])=>[...paths].filter(p=>p.minutes!==null).sort((a,b)=>a.minutes!-b.minutes!)[0];
   const out=fastest(routes?.outbound.paths??[]),back=fastest(routes?.inbound.paths??[]);

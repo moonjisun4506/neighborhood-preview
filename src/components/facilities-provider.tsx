@@ -4,7 +4,7 @@ import {usePathname} from 'next/navigation';
 import {useApp} from './app-provider';
 import {isWorkspacePath} from '@/lib/workspace';
 import {facilityPrefix,selectedIdFor,useSelection} from './selection-provider';
-import {isFacilityCategory,nearestFacilities,type FacilityCategory,type FacilityPlace,type FacilityResponse} from '@/lib/facilities';
+import {isFacilityCategory,nearestFacilities,searchRadius,type FacilityCategory,type FacilityPlace,type FacilityResponse} from '@/lib/facilities';
 type CategoryState={status:'loading'|'success'|'error';response?:FacilityResponse;error?:string};
 type State={key:string;categories:Partial<Record<FacilityCategory,CategoryState>>};
 const Context=createContext<{categories:State['categories'];places:FacilityPlace[];loading:boolean;enabled:FacilityCategory[];available:boolean;retry:()=>void;focusId:string|null;focus:(id:string|null)=>void}>(null!);
@@ -15,7 +15,7 @@ export function FacilitiesProvider({children}:{children:ReactNode}){
   const focus=useCallback((id:string|null)=>selectPlace(current=>id!==null?facilityPrefix+id:current?.startsWith(facilityPrefix)?null:current),[selectPlace]);
   const cache=useRef(new Map<string,FacilityResponse>());
   const lat=selected?.source==='kakao'?selected.coordinates?.lat:undefined,lng=selected?.source==='kakao'?selected.coordinates?.lng:undefined;
-  const available=lat!==undefined&&lng!==undefined;const key=available?`${selected!.id}|${lat}|${lng}|${data.radius}`:'';
+  const available=lat!==undefined&&lng!==undefined;const key=available?`${selected!.id}|${lat}|${lng}|${searchRadius}`:'';
   const layerKey=data.layers.filter(isFacilityCategory).sort().join(',');
   const active=isWorkspacePath(pathname);
   useEffect(()=>{
@@ -26,7 +26,7 @@ export function FacilitiesProvider({children}:{children:ReactNode}){
     setState({key,categories});
     const work=async()=>{while(queue.length&&!controller.signal.aborted){const category=queue.shift()!;
       try{
-        const response=await fetch('/api/facilities?'+new URLSearchParams({lat:String(lat),lng:String(lng),radius:String(data.radius),category}),{signal:controller.signal});
+        const response=await fetch('/api/facilities?'+new URLSearchParams({lat:String(lat),lng:String(lng),radius:String(searchRadius),category}),{signal:controller.signal});
         const body=await response.json();if(controller.signal.aborted)return;if(!response.ok)throw new Error(body.error||'시설 정보를 조회하지 못했습니다.');
         const result=body as FacilityResponse;
         cache.current.set(`${key}|${category}`,result);if(cache.current.size>100)cache.current.delete(cache.current.keys().next().value!);
@@ -35,10 +35,10 @@ export function FacilitiesProvider({children}:{children:ReactNode}){
     }};
     void Promise.all(Array.from({length:Math.min(3,queue.length)},work));
     return()=>controller.abort();
-  },[ready,available,active,key,lat,lng,data.radius,layerKey,attempt]);
+  },[ready,available,active,key,lat,lng,layerKey,attempt]);
   const enabled=useMemo(()=>layerKey.split(',').filter(isFacilityCategory),[layerKey]);
   const categories=useMemo(()=>available&&state.key===key?state.categories:{},[available,state,key]);
-  const places=useMemo(()=>lat===undefined||lng===undefined?[]:enabled.flatMap(category=>nearestFacilities({lat,lng},categories[category]?.response?.places??[],category,data.radius)),[enabled,categories,lat,lng,data.radius]);
+  const places=useMemo(()=>lat===undefined||lng===undefined?[]:enabled.flatMap(category=>nearestFacilities({lat,lng},categories[category]?.response?.places??[],category,searchRadius)),[enabled,categories,lat,lng]);
   // A facility hidden by a filter, radius or address change cannot stay selected.
   useEffect(()=>{if(focusId&&!places.some(p=>p.id===focusId))focus(null);},[focusId,places,focus]);
   const retry=()=>{for(const category of enabled){if(categories[category]?.status==='error'||categories[category]?.response?.warning)cache.current.delete(`${key}|${category}`);}setAttempt(v=>v+1);};

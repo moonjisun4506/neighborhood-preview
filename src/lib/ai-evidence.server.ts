@@ -1,6 +1,6 @@
 import {GET as facilitiesGet} from '@/app/api/facilities/route';
 import {GET as rentGet} from '@/app/api/rent/route';
-import {facilityCategories,straightLineDistance,type FacilityResponse} from './facilities';
+import {allowedRadii,facilityCategories,radiusLabel,straightLineDistance,type FacilityResponse} from './facilities';
 import {monthlyTransportCost,validCoordinates,type TransitNearby,type TransitRoutes} from './transit';
 import {rentMonths,housingTypes,type RentResult} from './rent';
 import {validAddress} from './saved.server';
@@ -19,7 +19,7 @@ export function validateSummaryRequest(value:unknown):value is SummaryRequest{
   const calculation=v.monthlyCalculation;
   if(calculation!==undefined&&(!calculation||typeof calculation!=='object'||!['addressId','destinationId','outboundId','inboundId'].every(k=>typeof (calculation as Record<string,unknown>)[k]==='string'&&String((calculation as Record<string,unknown>)[k]).length<=200)||!Number.isInteger(calculation.days)||calculation.days!==v.days))return false;
   if(v.wishes!==undefined&&!validWishes(v.wishes))return false;
-  return Array.isArray(v.addresses)&&v.addresses.length>=1&&v.addresses.length<=3&&new Set(v.addresses.map(a=>a?.id)).size===v.addresses.length&&v.addresses.every(a=>validAddress(a)&&a.source==='kakao'&&validCoordinates(a.coordinates))&&[300,500,1000].includes(v.radius)&&(v.destination===null||(validAddress(v.destination)&&v.destination.source==='kakao'&&validCoordinates(v.destination.coordinates)))&&Number.isInteger(v.days)&&v.days>=0&&v.days<=31&&typeof v.roundTrip==='boolean'&&rentMonths().includes(v.month)&&Object.hasOwn(housingTypes,v.type)&&Number.isSafeInteger(v.min)&&v.min>=0&&(v.max===null||(Number.isSafeInteger(v.max)&&v.max>=v.min))&&Array.isArray(v.transit)&&v.transit.length<=3;
+  return Array.isArray(v.addresses)&&v.addresses.length>=1&&v.addresses.length<=3&&new Set(v.addresses.map(a=>a?.id)).size===v.addresses.length&&v.addresses.every(a=>validAddress(a)&&a.source==='kakao'&&validCoordinates(a.coordinates))&&(allowedRadii as readonly number[]).includes(v.radius)&&(v.destination===null||(validAddress(v.destination)&&v.destination.source==='kakao'&&validCoordinates(v.destination.coordinates)))&&Number.isInteger(v.days)&&v.days>=0&&v.days<=31&&typeof v.roundTrip==='boolean'&&rentMonths().includes(v.month)&&Object.hasOwn(housingTypes,v.type)&&Number.isSafeInteger(v.min)&&v.min>=0&&(v.max===null||(Number.isSafeInteger(v.max)&&v.max>=v.min))&&Array.isArray(v.transit)&&v.transit.length<=3;
 }
 function same(a:unknown,b:{lat:number;lng:number}){return validCoordinates(a)&&Math.abs(a.lat-b.lat)<1e-7&&Math.abs(a.lng-b.lng)<1e-7;}
 function fresh(value:unknown){return typeof value==='string'&&Number.isFinite(Date.parse(value))&&Date.now()-Date.parse(value)>=-60000&&Date.now()-Date.parse(value)<24*60*60*1000;}
@@ -50,8 +50,8 @@ export async function collectEvidence(input:SummaryRequest){
   for(let i=0;i<input.addresses.length;i++){
     const address=input.addresses[i],prefix=input.addresses.length===1?'':`${address.address}: `,data=await publicData(input,i);all.push(data);
     const available=data.facilities.filter(f=>f.data?.places.length),missing=data.facilities.filter(f=>!f.data).length;
-    add('overview',`${prefix}선택 주소 반경 ${input.radius===1000?'1km':input.radius+'m'}에서 ${available.length?available.map(f=>f.label).join('·')+'의 조회 결과를 확인했습니다.':'확인 가능한 생활시설 결과가 부족합니다.'} 미조회 정보는 추가 확인이 필요합니다.`,'카카오 조회 결과·선택 조건');
-    add('facilities',`${prefix}기준 주소는 ${address.address}이며, 시설 검색 반경은 ${input.radius}m입니다. 지도 화면 중심과 별개입니다.`,'선택 주소·검색 조건');
+    add('overview',`${prefix}선택 주소 반경 ${radiusLabel(input.radius)}에서 ${available.length?available.map(f=>f.label).join('·')+'의 조회 결과를 확인했습니다.':'확인 가능한 생활시설 결과가 부족합니다.'} 미조회 정보는 추가 확인이 필요합니다.`,'카카오 조회 결과·선택 조건');
+    add('facilities',`${prefix}기준 주소는 ${address.address}이며, 시설 검색 반경은 ${radiusLabel(input.radius)}이며 종류별로 가장 가까운 곳을 봅니다. 지도 화면 중심과 별개입니다.`,'선택 주소·검색 조건');
     for(const f of data.facilities){if(!f.data){add('facilities',`${prefix}${f.label} 정보 없음 · 조회에 실패해 개수와 거리를 알 수 없습니다.`,'카카오 조회 실패');continue;}
       const nearest=f.data.places[0];add('facilities',`${prefix}${f.label} 조회 ${f.data.places.length}곳${f.data.limited||f.data.warning?'(일부 결과)':''}.${nearest?` 가장 가까운 조회 장소는 ${nearest.name}, 직선 약 ${Math.round(nearest.distanceMeters)}m입니다.`:' 검색 반경 내 반환된 장소가 없습니다.'} 전체 시설 수·도보 거리·영업 여부를 보장하지 않습니다.`,'카카오 실제 시설 조회');
       if(nearest)add('benefits',`${prefix}조회된 ${f.label} 위치(${nearest.name}, 직선 약 ${Math.round(nearest.distanceMeters)}m)는 일상 동선을 확인할 때 참고할 수 있습니다. 실제 보행 경로와 운영시간은 별도 확인이 필요합니다.`,'카카오 실제 시설 조회·확인 안내');

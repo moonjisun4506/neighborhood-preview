@@ -8,6 +8,11 @@ export const facilityCategories = [
   ['park','공원','park'], ['medical','병원·약국','local_hospital'],
 ] as const;
 export type FacilityCategory = typeof facilityCategories[number][0];
+// my-area 방식: 넓게(2km) 찾아서 종류별로 가장 가까운 곳을 보여 준다. 지도에 그리는 동네 범위 원은 기획서 기준 500m.
+export const searchRadius=2000 as const;
+export const neighborhoodRadius=500 as const;
+export const allowedRadii=[300,500,1000,2000] as const;
+export const radiusLabel=(m:number)=>m>=1000?`${m/1000}km`:`${m}m`;
 export type FacilityPlace = {
   id:string;name:string;address:string;jibunAddress:string;coordinates:Coordinates;
   category:FacilityCategory;categoryName:string;distanceMeters:number;placeUrl?:string;

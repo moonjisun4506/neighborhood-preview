@@ -4,7 +4,7 @@ import {useApp} from './app-provider';
 import {loadKakaoMaps,type KakaoMaps,type KakaoMap,type Overlay} from '@/lib/kakao-maps';
 import type {Coordinates} from '@/lib/demo-data';
 import {useFacilities} from './facilities-provider';
-import type {FacilityPlace} from '@/lib/facilities';
+import {neighborhoodRadius,type FacilityPlace} from '@/lib/facilities';
 import {useTransit} from './transit-provider';
 import {useNoise} from './noise-provider';
 import {NoisePointDetails} from './noise-panel';
@@ -72,9 +72,9 @@ export function AddressMap({layers}:{layers:MapLayers}){
   },[loaded,selected?.id,selected?.label,coordinate?.lat,coordinate?.lng]);
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap||!coordinate)return;
-    const circle=new api.Circle({map:activeMap,center:new api.LatLng(coordinate.lat,coordinate.lng),radius:data.radius,strokeWeight:1,strokeColor:'#2a2a28',strokeOpacity:.7,strokeStyle:'dash',fillColor:'#2a2a28',fillOpacity:.05});
+    const circle=new api.Circle({map:activeMap,center:new api.LatLng(coordinate.lat,coordinate.lng),radius:neighborhoodRadius,strokeWeight:1,strokeColor:'#2a2a28',strokeOpacity:.7,strokeStyle:'dash',fillColor:'#2a2a28',fillOpacity:.05});
     return()=>circle.setMap(null);
-  },[loaded,coordinate?.lat,coordinate?.lng,data.radius]);
+  },[loaded,coordinate?.lat,coordinate?.lng]);
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap)return;
     const groups=new Map<string,FacilityPlace[]>();

@@ -69,8 +69,7 @@ function MapWindow({seg,setSeg}:{seg:Seg;setSeg:(s:Seg)=>void}){
     <div className="win-body s02-body">
       <div className="map-filters" role="group" aria-label="지도에 보일 종류">
         <div className="map-seg">{segs.map(s=><button key={s.id} type="button" className="map-seg-btn" aria-pressed={seg===s.id} onClick={()=>setSeg(s.id)}>{s.label}</button>)}</div>
-        {(seg==='all'||seg==='life')&&<div className="map-subs" aria-label="생활시설 종류와 반경">
-          {([300,500,1000] as const).map(r=><button key={r} type="button" className="map-sub map-radius" aria-pressed={data.radius===r} onClick={()=>update({radius:r})}>{r===1000?'1km':r+'m'}</button>)}
+        {(seg==='all'||seg==='life')&&<div className="map-subs" aria-label="생활시설 종류">
           {facilityCategories.map(([id,label])=>{const on=data.layers.includes(id),icon=facilityIcon(id);return <button key={id} type="button" className="map-sub" data-category={id} aria-pressed={on} aria-label={label+(on?' 숨기기':' 보이기')} onClick={()=>update({layers:on?data.layers.filter(x=>x!==id):[...data.layers,id]})}><span className="map-sub-icon">{icon?<img src={icon} alt=""/>:<span className="map-icon-text">{facilityShort(id)}</span>}</span>{label}</button>;})}
         </div>}
         {(seg==='all'||seg==='transit')&&<div className="map-subs" aria-label="정류장 종류">
@@ -96,8 +95,8 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const noiseValue=!ready?'–':!noise.state||noise.state.status==='loading'?'조회 중…':noise.state.status==='error'?'자료 없음':metric?`${metric.db} dB`:'자료 없음';
   const noiseLine=!ready?none:metric?`${metric.label} · ${point!.name} 직선 ${meters(point!.distanceMeters)}`:noise.state?.status==='success'?'반경 1km 공식 측정자료 없음':'공식 측정자료 · 반경 1km';
   const nearest=[...facilities.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestLabel=nearest?facilityCategories.find(c=>c[0]===nearest.category)?.[1]:null;
-  const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?`${nearestLabel} ${meters(nearest.distanceMeters)}`:'자료 없음';
-  const lifeLine=!ready?none:`종류별 가까운 2곳 · ${facilities.places.length}곳 표시 · 직선거리`;
+  const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?`${nearestLabel} 직선 ${meters(nearest.distanceMeters)}`:'자료 없음';
+  const lifeLine=!ready?none:`2km 안 종류별 가장 가까운 2곳 · ${facilities.places.length}곳 표시`;
   const safetyStatus=safety.state?.status==='loading'?'확인 중…':safety.state?.result?.status==='available'?'지도 보기':safety.state?.result?'자료 없음':'눌러서 확인';
   return <section className="win sec s03" aria-labelledby="s03-title">
     <WinBar title={<span id="s03-title">📦 동네정보.zip</span>} sub=" 월세와 생활환경"/>
@@ -156,10 +155,10 @@ function LifeTiles(){
   const {places,enabled,categories,focus}=useFacilities();const {data,selected}=useApp();
   // 종류별 상태 문구는 예전 시설 필터와 같다: 조회 중 / 조회 실패 / 결과 없음 / 일부 결과
   return <><div className="tiles life-tiles">{facilityCategories.filter(([id])=>enabled.includes(id)).map(([id,label])=>{const list=places.filter(p=>p.category===id);const first=list[0];const icon=facilityIcon(id);const state=categories[id];
-    const status=!state||state.status==='loading'?'조회 중…':state.status==='error'?'조회 실패 · 다시 조회 가능':!list.length?'검색 결과 없음':`가까운 ${list.length}곳 표시${state.response?.warning?' · 일부 실패':state.response?.limited?' · 일부 결과':''}`;
+    const status=!state||state.status==='loading'?'조회 중…':state.status==='error'?'조회 실패 · 다시 조회 가능':!list.length?'검색 결과 없음':`가까운 ${list.length}곳 표시${state.response?.warning?' · 일부 실패':''}`;
     return <div key={id} className="tile" data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?`직선 ${meters(first.distanceMeters)}`:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" onClick={()=>focus(first.id)}>{first.name}</button>}<span className="tile-detail">{status}</span></div>;})}</div>
     {facilityCategories.some(([id])=>!enabled.includes(id))&&<p className="hint">숨긴 종류: {facilityCategories.filter(([id])=>!enabled.includes(id)).map(c=>c[1]).join(', ')} · 지도 위 종류 버튼으로 다시 켤 수 있어요.</p>}
-    <div className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 반경 {data.radius===1000?'1km':data.radius+'m'}</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></div></>;
+    <div className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 2km 안에서 종류별 가장 가까운 2곳 · 지도의 점선 원은 동네 범위 500m</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></div></>;
 }
 /* ---------- 메모장.txt ---------- */
 function NoteWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
