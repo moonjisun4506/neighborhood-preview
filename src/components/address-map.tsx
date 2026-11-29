@@ -12,10 +12,11 @@ import {noiseDisclaimer} from '@/lib/noise';
 import {useSafety} from './safety-provider';
 import {inspectSafetyRaster} from '@/lib/safety-raster';
 import {PlaceWalkingDetails} from './facility-walking';
+import {BusRouteBadges} from './bus-route-badges';
 import {facilityIcon,facilityShort,homeIcon,iconNode,stationIcon} from '@/lib/zip-icons';
 const fitNearMeters=1000,fitFarMeters=2000,fitMaxLevel=7;
 export type MapLayers={facilities:boolean;stations:boolean;noise:boolean;safety:boolean};
-export function AddressMap({layers}:{layers:MapLayers}){
+export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetails?:(view:'life'|'transit'|'noise')=>void}){
   const {data,selected,update,ready}=useApp();const container=useRef<HTMLDivElement>(null);
   const {places:allPlaces,focusId,focus,loading:facilitiesLoading,enabled:enabledCategories}=useFacilities();
   const {stations:allStations,focusStationId,focusStation}=useTransit();
@@ -135,6 +136,11 @@ export function AddressMap({layers}:{layers:MapLayers}){
     const label=document.createElement('div');label.className='destination-map-label';label.textContent='목적지 · '+destination.label;
     const overlay=new api.CustomOverlay({map:activeMap,position:new api.LatLng(destination.coordinates.lat,destination.coordinates.lng),content:label,yAnchor:1,zIndex:9});return()=>overlay.setMap(null);
   },[loaded,data.destinationLocation?.id,data.destinationLocation?.coordinates?.lat,data.destinationLocation?.coordinates?.lng]);
+  const nearbyStations=focusedStation?.kind==='bus'&&loaded&&sdk.current&&map.current?stations.filter(station=>{
+    if(station.kind!=='bus')return false;
+    const api=sdk.current!,projection=map.current!.getProjection(),a=projection.pointFromCoords(new api.LatLng(focusedStation.coordinates.lat,focusedStation.coordinates.lng)),b=projection.pointFromCoords(new api.LatLng(station.coordinates.lat,station.coordinates.lng));
+    return Math.hypot(a.x-b.x,a.y-b.y)<44;
+  }):[];
   const coLocated=focused?places.filter(p=>p.category===focused.category&&p.coordinates.lat.toFixed(5)===focused.coordinates.lat.toFixed(5)&&p.coordinates.lng.toFixed(5)===focused.coordinates.lng.toFixed(5)):[];
   useEffect(()=>{
     if(focused&&loaded&&sdk.current)map.current?.panTo(new sdk.current.LatLng(focused.coordinates.lat,focused.coordinates.lng));
@@ -155,8 +161,11 @@ export function AddressMap({layers}:{layers:MapLayers}){
     if(!near.length)near=[...items].sort((a,b)=>a.distance-b.distance).slice(0,3);
     const noise=noisePoints.map(p=>({id:'n:'+p.id,group:'noise',distance:p.distanceMeters,lat:p.coordinates.lat,lng:p.coordinates.lng}));
     const safetyBox=layers.safety&&safety.visible&&safetyResult?.status==='available'?[{id:'safety-n',group:'safety',distance:0,lat:safetyResult.bounds.north,lng:safetyResult.bounds.west},{id:'safety-s',group:'safety',distance:0,lat:safetyResult.bounds.south,lng:safetyResult.bounds.east}]:[];
-    return [...near,...noise,...safetyBox].sort((a,b)=>a.id.localeCompare(b.id));
-  },[places,stations,noisePoints,layers.facilities,layers.safety,safety.visible,safetyResult,enabledCategories.length]);
+    // The selected search radius (dashed circle) is always fully in view, so every place inside it is on screen.
+    const dLat=data.radius/111320,dLng=coordinate?data.radius/(111320*Math.cos(coordinate.lat*Math.PI/180)):0;
+    const radiusBox=coordinate?[[dLat,0],[-dLat,0],[0,dLng],[0,-dLng]].map(([a,b],i)=>({id:`r:${data.radius}:${i}`,group:'radius',distance:data.radius,lat:coordinate.lat+a,lng:coordinate.lng+b})):[];
+    return [...near,...noise,...safetyBox,...radiusBox].sort((a,b)=>a.id.localeCompare(b.id));
+  },[places,stations,noisePoints,layers.facilities,layers.safety,safety.visible,safetyResult,enabledCategories.length,data.radius,coordinate?.lat,coordinate?.lng]);
   const fitSignature=JSON.stringify([coordinate?.lat,coordinate?.lng,fitTargets.map(t=>t.id)]);
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap||!coordinate)return;
@@ -188,11 +197,11 @@ export function AddressMap({layers}:{layers:MapLayers}){
   return <section className="address-map map-box" aria-label="선택 주소 카카오 지도"><div ref={container} className="kakao-map-canvas map-canvas" data-testid="map-canvas" data-map-ready={loaded} data-marker-lat={markerPosition?.lat??''} data-marker-lng={markerPosition?.lng??''} data-map-level={level}/>
     {layers.safety&&safety.visible&&!safety.layerError&&safetyResult?.status==='available'&&<a className="safety-map-credit" href={safetyResult.sourceUrl} target="_blank" rel="noreferrer">생활안전지도·경찰청 · 1km 기준 · 범죄주의구간(개별 사건 아님)</a>}
     {layers.safety&&safety.visible&&!safety.layerError&&safetyResult?.status==='available'&&Boolean(safetyResult.legend?.length)&&<div className="safety-map-legend" role="group" aria-label="범죄주의구간 공식 범례"><strong>공식 밀도분석 범례</strong><div style={{gridTemplateColumns:`repeat(${safetyResult.legend!.length},minmax(0,1fr))`}}>{safetyResult.legend!.map(item=><i key={item.label} title={item.label} style={{background:item.color}}/>)}</div><small>{safetyResult.legend![0].label} ~ {safetyResult.legend!.at(-1)!.label} · 집의 위험 등급 아님</small></div>}
-    {focusedNoise&&<div className="facility-popup noise-popup" role="dialog" aria-label="소음 측정 지점 상세"><button type="button" className="facility-popup-close" aria-label="소음 상세 닫기" onClick={()=>noise.focus(null)}>×</button><NoisePointDetails point={focusedNoise}/><small>{noiseDisclaimer}</small></div>}
+    {focusedNoise&&<div className="facility-popup noise-popup" role="dialog" aria-label="소음 측정 지점 상세"><button type="button" className="facility-popup-close" aria-label="소음 상세 닫기" onClick={()=>noise.focus(null)}>×</button><NoisePointDetails point={focusedNoise}/>{onOpenDetails&&<button type="button" className="btn btn-soft btn-small" onClick={()=>onOpenDetails('noise')}>상세 정보 열기</button>}<small>{noiseDisclaimer}</small></div>}
     {!loaded&&<div className="kakao-map-status map-status" role={error?'alert':'status'}>{error?<><p>{error}</p><button type="button" className="btn btn-soft btn-small" onClick={()=>setAttempt(v=>v+1)}>지도 다시 불러오기</button></>:<p>카카오 지도를 불러오는 중입니다…</p>}</div>}
     <div className="map-controls zip-map-controls"><button type="button" aria-label="지도 확대" disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1))}>＋</button><button type="button" aria-label="지도 축소" disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1))}>−</button><button type="button" aria-label="선택 주소로 복귀" title="선택 주소로 복귀" disabled={!loaded||!coordinate} onClick={()=>{if(coordinate&&sdk.current)map.current?.panTo(new sdk.current.LatLng(coordinate.lat,coordinate.lng));}}>⌂</button></div>
-    {focused&&<PlaceWalkingDetails place={focused} onClose={()=>focus(null)}>{coLocated.length>1&&<div className="co-located-places"><small>같은 위치의 {coLocated.length}개 장소</small>{coLocated.map(place=><button type="button" key={place.id} aria-pressed={place.id===focusId} onClick={()=>focus(place.id)}>{place.name}</button>)}</div>}</PlaceWalkingDetails>}
-    {focusedStation&&<PlaceWalkingDetails place={focusedStation} onClose={()=>focusStation(null)}/>}
+    {focused&&<PlaceWalkingDetails place={focused} onClose={()=>focus(null)} onOpenDetails={onOpenDetails?()=>onOpenDetails('life'):undefined}>{coLocated.length>1&&<div className="co-located-places"><small>같은 위치의 {coLocated.length}개 장소</small>{coLocated.map(place=><button type="button" key={place.id} aria-pressed={place.id===focusId} onClick={()=>focus(place.id)}>{place.name}</button>)}</div>}</PlaceWalkingDetails>}
+    {focusedStation&&<PlaceWalkingDetails place={focusedStation} onClose={()=>focusStation(null)} onOpenDetails={onOpenDetails?()=>onOpenDetails('transit'):undefined}>{nearbyStations.length>1&&<div className="co-located-places" role="group" aria-label="겹친 버스정류장 선택"><small>가까이 겹친 정류장 {nearbyStations.length}곳</small>{nearbyStations.map(station=><button type="button" key={station.id} aria-pressed={station.id===focusStationId} onClick={()=>focusStation(station.id)}>{station.name}{station.arsId?` · ${station.arsId}`:''}</button>)}</div>}{focusedStation.kind==='bus'&&<BusRouteBadges arsId={focusedStation.arsId}/>}</PlaceWalkingDetails>}
     {loaded&&coordinate&&<div className="facility-map-status" role="status">{[layers.facilities&&`시설 ${places.length}곳${facilitiesLoading?' · 조회 중…':''}`,layers.stations&&`정류장 ${stations.length}곳`,layers.noise&&`소음 지점 ${noisePoints.length}곳`,layers.safety&&'치안 지도'].filter(Boolean).join(' · ')||'선택한 집 위치'}</div>}
     <div className="map-state sr-only"><div data-testid="selected-address" data-address-id={selected?.id??''}><strong>기준 주소</strong><span>{selected?.address??'선택 안 됨'}</span></div><div data-testid="map-center"><strong>지도 화면 중심</strong><span>{loaded&&center?`${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}`:'지도 로딩 대기'}</span></div>{selected&&selected.source!=='kakao'&&<small>기존 미확인·예시 기록에는 기준 마커를 표시하지 않습니다. 주소를 다시 검색해 주세요.</small>}<small>지도를 드래그해도 선택한 기준 주소와 마커는 변경되지 않습니다.</small></div>
   </section>;

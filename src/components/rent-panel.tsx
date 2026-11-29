@@ -1,7 +1,7 @@
 'use client';
 import {useRent} from './rent-provider';
-import {housingTypes,rentMonths,type HousingType} from '@/lib/rent';
-const money=(value:number|null)=>value===null?'정보 없음':`${value.toLocaleString('ko-KR',{maximumFractionDigits:1})}만원`;
+import {housingTypes,rentMonths,rentPeriodLabel,type HousingType} from '@/lib/rent';
+const money=(value:number|null|undefined)=>value===null||value===undefined?'정보 없음':`${value.toLocaleString('ko-KR',{maximumFractionDigits:1})}만원`;
 /** 월세 상세: 조건 고르기(주택 유형·계약월·보증금) + 결과. 조건은 rent-provider가 들고 있어 동네정보 칸과 같은 값을 본다. */
 export function RentPanel(){
   const {conditions,setConditions,state,available,query}=useRent();const result=state?.status==='done'?state.result:undefined;
@@ -21,10 +21,10 @@ export function RentPanel(){
       {!state&&available&&<p className="hint">조건을 고른 뒤 조회를 눌러 주세요.</p>}
       {state?.status==='error'&&<p role="alert" className="stat-warn">{state.error} 조건을 확인한 후 다시 조회해 주세요.</p>}
       {result&&<div className="rent-detail">
-        <p className="rent-basis">{result.region.name} · {result.month.slice(0,4)}년 {result.month.slice(4)}월 계약 · {housingTypes[result.type]}</p>
+        <p className="rent-basis">{result.region.name} · 조회 기간 {rentPeriodLabel(result.month)} · {housingTypes[result.type]}</p>
         <p className="rent-say">{result.statistics.count===0?'이 조건의 월세 거래가 없어요.':`월세 중앙값 ${money(result.statistics.medianRent)} · 거래 ${result.statistics.count}건`}</p>
         <p className="rent-meta">보증금 {money(result.minDeposit)} 이상{result.maxDeposit===null?' · 상한 없음':` ~ ${money(result.maxDeposit)} 이하`} · 지역코드 {result.region.code}</p>
-        {result.statistics.count>0&&<dl className="rent-grid rent-metrics"><div className="rent-cell"><dt className="kpi-label">월세 중앙값</dt><dd className="kpi-value">{money(result.statistics.medianRent)}</dd></div><div className="rent-cell"><dt className="kpi-label">평균 월세</dt><dd className="kpi-value">{money(result.statistics.meanRent)}</dd></div><div className="rent-cell"><dt className="kpi-label">보증금 중앙값</dt><dd className="kpi-value">{money(result.statistics.medianDeposit)}</dd></div><div className="rent-cell"><dt className="kpi-label">조건에 맞는 거래</dt><dd className="kpi-value">{result.statistics.count}건</dd></div></dl>}
+        {result.statistics.count>0&&<dl className="rent-grid rent-metrics"><div className="rent-cell"><dt className="kpi-label">월세 중앙값</dt><dd className="kpi-value">{money(result.statistics.medianRent)}</dd></div><div className="rent-cell"><dt className="kpi-label">평균 월세</dt><dd className="kpi-value">{money(result.statistics.meanRent)}</dd></div><div className="rent-cell"><dt className="kpi-label">보증금 중앙값</dt><dd className="kpi-value">{money(result.statistics.medianDeposit)}</dd></div><div className="rent-cell"><dt className="kpi-label">평균 보증금</dt><dd className="kpi-value">{money(result.statistics.meanDeposit)}</dd></div><div className="rent-cell"><dt className="kpi-label">조건에 맞는 거래</dt><dd className="kpi-value">{result.statistics.count}건</dd></div></dl>}
         {result.statistics.smallSample&&<p className="stat-warn rent-warning">표본 부족: 5건 미만입니다. 소수 거래의 참고값이며 지역을 대표하지 않습니다.</p>}
         <p className="hint">전체 전월세 응답 {result.fetchedCount.toLocaleString()}건 중 월세가 0인 전세와 조건 밖 거래를 제외합니다.{result.excludedCount>0&&` 필수 금액·지역·계약일 확인 불가 ${result.excludedCount}건도 제외했습니다.`} 조회 시각: {new Date(result.retrievedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} (한국 시간)</p>
       </div>}

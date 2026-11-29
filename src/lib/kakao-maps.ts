@@ -15,6 +15,7 @@ export interface KakaoMaps {
   Marker:new(options:{position:LatLng;map?:KakaoMap;title?:string;zIndex?:number})=>Marker;
   CustomOverlay:new(options:{position:LatLng;content:HTMLElement;xAnchor?:number;yAnchor?:number;zIndex?:number;map?:KakaoMap})=>Overlay;
   AbstractOverlay:new()=>AbstractOverlay;
+  Polygon?:new(options:{path:LatLng[];strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle?:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
   Circle:new(options:{center:LatLng;radius:number;strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
   event:{addListener(target:KakaoMap,event:string,listener:()=>void):void;removeListener(target:KakaoMap,event:string,listener:()=>void):void;};
 }

@@ -1,0 +1,13 @@
+[
+  {
+    "infId": "OA-1095",
+    "sourceUrl": "https://data.seoul.go.kr/dataList/OA-1095/F/1/datasetView.do",
+    "provider": "서울특별시 · 서울 열린데이터광장",
+    "fileName": "서울시버스노선별정류소정보(20261102).xlsx",
+    "asOf": "20261102",
+    "downloadedAt": "2026-11-29T07:38:55.010Z",
+    "bytes": 3262905,
+    "sha256": "f69a815276cc8208138f53e28f5a6b6a1de86d7cf3c604eec8bdcb2478d4c039",
+    "license": "공공누리 제1유형 · 출처표시"
+  }
+]

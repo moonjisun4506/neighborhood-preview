@@ -10,7 +10,7 @@ function item(deposit:string,rent:string,code='11110'){return `<item><sggCd>${co
 const xml=(items:string,total:number,code='000')=>`<response><header><resultCode>${code}</resultCode></header><body><items>${items}</items><totalCount>${total}</totalCount></body></response>`;
 test('rent XML and statistics exclude jeonse, missing amounts and wrong regions',()=>{
   const parsed=parseRentXml(xml(item('1,000','30')+item('2,000','50')+item('3,000','70')+item('4,000','90')+item('50,000','0')+item('','80')+item('1,000','999','99999'),7),'11110',month);
-  expect(parsed.excluded).toBe(2);expect(summarizeRent(parsed.trades,0,null)).toEqual({count:4,meanRent:60,medianRent:60,medianDeposit:2500,smallSample:true});
+  expect(parsed.excluded).toBe(2);expect(summarizeRent(parsed.trades,0,null)).toEqual({count:4,meanRent:60,medianRent:60,meanDeposit:2500,medianDeposit:2500,smallSample:true});
   expect(summarizeRent(parsed.trades,2000,3000)).toMatchObject({count:2,meanRent:60,medianRent:60,medianDeposit:2500});
   expect(summarizeRent(parsed.trades,60000,null)).toMatchObject({count:0,meanRent:null,medianRent:null,medianDeposit:null,smallSample:false});
   expect(parseRentXml(xml('',0,'03'),'11110',month).total).toBe(0);
@@ -33,18 +33,34 @@ test('server resolves legal district and aggregates every page; failed pages nev
 test('rent endpoint rejects invalid coordinates, type, period and reversed deposit bounds',async({request})=>{
   for(const suffix of ['lat=&lng=127&type=sh','lat=37.5&lng=127&type=apartment',`lat=37.5&lng=127&type=sh&month=${month}&minDeposit=2000&maxDeposit=1000`])expect((await request.get(`/api/rent?month=${month}&${suffix}`)).status()).toBe(400);
 });
-test('rent card filters, empty/error states and small samples on desktop and mobile',async({page})=>{
+
+test('MOLIT errors distinguish provider HTTP failure, authentication and parameters without exposing keys',async()=>{
+  const savedFetch=global.fetch,savedKey=process.env.MOLIT_API_KEY,savedKakao=process.env.KAKAO_REST_API_KEY;
+  process.env.MOLIT_API_KEY='diagnostic-secret';process.env.KAKAO_REST_API_KEY='kakao-secret';
+  try{
+    for(const [upstreamCode,http,expected] of [['04',200,'UPSTREAM_HTTP'],['30',403,'AUTH_LIMIT'],['11',200,'PARAMETER']] as const){
+      global.fetch=async input=>String(input).includes('dapi.kakao.com')?Response.json({documents:[{region_type:'B',code:'1168000000',region_1depth_name:'서울특별시',region_2depth_name:'강남구'}]}):new Response(xml('',0,upstreamCode),{status:http});
+      const response=await GET(new Request(`http://localhost/api/rent?lat=37.5&lng=127&month=${month}&type=sh`)),body=await response.json();
+      expect(response.status).toBe(502);expect(body).toMatchObject({code:expected,upstreamCode,upstreamStatus:http});expect(body.statistics).toBeUndefined();expect(JSON.stringify(body)).not.toContain('secret');
+    }
+  }finally{global.fetch=savedFetch;if(savedKey===undefined)delete process.env.MOLIT_API_KEY;else process.env.MOLIT_API_KEY=savedKey;if(savedKakao===undefined)delete process.env.KAKAO_REST_API_KEY;else process.env.KAKAO_REST_API_KEY=savedKakao;}
+});
+test('rent panel in the main window: mean deposit, contract period, empty/error states and small samples on desktop and mobile',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[{id:'rent-test',label:'검증 주소',address:'서울 종로구 세종로',source:'kakao',coordinates:{lat:37.57,lng:126.98}}],selectedId:'rent-test',layers:[],facilityLayerVersion:1,saved:[],compare:[],notes:{},radius:500})));
-  await page.route('**/api.odsay.com/**',route=>route.fulfill({json:{result:{station:[]}}}));
+  await page.route('**/api/routes/**',route=>route.abort());await page.route('**/api/ai/chat',route=>route.abort());
   let mode='ok';await page.route('**/api/rent?**',route=>{
     const q=new URL(route.request().url()).searchParams;expect(q.get('lat')).toBe('37.57');
     if(mode==='error')return route.fulfill({status:502,json:{error:'실거래 조회 실패'}});
-    return route.fulfill({json:{region:{name:'서울특별시 종로구',code:'11110'},type:q.get('type'),month:q.get('month'),minDeposit:Number(q.get('minDeposit')),maxDeposit:null,fetchedCount:2,excludedCount:0,retrievedAt:new Date().toISOString(),statistics:mode==='empty'?{count:0,meanRent:null,medianRent:null,medianDeposit:null,smallSample:false}:{count:2,meanRent:60,medianRent:60,medianDeposit:1500,smallSample:true}}});
+    return route.fulfill({json:{region:{name:'서울특별시 종로구',code:'11110'},type:q.get('type'),month:q.get('month'),minDeposit:Number(q.get('minDeposit')),maxDeposit:null,fetchedCount:2,excludedCount:0,retrievedAt:new Date().toISOString(),statistics:mode==='empty'?{count:0,meanRent:null,medianRent:null,meanDeposit:null,medianDeposit:null,smallSample:false}:{count:2,meanRent:60,medianRent:60,meanDeposit:1700,medianDeposit:1500,smallSample:true}}});
   });
-  await page.goto('/summary');await page.locator('.rent-disclosure>summary').click();const panel=page.getByRole('region',{name:'지역 월세 실거래 참고 통계'});await panel.getByLabel('주택 유형').selectOption('offi');await panel.getByLabel('최소 보증금 (만원)').fill('1000');await panel.getByRole('button',{name:'월세 통계 조회'}).click();await expect(panel).toContainText('60만원');await expect(panel).toContainText('표본 부족');
+  await page.setViewportSize({width:1440,height:900});await page.goto('/explore');await page.getByRole('tab',{name:'월세',exact:true}).click();
+  const panel=page.getByRole('region',{name:'지역 월세 실거래 참고 통계'});
+  await panel.getByRole('button',{name:'오피스텔',exact:true}).click();await panel.getByLabel('최소 보증금 (만원)').fill('1000');await panel.getByRole('button',{name:'이 조건으로 월세 통계 조회'}).click();
+  await expect(panel).toContainText('60만원');await expect(panel).toContainText('표본 부족');
+  await expect(panel.locator('.rent-cell',{hasText:'평균 보증금'})).toContainText('1,700만원');await expect(panel.locator('.rent-basis')).toContainText(/조회 기간 \d{4}년 \d{1,2}월 1일 ~ \d{1,2}월 \d{2}일 계약/);
   await page.setViewportSize({width:390,height:844});expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  mode='empty';await panel.getByLabel('주택 유형').selectOption('rh');await expect(panel).not.toContainText('60만원');await panel.getByRole('button',{name:'월세 통계 조회'}).click();await expect(panel).toContainText('월세 거래가 없습니다');
-  mode='error';await panel.getByRole('button',{name:'월세 통계 조회'}).click();await expect(panel.getByRole('alert')).toContainText('실거래 조회 실패');await expect(panel).not.toContainText('60만원');
+  mode='empty';await panel.getByRole('button',{name:'연립·다세대',exact:true}).click();await panel.getByRole('button',{name:'이 조건으로 월세 통계 조회'}).click();await expect(panel).toContainText('월세 거래가 없어요');await expect(panel).not.toContainText('60만원');
+  mode='error';await panel.getByRole('button',{name:'이 조건으로 월세 통계 조회'}).click();await expect(panel.getByRole('alert')).toContainText('실거래 조회 실패');await expect(panel).not.toContainText('60만원');
 });
 test('LIVE MOLIT: three housing types, full XML responses and independent arithmetic',async({},info)=>{
   test.skip(!process.env.MOLIT_API_KEY?.trim(),'MOLIT_API_KEY 미설정: 실제 응답 검증 대기');test.setTimeout(180000);
