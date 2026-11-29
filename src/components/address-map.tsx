@@ -13,6 +13,7 @@ import {useSafety} from './safety-provider';
 import {inspectSafetyRaster} from '@/lib/safety-raster';
 import {PlaceWalkingDetails} from './facility-walking';
 import {facilityIcon,facilityShort,homeIcon,iconNode,stationIcon} from '@/lib/zip-icons';
+const fitNearMeters=700,fitMaxLevel=5;
 export type MapLayers={facilities:boolean;stations:boolean;noise:boolean;safety:boolean};
 export function AddressMap({layers}:{layers:MapLayers}){
   const {data,selected,update,ready}=useApp();const container=useRef<HTMLDivElement>(null);
@@ -123,6 +124,33 @@ export function AddressMap({layers}:{layers:MapLayers}){
   useEffect(()=>{
     if(focused&&loaded&&sdk.current)map.current?.panTo(new sdk.current.LatLng(focused.coordinates.lat,focused.coordinates.lng));
   },[focused?.id,loaded]);
+  // my-area처럼 집과, 종류마다 가장 가까운 곳(700m 안)이 화면에 다 들어오게 확대·축소를 맞춘다.
+  // 700m 안에 없으면 가장 가까운 3곳까지만 넣고, 레벨 5(축척 약 250m)보다 멀리는 축소하지 않는다.
+  // 보이는 장소가 바뀔 때만 다시 맞추므로, 사용자가 직접 확대·축소한 뒤에는 그대로 둔다.
+  const fitTargets=useMemo(()=>{
+    type Item={id:string;group:string;distance:number;lat:number;lng:number};
+    const items:Item[]=[...places.map(p=>({id:'f:'+p.id,group:'f:'+p.category,distance:p.distanceMeters,lat:p.coordinates.lat,lng:p.coordinates.lng})),...stations.map(s=>({id:'s:'+s.id,group:'s:'+s.kind,distance:s.distanceMeters,lat:s.coordinates.lat,lng:s.coordinates.lng}))];
+    const nearest=new Map<string,Item>();for(const item of items){const cur=nearest.get(item.group);if(!cur||item.distance<cur.distance)nearest.set(item.group,item);}
+    let near=[...nearest.values()].filter(item=>item.distance<=fitNearMeters);
+    if(!near.length)near=[...items].sort((a,b)=>a.distance-b.distance).slice(0,3);
+    const noise=noisePoints.map(p=>({id:'n:'+p.id,group:'noise',distance:p.distanceMeters,lat:p.coordinates.lat,lng:p.coordinates.lng}));
+    const safetyBox=layers.safety&&safety.visible&&safetyResult?.status==='available'?[{id:'safety-n',group:'safety',distance:0,lat:safetyResult.bounds.north,lng:safetyResult.bounds.west},{id:'safety-s',group:'safety',distance:0,lat:safetyResult.bounds.south,lng:safetyResult.bounds.east}]:[];
+    return [...near,...noise,...safetyBox].sort((a,b)=>a.id.localeCompare(b.id));
+  },[places,stations,noisePoints,layers.safety,safety.visible,safetyResult]);
+  const fitSignature=JSON.stringify([coordinate?.lat,coordinate?.lng,fitTargets.map(t=>t.id)]);
+  useEffect(()=>{
+    const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap||!coordinate)return;
+    // 시설이 종류별로 차례차례 도착하므로 잠깐 기다렸다가 한 번에 맞춘다.
+    const timer=setTimeout(()=>{
+      const home=new api.LatLng(coordinate.lat,coordinate.lng);
+      if(!fitTargets.length){activeMap.panTo(home);return;}
+      const bounds=new api.LatLngBounds();bounds.extend(home);for(const t of fitTargets)bounds.extend(new api.LatLng(t.lat,t.lng));
+      activeMap.setBounds(bounds,48,48,48,48);
+      if(activeMap.getLevel()>fitMaxLevel)activeMap.setLevel(fitMaxLevel,{anchor:home});
+    },350);
+    return()=>clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[loaded,fitSignature]);
   const center=data.mapCenter;
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current,result=safetyResult;if(!loaded||!api||!activeMap||!layers.safety||!safety.visible||safety.layerError||result?.status!=='available'||!result.imageUrl)return;
