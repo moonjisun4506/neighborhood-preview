@@ -1,4 +1,5 @@
 'use client';
+import {RouteError} from '@/lib/kakao-route';
 import {useEffect,useReducer,useState,type ReactNode} from 'react';
 import {useApp} from './app-provider';
 import type {Coordinates} from '@/lib/demo-data';
@@ -16,12 +17,17 @@ export function useWalkingStatus(destination:Coordinates):WalkingStatus{
 }
 const minutes=(seconds:number)=>Math.max(1,Math.ceil(seconds/60));
 /** 화면에 보이는 장소의 실제 도보 경로를 누르지 않아도 차례로 조회한다(동시에 3건). 이미 조회했거나 실패한 곳은 다시 부르지 않는다. */
+// 자동 도보 조회 제한: 한 번에 최대 autoWalkingLimit곳까지만 자동으로 부르고, 429(호출 한도) 이후에는 잠시 멈춘다.
+// 사용자가 직접 장소를 누를 때의 조회는 그대로 시도한다.
+export const autoWalkingLimit=24;
+let autoPausedUntil=0;const autoPause=10*60*1000;
 export function useAutoWalking(destinations:Coordinates[]){
   const origin=useOrigin();const signature=JSON.stringify(destinations.map(d=>[d.lat,d.lng]));
   useEffect(()=>{
     if(!origin||!destinations.length)return;let stopped=false;
-    const queue=destinations.filter(d=>walkingStatus(origin,d).state==='idle');
-    const work=async()=>{while(queue.length&&!stopped){const d=queue.shift()!;if(walkingStatus(origin,d).state!=='idle')continue;try{await fetchWalking(origin,d);}catch{/* 실패한 곳은 '도보 정보 확인 불가'로 보인다 */}}};
+    if(Date.now()<autoPausedUntil)return;
+    const queue=destinations.filter(d=>walkingStatus(origin,d).state==='idle').slice(0,autoWalkingLimit);
+    const work=async()=>{while(queue.length&&!stopped){if(Date.now()<autoPausedUntil){queue.length=0;break;}const d=queue.shift()!;if(walkingStatus(origin,d).state!=='idle')continue;try{await fetchWalking(origin,d);}catch(error){/* 실패한 곳은 '도보 정보 확인 불가'로 보인다 */if(error instanceof RouteError&&error.code==='QUOTA'){autoPausedUntil=Date.now()+autoPause;queue.length=0;}}}};
     const timer=setTimeout(()=>{void Promise.all(Array.from({length:Math.min(3,queue.length)},work));},250);
     return()=>{stopped=true;clearTimeout(timer);};
     // eslint-disable-next-line react-hooks/exhaustive-deps

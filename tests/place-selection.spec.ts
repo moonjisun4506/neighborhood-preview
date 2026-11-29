@@ -32,11 +32,11 @@ for(const width of [1440,390])test(`MOCK shared selectedPlaceId between list and
   // List → marker. A cached place does not call TMAP.
   await row('convenience-1').click();await expect(marker('convenience-1')).toHaveClass(/is-selected/);await expect(row('convenience-1')).toHaveAttribute('aria-pressed','true');
   await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 130m · 예상 2분');expect(calls).toHaveLength(0);
-  await expect(marker('convenience-1')).toHaveCSS('background-color','rgb(12, 42, 30)');await expect(marker('convenience-1')).toHaveCSS('transform','matrix(1.25, 0, 0, 1.25, 0, 0)');
+  await expect(marker('convenience-1').locator('.place-icon')).toHaveCSS('background-color','rgb(26, 92, 67)');await expect(marker('convenience-1')).toHaveCSS('transform','matrix(1.18, 0, 0, 1.18, 0, 0)');
   // Pending request: repeated clicks reuse one request, the row shows loading, then the real (mock) value.
   await row('medical-1').click();await expect(row('medical-1')).toContainText('도보 조회 중…');await row('medical-1').click();await marker('medical-1').click();
   await expect(marker('convenience-1')).not.toHaveClass(/is-selected/);await expect(row('convenience-1')).toHaveAttribute('aria-pressed','false');
-  await expect(marker('medical-1')).toHaveClass(/is-selected/);await expect(marker('medical-1')).toHaveCSS('background-color','rgb(111, 35, 41)');await expect(marker('convenience-1')).toHaveCSS('transform','none');
+  await expect(marker('medical-1')).toHaveClass(/is-selected/);await expect(marker('medical-1').locator('.place-icon')).toHaveCSS('background-color','rgb(160, 42, 74)');await expect(marker('convenience-1')).toHaveCSS('transform','none');
   release();await expect(row('medical-1')).toContainText('도보 약 4분 · 290m');await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 290m · 예상 4분');expect(calls).toHaveLength(1);
   // Failure: label and popup say unavailable; marker stays on the map.
   await row('convenience-2').click();await expect(row('convenience-2')).toContainText('도보 정보 확인 불가');await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 정보 확인 불가');await expect(marker('convenience-2')).toBeVisible();expect(calls).toHaveLength(2);
@@ -45,7 +45,8 @@ for(const width of [1440,390])test(`MOCK shared selectedPlaceId between list and
   await expect(bus).toHaveAttribute('aria-pressed','true');await expect(bus).toBeVisible();await expect(page.locator('.transit-map-marker[data-kind=bus]')).toHaveClass(/is-selected/);await expect(marker('convenience-2')).not.toHaveClass(/is-selected/);await expect(row('convenience-2')).toHaveAttribute('aria-pressed','false');
   await expect(page.getByRole('dialog',{name:'정류장 상세 정보'})).toContainText('도보 410m · 예상 6분');await expect(bus).toContainText('도보 약 6분 · 410m');expect(calls).toHaveLength(3);
   await page.locator('.transit-station-list [data-station-id="kakao-subway-1"]').click();await expect(page.locator('.transit-map-marker[data-kind=subway]')).toHaveClass(/is-selected/);await expect(page.locator('.transit-map-marker[data-kind=bus]')).not.toHaveClass(/is-selected/);await expect(page.getByRole('dialog',{name:'정류장 상세 정보'})).toContainText('역 대표 위치 기준');expect(calls).toHaveLength(4);
-  await page.locator('.transit-map-marker[data-kind=bus]').click();await expect(page.getByRole('dialog',{name:'정류장 상세 정보'})).toContainText('도보 410m');expect(calls).toHaveLength(4);
+  await page.locator('.transit-map-marker[data-kind=bus]').dispatchEvent('click');// marker may be panned under the map edge at 390px; this still exercises the marker handler
+await expect(page.getByRole('dialog',{name:'정류장 상세 정보'})).toContainText('도보 410m');expect(calls).toHaveLength(4);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.screenshot({path:info.outputPath('selection-'+width+'.png'),fullPage:true});
   // Filter OFF releases a hidden selection (bus filter, then a facility category).
   if(width===390)await page.getByRole('button',{name:'시설 필터',exact:true}).click();

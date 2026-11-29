@@ -25,10 +25,13 @@ import {facilityIcon,facilityShort,homeIcon,stationIcon} from '@/lib/zip-icons';
 import {housingTypes} from '@/lib/rent';
 import {demoNotice} from '@/lib/demo-data';
 import {monthlyTransportCost} from '@/lib/transit';
+import {placeDisplayName,placeTypeLabel} from '@/lib/places';
+import {useRecommend} from './recommend-provider';
+import {RecommendMapPanel} from './recommend-screen';
 export type DetailView='rent'|'noise'|'life'|'transit'|'safety'|'commute'|'ai';
 const views:{id:DetailView;label:string;title:string}[]=[
   {id:'rent',label:'월세',title:'💰 월세.zip'},{id:'noise',label:'소음',title:'🔊 소음.zip'},{id:'life',label:'생활편의',title:'🛒 생활편의.zip'},
-  {id:'transit',label:'정류장',title:'🚌 정류장.zip'},{id:'safety',label:'치안',title:'🗺 치안지도.zip'},{id:'commute',label:'학교·직장',title:'📍 주요장소.zip'},{id:'ai',label:'AI 요약',title:'✨ AI요약.txt'}
+  {id:'transit',label:'정류장',title:'🚌 정류장.zip'},{id:'safety',label:'치안',title:'🗺 치안지도.zip'},{id:'commute',label:'주요 장소',title:'📍 주요장소.zip'},{id:'ai',label:'AI 요약',title:'✨ AI요약.txt'}
 ];
 type Seg='all'|'life'|'transit'|'noise'|'safety';
 const segs:{id:Seg;label:string}[]=[{id:'all',label:'전체'},{id:'life',label:'생활'},{id:'transit',label:'교통'},{id:'noise',label:'소음'},{id:'safety',label:'치안'}];
@@ -38,7 +41,9 @@ const meters=(m:number)=>m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m';
 function WinBar({title,sub,children}:{title:ReactNode;sub?:ReactNode;children?:ReactNode}){return <div className="win-bar"><span className="win-dots" aria-hidden="true"><i/><i/><i/></span><h2 className="win-title">{title}{sub&&<span className="win-sub">{sub}</span>}</h2>{children}</div>;}
 /** 메인 한 화면: 로고·메모장 | 지도 | 동네정보·주요장소 (+ 상세 창, 탭으로 전환) — my-area 배치 */
 export function MainScreen({initialView=null}:{initialView?:DetailView|null}){
-  const [view,setView]=useState<DetailView|null>(initialView);const [seg,setSeg]=useState<Seg>(initialView&&segForView[initialView]?segForView[initialView]!:'all');
+  const [view,setView]=useState<DetailView|null>(initialView);
+  // 챗봇 추천의 [지도에서 보기]: 좁은 화면에서는 아래 상세 시트를 닫아 추천 동네 지도를 가리지 않게 한다.
+  const recommend=useRecommend();useEffect(()=>{if(recommend.mapOpen&&window.matchMedia('(max-width: 959px)').matches)setView(null);},[recommend.mapOpen,recommend.selected]);const [seg,setSeg]=useState<Seg>(initialView&&segForView[initialView]?segForView[initialView]!:'all');
   const safety=useSafety();const noise=useNoise();const facilitiesState=useFacilities();const transitState=useTransit();
   // 화면에 보이는 시설(종류별 2곳)과 정류장·역(종류별 가장 가까운 2곳)은 실제 도보 경로를 바로 조회한다.
   useAutoWalking([...facilitiesState.places.map(p=>p.coordinates),...transitState.stations.map(s=>s.coordinates)]);
@@ -66,6 +71,7 @@ function LogoColumn(){const {selected}=useApp();return <header className="col-lo
 </header>;}
 /* ---------- 지도.app ---------- */
 function MapWindow({seg,setSeg}:{seg:Seg;setSeg:(s:Seg)=>void}){
+  const recommend=useRecommend();// 챗봇 추천 결과의 [지도에서 보기]: 같은 지도 창에 추천 동네 범위·검증 기준점을 표시
   const {data,update,selected}=useApp();const transit=useTransit();
   return <section className="win sec s02 map-wrap col-map" aria-labelledby="map-title">
     <WinBar title={<span id="map-title">🗺 지도.app{selected&&<> &gt; {selected.label}</>}</span>}/>
@@ -80,7 +86,7 @@ function MapWindow({seg,setSeg}:{seg:Seg;setSeg:(s:Seg)=>void}){
         </div>}
       </div>
       {selected&&selected.source!=='kakao'&&<p className="stat-warn legacy-warning" role="status">기존 예시·미확인 기록이에요. 좌표가 확인되지 않아 지도와 주변 정보를 보여 줄 수 없어요. 실제 정보를 보려면 🏠 내 집에서 주소를 다시 검색해 주세요.</p>}
-      <AddressMap layers={layersFor[seg]}/>
+      {recommend.mapOpen&&recommend.current?<RecommendMapPanel/>:<AddressMap layers={layersFor[seg]}/>}
       <details className="notice-line" role="note"><summary>참고용 정보이며 계약 판단을 대신하지 않습니다 · <b>데이터 출처·조회 한계</b></summary><p>{demoNotice}</p></details>
     </div>
   </section>;
@@ -122,10 +128,10 @@ function PlacesWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const monthly=monthlyCalculation?monthlyTransportCost(fastest?.fare??null,back?.fare??null,data.commuteDays,true):null;
   const summary=!routes?'눌러서 대중교통 경로 보기':routes.status==='loading'?'경로 조회 중…':routes.status==='error'?'경로 조회 실패':fastest?`대중교통 ${fastest.minutes??'–'}분 · 환승 ${fastest.transfers??'–'}회${monthly!==null?` · 한 달 ${monthly.toLocaleString()}원`:''}`:'경로 정보 없음';
   return <section className="win sec s04" aria-labelledby="s04-title">
-    <WinBar title={<span id="s04-title">📦 주요장소.zip</span>}><button type="button" className="win-plus" aria-label="학교·직장 등록하기" onClick={()=>onOpen('commute')}>＋</button></WinBar>
+    <WinBar title={<span id="s04-title">📦 주요장소.zip</span>}><button type="button" className="win-plus" aria-label="주요 장소 등록하기" onClick={()=>onOpen('commute')}>＋</button></WinBar>
     <div className="win-body">
-      {dest?<ul className="places-list"><li className="place-row"><button type="button" className="place-main" onClick={()=>onOpen('commute')}><span className="place-icon" aria-hidden="true">{data.destinationType==='work'?'💼':'🏫'}</span><span className="place-text"><strong>{data.destinationType==='work'?'직장':'학교'} · {dest.label}</strong><span className="place-sum">{summary}</span></span></button></li></ul>
-        :<p className="hint">＋로 학교·직장을 넣으면 걸리는 시간과 한 달 교통비를 볼 수 있어요.</p>}
+      {dest?<ul className="places-list"><li className="place-row"><button type="button" className="place-main" onClick={()=>onOpen('commute')}><span className="place-icon" aria-hidden="true">{data.destinationType==='work'?'💼':data.destinationType==='place'?'📍':'🏫'}</span><span className="place-text"><strong>{placeTypeLabel(data.destinationType)} · {placeDisplayName(data.destinationName,dest)}</strong><span className="place-sum">{summary}</span></span></button></li></ul>
+        :<p className="hint">＋로 학교·직장·자주 가는 곳을 넣으면 걸리는 시간과 한 달 교통비를 볼 수 있어요.</p>}
       <p className="hint">경로는 카카오 대중교통 길찾기 결과이며 저장하지 않아요. 월 교통비는 실제 왕복 요금 × 일수로 코드가 계산해요.</p>
     </div>
   </section>;

@@ -3,7 +3,7 @@ import {demoAddresses} from '../src/lib/demo-data';
 async function seed(page:Page){await page.addInitScript(({addresses})=>{
   if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses,selectedId:addresses[0].id,saved:addresses.map(a=>a.id),compare:[addresses[0].id,addresses[2].id],notes:{}}));
 },{addresses:demoAddresses});}
-test('six screens stay responsive with Kakao map and no recommendation UI',async({page})=>{
+test('six screens stay responsive with Kakao map and no ranking or rating UI',async({page})=>{
   test.setTimeout(90000);await seed(page);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
   for(const viewport of [{width:1440,height:1000},{width:390,height:844},{width:375,height:812},{width:768,height:1024},{width:1024,height:768}]){
     await page.setViewportSize(viewport);
@@ -12,7 +12,8 @@ test('six screens stay responsive with Kakao map and no recommendation UI',async
       await expect(page.locator('.demo-banner')).toContainText('카카오맵에서 조회');
       if(route==='/explore')await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${route} at ${viewport.width}`).toBe(true);
-      await expect(page.locator('main')).not.toContainText(/추천|적합도|매칭|\d위|안전 등급/);
+      // The 'AI 동네 추천' tab label is allowed; ranking/score/safety-grade UI is not.
+      expect(await page.locator('main').evaluate(m=>{const c=m.cloneNode(true) as HTMLElement;c.querySelector('.workspace-tabs')?.remove();return c.innerText;})).not.toMatch(/추천|적합도|매칭|\d위|안전 등급/);
       await page.screenshot({path:`test-results/screens/${viewport.width}-${route==='/'?'home':route.slice(1)}.png`,fullPage:true});
     }
   }expect(errors).toEqual([]);
@@ -37,11 +38,11 @@ test('legacy records keep their notes and do not get a real-location marker',asy
   await page.addInitScript(()=>localStorage.setItem('neighborhood-preview-v1',JSON.stringify({saved:['mangwon','yeonhui'],compare:['mangwon','yeonhui'],notes:{mangwon:'예전 임장 기록'},destination:'기존 학교'})));
   await page.goto('/saved');await expect(page.locator('.dossier-card')).toHaveCount(2);await expect(page.getByTestId('card-mangwon').getByLabel('나의 임장 메모')).toHaveValue('예전 임장 기록');
   await page.getByTestId('card-mangwon').getByRole('button',{name:'지도에서 주소 확인'}).click();await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-marker-lat','');
-  await page.goto('/recommend');await expect(page).toHaveURL('/summary');
+  await page.goto('/recommend');await expect(page).toHaveURL('/explore');await expect(page.getByRole('tab',{name:'AI 동네 추천'})).toHaveCount(0);
 });
 test('mobile filters, radius and detail controls share state with desktop',async({page})=>{
   await seed(page);await page.setViewportSize({width:390,height:844});await page.goto('/explore');await page.getByRole('button',{name:'시설 필터',exact:true}).click();const cafe=page.getByRole('checkbox',{name:'일반 카페',exact:true});await cafe.uncheck();
-  await page.getByRole('button',{name:'1km',exact:true}).click();await page.getByRole('button',{name:'필터 닫기'}).click();await page.getByRole('tab',{name:'교통·소음·치안',exact:true}).click();await expect(page.getByRole('region',{name:'학교 직장 목적지 등록'})).toBeVisible();await page.getByRole('tab',{name:'주변 시설',exact:true}).click();
+  await page.getByRole('button',{name:'1km',exact:true}).click();await page.getByRole('button',{name:'필터 닫기'}).click();await page.getByRole('tab',{name:'교통·소음·치안',exact:true}).click();await expect(page.getByRole('region',{name:'주요 장소 등록'})).toBeVisible();await page.getByRole('tab',{name:'주변 시설',exact:true}).click();
   await page.setViewportSize({width:1440,height:1000});await expect(cafe).not.toBeChecked();await page.reload();await expect(cafe).not.toBeChecked();await expect(page.getByRole('button',{name:'1km',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 test('search endpoint rejects invalid inputs before making upstream calls',async({request})=>{
