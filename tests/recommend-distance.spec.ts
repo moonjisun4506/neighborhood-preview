@@ -1,8 +1,11 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type Page} from '@playwright/test';
 import {anchorVerdict,conditionText,emptyConditions,zoneStatus,type Check,type Conditions,type Zone,type ZoneResult} from '../src/lib/recommend';
 import {verifyZone} from '../src/lib/recommend.server';
 import {ready,validConditions} from '../src/lib/recommend-route.server';
 import {chatTurn} from '../src/lib/recommend-ai.server';
+/** The AI 동네 추천 card is folded by default: unfold it if needed, then start the recommendation in the chat. */
+async function startRec(page:Page){const head=page.locator('#ai-recommend-card .ai-fold-head');if(await head.getAttribute('aria-expanded')!=='true')await head.click();await page.locator('#ai-recommend-card').getByRole('button',{name:'AI 동네 추천 시작'}).click();}
+
 // MOCK only: no provider is called. Distance conditions are straight-line checks on coordinates.
 const dest={label:'모의 학교',address:'서울 모의구 학교로 1',coordinates:{lat:37.56,lng:126.94}};
 const distanceOnly:Conditions={...emptyConditions,destination:dest,destinationQuery:'모의 학교',maxKm:1,count:1};
@@ -56,7 +59,7 @@ for(const where of ['explore','transport'] as const)test(`UI (chat on /${where})
   await page.route('**/api/recommend/explain',r=>r.fulfill({json:{reasons:{}}}));
   await page.goto('/'+where);
   const root=page.getByRole('complementary',{name:'AI 동네 챗봇'});
-  await root.getByRole('button',{name:'AI 동네 추천 시작'}).click();
+  await startRec(page);
   await root.getByLabel('동네 조건 입력').fill('학교에서 5km 이내이고 편의점이 가까운 동네');await root.getByRole('button',{name:'보내기',exact:true}).click();
   const scope=root;const card=scope.locator('.recommend-card');
   await expect(card).toHaveCount(1);await expect(card).toContainText('주요 장소(모의 학교)에서 직선거리 약 1.2km');

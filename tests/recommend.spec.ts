@@ -1,6 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
 import {anchorVerdict,zoneStatus,minuteRange,type Check,type Conditions,type Zone,type ZoneResult} from '../src/lib/recommend';
 test.use({actionTimeout:15000});
+/** The AI 동네 추천 card is folded by default: unfold it if needed, then start the recommendation in the chat. */
+async function startRec(page:Page){const head=page.locator('#ai-recommend-card .ai-fold-head');if(await head.getAttribute('aria-expanded')!=='true')await head.click();await page.locator('#ai-recommend-card').getByRole('button',{name:'AI 동네 추천 시작'}).click();}
+
 // Safety net: any recommend/Kakao route request not answered by a fixture is aborted instead of reaching real providers.
 test.beforeEach(async({page})=>{if(process.env.RUN_RECOMMEND_LIVE==='1')return;await page.route('**/api/routes/**',r=>r.abort());});
 // MOCK: /api/recommend/* responses are fixtures. LIVE tests below are opt-in (RUN_RECOMMEND_LIVE=1).
@@ -41,7 +44,7 @@ for(const width of [1440,390])test(`MOCK chat: question with options, search, ca
   const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'}),fab=page.getByRole('button',{name:'AI 챗봇 열기'});
   const openChat=async()=>{if(await fab.isVisible())await fab.click();await expect(chat).toBeVisible();};
   const closeChat=async()=>{const close=chat.getByRole('button',{name:'챗봇 닫기'});if(await close.isVisible())await close.click();};
-  await openChat();await chat.getByRole('button',{name:'AI 동네 추천 시작'}).click();
+  await openChat();await startRec(page);
   const input=chat.getByLabel('동네 조건 입력');await input.fill('연세대학교까지 30분, 편의점이랑 세탁소 도보 5분인 동네 2곳');await chat.getByRole('button',{name:'보내기',exact:true}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');expect(log.candidates).toBe(0);
   await chat.getByRole('button',{name:'대중교통 30분'}).click();await expect.poll(()=>log.lastMessages[0]).toBe('대중교통 30분');
@@ -75,14 +78,14 @@ for(const width of [1440,390])test(`MOCK chat: question with options, search, ca
   await chat.getByLabel('동네 조건 입력').fill('다시 찾아 줘');await chat.getByRole('button',{name:'보내기',exact:true}).click();await expect(chat.getByRole('button',{name:'검색 취소'})).toBeVisible();await expect.poll(()=>log.verify.length).toBe(5);
   await chat.getByRole('button',{name:'검색 취소'}).click();release();await expect(chat).toContainText('검색을 취소했습니다.');await expect(chat.getByRole('button',{name:'검색 취소'})).toHaveCount(0);expect(log.verify).toHaveLength(5);
   // Ending the recommendation returns to address Q&A.
-  await chat.getByRole('button',{name:'추천 종료'}).click();await expect(chat.getByRole('button',{name:'AI 동네 추천 시작'})).toBeVisible();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toBeVisible();
+  await chat.getByRole('button',{name:'추천 종료'}).click();await expect(page.locator('#ai-recommend-card').getByRole('button',{name:'AI 동네 추천 시작'})).toBeVisible();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toBeVisible();
 });
 
 // LIVE: OpenAI + Kakao search + Kakao walking routes.
 test('LIVE walk-mode recommendation: real parse, real 행정동 zones and Kakao-verified walking times',async({page},info)=>{
   test.skip(process.env.RUN_RECOMMEND_LIVE!=='1','Opt-in: real OpenAI, Kakao search and Kakao walking route calls');test.setTimeout(300000);
   const verify:ZoneResult[]=[];page.on('response',async r=>{if(r.url().endsWith('/api/recommend/verify')&&r.ok())verify.push(await r.json());});
-  await page.setViewportSize({width:1440,height:950});await page.goto('/explore');const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'});await chat.getByRole('button',{name:'AI 동네 추천 시작'}).click();
+  await page.setViewportSize({width:1440,height:950});await page.goto('/explore');const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'});await startRec(page);
   await chat.getByLabel('동네 조건 입력').fill('연세대학교까지 도보 20분 이내이고 편의점은 도보 5분, 세탁소는 도보 10분 이내인 동네 3곳 추천해 줘');await page.getByRole('button',{name:'보내기',exact:true}).click();
   await expect(page.locator('.recommend-card').first()).toBeVisible({timeout:240000});await expect(page.getByRole('button',{name:'검색 취소'})).toHaveCount(0,{timeout:240000});
   expect(verify.length).toBeGreaterThan(0);

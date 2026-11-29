@@ -21,8 +21,14 @@ export async function loadRent(code:string,month:string,type:HousingType){
     const svc=endpoints[type],url=new URL(`https://apis.data.go.kr/1613000/RTMSDataSvc${svc}/getRTMSDataSvc${svc}`);
     url.search=new URLSearchParams({serviceKey:key,LAWD_CD:code,DEAL_YMD:month,pageNo:String(page),numOfRows:'1000'}).toString();
     const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw new RentError('UPSTREAM','국토교통부 실거래 조회에 실패했습니다. 인증·승인·요청 한도를 확인해 주세요.');
-    const parsed=parseRentXml(await response.text(),code,month);
+    const text=await response.text();
+    // Gateway errors can return XML with HTTP 403. Expose only safe status codes.
+    let parsed:ReturnType<typeof parseRentXml>;
+    try{parsed=parseRentXml(text,code,month);}catch(error){
+      if(error instanceof RentError){error.upstreamStatus=response.status;if(!response.ok&&!error.upstreamCode)throw new RentError('UPSTREAM',`국토교통부 실거래 조회에 실패했습니다. (HTTP ${response.status})`,502,undefined,response.status);}
+      throw error;
+    }
+    if(!response.ok)throw new RentError('UPSTREAM',`국토교통부 실거래 조회에 실패했습니다. (HTTP ${response.status})`,502,undefined,response.status);
     if(parsed.page!==null&&parsed.page!==page)throw new RentError('PAGE','거래 페이지 응답이 요청과 달라 통계를 제공하지 않습니다.');
     if(page>1&&parsed.total!==total)throw new RentError('CHANGED','조회 중 거래 자료가 변경되었습니다. 다시 조회해 주세요.');
     total=parsed.total;received+=parsed.itemsCount;excluded+=parsed.excluded;trades.push(...parsed.trades);

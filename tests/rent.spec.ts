@@ -33,6 +33,18 @@ test('server resolves legal district and aggregates every page; failed pages nev
 test('rent endpoint rejects invalid coordinates, type, period and reversed deposit bounds',async({request})=>{
   for(const suffix of ['lat=&lng=127&type=sh','lat=37.5&lng=127&type=apartment',`lat=37.5&lng=127&type=sh&month=${month}&minDeposit=2000&maxDeposit=1000`])expect((await request.get(`/api/rent?month=${month}&${suffix}`)).status()).toBe(400);
 });
+
+test('MOLIT errors distinguish provider HTTP failure, authentication and parameters without exposing keys',async()=>{
+  const savedFetch=global.fetch,savedKey=process.env.MOLIT_API_KEY,savedKakao=process.env.KAKAO_REST_API_KEY;
+  process.env.MOLIT_API_KEY='diagnostic-secret';process.env.KAKAO_REST_API_KEY='kakao-secret';
+  try{
+    for(const [upstreamCode,http,expected] of [['04',200,'UPSTREAM_HTTP'],['30',403,'AUTH_LIMIT'],['11',200,'PARAMETER']] as const){
+      global.fetch=async input=>String(input).includes('dapi.kakao.com')?Response.json({documents:[{region_type:'B',code:'1168000000',region_1depth_name:'서울특별시',region_2depth_name:'강남구'}]}):new Response(xml('',0,upstreamCode),{status:http});
+      const response=await GET(new Request(`http://localhost/api/rent?lat=37.5&lng=127&month=${month}&type=sh`)),body=await response.json();
+      expect(response.status).toBe(502);expect(body).toMatchObject({code:expected,upstreamCode,upstreamStatus:http});expect(body.statistics).toBeUndefined();expect(JSON.stringify(body)).not.toContain('secret');
+    }
+  }finally{global.fetch=savedFetch;if(savedKey===undefined)delete process.env.MOLIT_API_KEY;else process.env.MOLIT_API_KEY=savedKey;if(savedKakao===undefined)delete process.env.KAKAO_REST_API_KEY;else process.env.KAKAO_REST_API_KEY=savedKakao;}
+});
 test('rent panel in the main window: mean deposit, contract period, empty/error states and small samples on desktop and mobile',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[{id:'rent-test',label:'검증 주소',address:'서울 종로구 세종로',source:'kakao',coordinates:{lat:37.57,lng:126.98}}],selectedId:'rent-test',layers:[],facilityLayerVersion:1,saved:[],compare:[],notes:{},radius:500})));
   await page.route('**/api/routes/**',route=>route.abort());await page.route('**/api/ai/chat',route=>route.abort());

@@ -1,6 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
 import type {AddressRecord} from '../src/lib/demo-data';
 import {ungroundedNumbers} from '../src/lib/address-chat.server';
+/** The AI 동네 추천 card is folded by default: unfold it if needed, then start the recommendation in the chat. */
+async function startRec(page:Page){const head=page.locator('#ai-recommend-card .ai-fold-head');if(await head.getAttribute('aria-expanded')!=='true')await head.click();await page.locator('#ai-recommend-card').getByRole('button',{name:'AI 동네 추천 시작'}).click();}
+
 const houses:AddressRecord[]=[{id:'chat-a',label:'챗봇 집 A',address:'챗봇 집 A 주소',source:'kakao',coordinates:{lat:37.55,lng:126.91}},{id:'chat-b',label:'챗봇 집 B',address:'챗봇 집 B 주소',source:'kakao',coordinates:{lat:37.57,lng:126.98}}];
 type Sent={request:{addresses:AddressRecord[]};messages:{role:string;text:string}[]};
 async function setup(page:Page,sent:Sent[]){
@@ -28,7 +31,7 @@ test('PC: chat stays beside every tab and keeps history and draft; address chang
   await expect(chat).toContainText('챗봇 집 A 기준 모의 답변입니다.');
   await chat.getByLabel('AI 챗봇 질문 입력').fill('작성 중인 질문');
   // Detail-sheet tabs of the main window, then a client-side page change and back: history and draft stay.
-  for(const name of ['월세','정류장','AI 요약']){
+  for(const name of ['월세','정류장','치안']){
     await page.getByRole('tab',{name,exact:true}).click();
     await expect(chat).toBeVisible();await expect(chat).toContainText('챗봇 집 A 기준 모의 답변입니다.');await expect(chat.getByLabel('AI 챗봇 질문 입력')).toHaveValue('작성 중인 질문');
   }
@@ -75,8 +78,9 @@ async function mockRecommend(page:Page){
 test('PC: recommendation starts from the guide card, survives tab changes, shows the zone in the workspace map and ends back to address Q&A',async({page})=>{
   const sent:Sent[]=[];await setup(page,sent);const log=await mockRecommend(page);await page.setViewportSize({width:1440,height:900});
   await page.goto('/explore');const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'});
-  await expect(chat.getByRole('region',{name:'AI 동네 추천 안내'})).toContainText('나에게 맞는 동네를 찾고 있나요?');
-  await chat.getByRole('button',{name:'AI 동네 추천 시작'}).click();await expect(chat).toContainText('AI 동네 추천 중');
+  const fold=page.locator('#ai-recommend-card');await expect(fold.locator('.ai-fold-head')).toHaveAttribute('aria-expanded','false');await expect(fold.getByRole('region',{name:'AI 동네 추천 안내'})).toBeHidden();
+  await fold.locator('.ai-fold-head').click();await expect(fold.getByRole('region',{name:'AI 동네 추천 안내'})).toContainText('나에게 맞는 동네를 찾고 있나요?');
+  await startRec(page);await expect(chat).toContainText('AI 동네 추천 중');
   await chat.getByLabel('동네 조건 입력').fill('연세대학교까지 30분, 편의점·세탁소 도보 5분');await chat.getByRole('button',{name:'보내기'}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');expect(log.candidates).toBe(0);
   await page.getByRole('tab',{name:'정류장',exact:true}).click();
@@ -88,11 +92,11 @@ test('PC: recommendation starts from the guide card, survives tab changes, shows
   await expect(page.locator('.recommend-map-banner')).toContainText('서대문구 연희동');await expect(page.locator('.anchor-marker')).toHaveCount(5);await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');
   await page.getByRole('tab',{name:'생활편의',exact:true}).click();await expect(page.locator('.anchor-marker')).toHaveCount(5);
   await chat.getByRole('button',{name:'추천 종료'}).click();await expect(page.locator('.recommend-map-banner')).toHaveCount(0);await expect(page.locator('.address-map').first()).toBeVisible();
-  await expect(chat.getByRole('button',{name:'AI 동네 추천 시작'})).toBeVisible();
+  await expect(page.locator('#ai-recommend-card').getByRole('button',{name:'AI 동네 추천 시작'})).toBeVisible();
   await chat.getByLabel('AI 챗봇 질문 입력').fill('편의점 가까워?');await chat.getByRole('button',{name:'질문 보내기'}).click();
   await expect(chat).toContainText('챗봇 집 A 기준 모의 답변입니다.');
   expect(sent.at(-1)!.messages).toEqual([{role:'user',text:'편의점 가까워?'}]);expect(sent.at(-1)!.request.addresses[0].id).toBe('chat-a');
-  await chat.getByRole('button',{name:'AI 동네 추천 시작'}).click();await expect(chat.locator('.recommend-card')).toContainText('서대문구 연희동');
+  await startRec(page);await expect(chat.locator('.recommend-card')).toContainText('서대문구 연희동');
 });
 
 test('a recommendation request typed into the general chat goes to the recommend flow, not address Q&A',async({page})=>{
@@ -106,7 +110,7 @@ test('a recommendation request typed into the general chat goes to the recommend
 test('mobile: the floating chat runs the same recommendation and keeps it after closing',async({page})=>{
   const sent:Sent[]=[];await setup(page,sent);await mockRecommend(page);await page.setViewportSize({width:390,height:844});
   await page.goto('/explore');await page.getByRole('button',{name:'AI 챗봇 열기'}).click();const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'});
-  await chat.getByRole('button',{name:'AI 동네 추천 시작'}).click();await chat.getByLabel('동네 조건 입력').fill('연세대 근처 동네');await chat.getByRole('button',{name:'보내기'}).click();
+  await startRec(page);await chat.getByLabel('동네 조건 입력').fill('연세대 근처 동네');await chat.getByRole('button',{name:'보내기'}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');
   await chat.getByRole('button',{name:'챗봇 닫기'}).click();await page.getByRole('button',{name:'AI 챗봇 열기'}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');await expect(chat).toContainText('AI 동네 추천 중');

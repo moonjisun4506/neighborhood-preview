@@ -1663,6 +1663,24 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .memo-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .memo-dirty { color: var(--band-text); background: var(--band-bg); border-radius: 6px; padding: 0 6px; font-size: 11px; font-weight: 800; }
 .note-memo textarea { width: 100%; min-height: 120px; border: 1.5px solid var(--ink); border-radius: 10px; background-color: var(--bg); }
+.map-home-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.notepad .note-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.notepad .note-address { margin: 0; overflow-wrap: anywhere; font-size: 12px; }
+.notepad .note-memo { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.notepad .note-memo textarea { flex: 1; min-height: 240px; max-height: none; padding: 12px; font-size: 16px; line-height: 1.7; resize: vertical; }
+.map-memo-guide { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; max-width: 100%; }
+.memo-intro-trigger { flex: none; }
+.memo-intro { position: relative; width: 240px; max-width: calc(100vw - 160px); flex-shrink: 1; padding: 9px 26px 9px 10px; color: var(--ink); background: var(--surface); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 2px 0 var(--ink); white-space: normal; }
+.memo-intro::after { content: ''; position: absolute; right: -6px; top: calc(50% - 5px); width: 9px; height: 9px; background: var(--surface); border-top: 2px solid var(--ink); border-right: 2px solid var(--ink); transform: rotate(45deg); }
+.memo-intro strong { display: block; font-size: 13px; }
+.memo-intro p { margin: 3px 0 0; font-size: 12px; line-height: 1.5; }
+.memo-intro-close { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 20px; cursor: pointer; }
+.map-wrap > .win-bar:has(.memo-intro) { flex-wrap: wrap; }
+.map-wrap > .win-bar:has(.memo-intro) .win-title { flex-basis: calc(100% - 64px); }
+@media(max-width:1099px){
+  #content .page3.memo-open > .col-note { z-index: 85; max-height: 78dvh; }
+  .notepad .note-memo textarea { min-height: 200px; }
+}
 .note-body .btn-soft { justify-self: start; }
 
 /* 알림 */
@@ -1733,6 +1751,10 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .address-map .kakao-map-canvas.map-canvas { position: absolute; inset: 0; min-height: 0; background: var(--map-bg); }
 .address-map .map-controls.zip-map-controls { top: auto; right: 10px; bottom: 10px; flex-direction: column; }
 .address-map .facility-map-status { bottom: 10px; left: 10px; font-size: 11px; color: var(--ink); background: var(--surface); }
+@media (max-width: 1099px) {
+  .page3 .address-map .facility-popup { top: 10px; bottom: auto; left: 10px; z-index: 45; width: min(330px, calc(100% - 64px)); max-height: calc(100% - 56px); }
+  .page3 .facility-popup .btn, .page3 .co-located-places button { min-height: 44px; }
+}
 @media (min-width: 760px) and (max-width: 1099px) { .s02 .address-map.map-box { aspect-ratio: auto; height: 420px; max-height: none; } }
 @media (min-width: 1100px) { .s02.col-map .address-map.map-box { flex: 1; height: auto; min-height: 0; max-height: none; aspect-ratio: auto; } }
 .detail-body .rent-panel.zip-rent { margin: 0; padding: 0; background: transparent; border: 0; }

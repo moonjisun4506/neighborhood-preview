@@ -20,6 +20,7 @@ test.afterAll(async()=>{
 });
 async function api(context:APIRequestContext,path:string,data?:unknown,method='POST'){const r=await context.fetch(path,{method,headers:{Origin:origin,'Content-Type':'application/json'},data});return {status:r.status(),body:await r.json().catch(()=>null),headers:r.headers()};}
 async function quietMaps(context:BrowserContext){
+  await context.addInitScript(()=>localStorage.setItem('neighborhood-preview-memo-intro-v1','seen'));
   await context.route('**/api/facilities?**',r=>r.fulfill({json:{source:'kakao',origin:{lat:0,lng:0},radius:500,category:new URL(r.request().url()).searchParams.get('category'),places:[],limited:false,fetchedAt:new Date().toISOString()}}));
   await context.route('**/api/transit/nearby?**',r=>r.fulfill({json:{provider:'public',origin:{lat:0,lng:0},radius:500,stations:[],fetchedAt:new Date().toISOString()}}));
   for(const path of ['**/api/noise?**','**/api/safety?**','**/api/rent?**'])await context.route(path,r=>r.fulfill({status:503,json:{error:'테스트에서 지도 데이터는 생략합니다.'}}));
@@ -30,6 +31,7 @@ async function login(page:Page,username:string,password:string,remember:boolean,
   if(remember)await page.getByRole('checkbox',{name:/로그인 상태 유지/}).check();await page.getByRole('button',{name:'로그인',exact:true}).click();
   await expect(page).toHaveURL(origin+next);await expect(page.locator('.user-menu-button')).toContainText(username);
 }
+async function expectGuestMenu(page:Page){await expect(page.locator('.user-menu-button')).toContainText('들어가기');await page.locator('.user-menu-button').click();await expect(page.getByRole('menuitem',{name:'로그인',exact:true})).toBeVisible();}
 const authCookie=async(context:BrowserContext)=>(await context.cookies()).find(c=>c.name==='np-auth');
 
 test('REAL API: sign-up validation, duplicate block, Argon2id, login failure/lockout, CSRF, ownership and expiry',async({playwright})=>{
@@ -85,11 +87,11 @@ test('REAL browser + DB: guest import, PC→mobile sync, memo edits, AI summary,
   for(const c of [pcContext,mobileContext])await quietMaps(c);
   const pc=await pcContext.newPage(),mobile=await mobileContext.newPage();
   // 1) Guest on PC saves A1 into this device's anonymous box.
-  await seed(pc,[A1,A2],A1.id);await pc.goto('/explore');await pc.getByRole('button',{name:'주소 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('로그인하면');
-  await expect(pc.getByRole('link',{name:'로그인',exact:true})).toBeVisible();await pc.screenshot({path:info.outputPath('pc-guest.png')});
+  await seed(pc,[A1,A2],A1.id);await pc.goto('/explore');await pc.getByRole('button',{name:'📝 메모',exact:true}).click();await pc.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('로그인하면');
+  await expectGuestMenu(pc);await pc.screenshot({path:info.outputPath('pc-guest.png')});
   const anonOwner=sha((await pcContext.cookies()).find(c=>c.name==='np-session')!.value);
   // 2) Sign up on PC (remember OFF) and return to the page the user was on.
-  await pc.getByRole('link',{name:'회원가입',exact:true}).click();await expect(pc).toHaveURL(/\/signup\?next=%2Fexplore/);
+  await pc.getByRole('menuitem',{name:'회원가입',exact:true}).click();await expect(pc).toHaveURL(/\/signup\?next=%2Fexplore/);
   await pc.getByLabel('아이디').fill(userA);await pc.getByRole('button',{name:'중복 확인'}).click();await expect(pc.locator('#username-help')).toContainText('사용할 수 있는 아이디');
   await pc.getByLabel('비밀번호',{exact:true}).fill(passA);await pc.getByLabel('비밀번호 확인').fill(passA+'x');await pc.getByRole('button',{name:'가입하고 시작하기'}).click();await expect(pc.locator('.auth-error')).toContainText('일치하지 않습니다');
   await pc.getByLabel('비밀번호 확인').fill(passA);await pc.screenshot({path:info.outputPath('pc-signup.png')});await pc.getByRole('button',{name:'가입하고 시작하기'}).click();
@@ -101,8 +103,8 @@ test('REAL browser + DB: guest import, PC→mobile sync, memo edits, AI summary,
   // 4) Save A2 with a memo on PC (account box).
   await pc.goto('/saved');await expect(pc.getByTestId('card-'+A1.id)).toContainText('계정 DB 보관함');
   await pc.evaluate(id=>{const v=JSON.parse(localStorage.getItem('neighborhood-preview-v2')!);v.selectedId=id;localStorage.setItem('neighborhood-preview-v2',JSON.stringify(v));},A2.id);
-  await pc.goto('/explore');await pc.getByRole('button',{name:'주소 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('계정 보관함');
-  await pc.goto('/saved');const pcCard=pc.getByTestId('card-'+A2.id);await pcCard.getByLabel('나의 임장 메모').fill('PC에서 쓴 메모');await pcCard.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('계정 DB');
+  await pc.goto('/explore');await pc.getByRole('button',{name:'📝 메모',exact:true}).click();await pc.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('계정 보관함');
+  const note=pc.locator('#memo-panel');await note.getByLabel('✏️ 내 메모').fill('PC에서 쓴 메모');await note.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('계정 DB');await pc.goto('/saved');const pcCard=pc.getByTestId('card-'+A2.id);await expect(pcCard.getByLabel('나의 임장 메모')).toHaveValue('PC에서 쓴 메모');
   // 5) AI summary saved on PC (real save endpoint; the generation row is a synthetic fixture to avoid a paid AI call).
   const generation=crypto.randomUUID(),summary={id:generation,mode:'address',style:'cards',addressIds:[A2.id],generatedAt:new Date().toISOString(),model:'fixture',conditions:{radius:500,destination:null,days:20,roundTrip:true,month:'202610',type:'sh',min:0,max:null},sections:[{key:'overview',title:'한눈에 보는 동네',items:[{evidenceId:'e1',text:'동기화 검증용 요약 문장',source:'주소 카드 · fixture'}]}],evidence:[{id:'e1',section:'overview',text:'동기화 검증용 요약 문장',source:'주소 카드 · fixture'}]};
   await sql`INSERT INTO np_ai_generations(id,owner_hash,address_ids,result) VALUES(${generation}::uuid,${anonOwner},${JSON.stringify([A2.id])}::jsonb,${JSON.stringify(summary)}::jsonb)`;
@@ -122,7 +124,7 @@ test('REAL browser + DB: guest import, PC→mobile sync, memo edits, AI summary,
   await pc.reload();await expect(pcCard.getByLabel('나의 임장 메모')).toHaveValue('모바일에서 수정한 메모');
   expect(await pc.evaluate(()=>localStorage.getItem('neighborhood-preview-v2'))).not.toContain('모바일에서 수정한 메모');
   // 9) User separation: B on the PC device sees none of A's data and cannot import A's claimed guest box.
-  await pc.locator('.user-menu-button').click();await pc.getByRole('menuitem',{name:'로그아웃'}).click();await expect(pc.getByRole('link',{name:'로그인',exact:true})).toBeVisible();
+  await pc.locator('.user-menu-button').click();await pc.getByRole('menuitem',{name:'나가기(로그아웃)',exact:true}).click();await expectGuestMenu(pc);
   await expect(pc.getByTestId('card-'+A2.id)).toHaveCount(0);expect(await pc.evaluate(()=>localStorage.getItem('neighborhood-preview-v2'))).not.toContain(A2.id);
   await expect(pc.getByTestId('card-'+A1.id)).toBeVisible();// the guest original on this device is still there
   expect((await pc.request.post('/api/auth/login',{headers:{Origin:origin},data:{username:userB,password:passB}})).status()).toBe(200);
@@ -132,9 +134,9 @@ test('REAL browser + DB: guest import, PC→mobile sync, memo edits, AI summary,
   expect((await pc.request.post('/api/account/import',{headers:{Origin:origin},data:{confirm:true}})).status()).toBe(409);
   // 10) Mobile session expiry → notice and guest view; logout from the menu revokes the session.
   await sql`UPDATE np_user_sessions SET expires_at=now()-interval '1 minute' WHERE user_id=(SELECT id FROM np_users WHERE username=${userA})`;
-  await mobile.reload();await expect(mobile.getByRole('alert').filter({hasText:'로그인이 만료되었습니다'})).toBeVisible();await expect(mobile.getByRole('link',{name:'로그인',exact:true})).toBeVisible();await expect(mobile.getByTestId('card-'+A2.id)).toHaveCount(0);
+  await mobile.reload();await expect(mobile.getByRole('alert').filter({hasText:'로그인이 만료되었습니다'})).toBeVisible();await expectGuestMenu(mobile);await expect(mobile.getByTestId('card-'+A2.id)).toHaveCount(0);
   await mobile.screenshot({path:info.outputPath('mobile-expired.png')});
-  await login(mobile,userA,passA,false,'/compare');await mobile.locator('.user-menu-button').click();await mobile.getByRole('menuitem',{name:'로그아웃'}).click();await expect(mobile.getByRole('link',{name:'로그인',exact:true})).toBeVisible();
+  await login(mobile,userA,passA,false,'/compare');await mobile.locator('.user-menu-button').click();await mobile.getByRole('menuitem',{name:'나가기(로그아웃)',exact:true}).click();await expectGuestMenu(mobile);
   expect((await (await mobile.request.get('/api/auth/me')).json()).user).toBeNull();
   await mobile.goto('/login');await mobile.screenshot({path:info.outputPath('mobile-login.png'),fullPage:true});await pc.goto('/login');await pc.screenshot({path:info.outputPath('pc-login.png')});
   await pcContext.close();await mobileContext.close();

@@ -3,6 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {writeFile} from 'node:fs/promises';
 import type {AddressRecord} from '../src/lib/demo-data';
 const origin='http://localhost:3000';
+test.beforeEach(async({page})=>{await page.addInitScript(()=>localStorage.setItem('neighborhood-preview-memo-intro-v1','seen'));});
 test('LIVE Neon: anonymous isolation, cookie flags, CRUD, CSRF and validation',async()=>{
   test.setTimeout(90000);const a=await newRequest.newContext({baseURL:origin}),b=await newRequest.newContext({baseURL:origin});const id='db-api-test-'+randomUUID();
   try{
@@ -22,9 +23,9 @@ test('LIVE Neon: anonymous isolation, cookie flags, CRUD, CSRF and validation',a
 test('LIVE Neon UI: save, edit/delete memo, restore without localStorage, open map and remove',async({page,request})=>{
   test.setTimeout(90000);const search=await request.get('/api/locations/search',{params:{q:'서울 마포구 월드컵로13길 19'}});expect(search.ok()).toBe(true);const address:AddressRecord=(await search.json()).results[0];
   await page.addInitScript(address=>{if(!sessionStorage.getItem('db-seeded')){sessionStorage.setItem('db-seeded','1');localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[address],selectedId:address.id,saved:[],compare:[],notes:{},radius:500,layers:[],facilityLayerVersion:1}));}},address);
-  await page.goto('/explore');const save=page.getByRole('button',{name:'주소 저장',exact:true});await expect(save).toBeEnabled({timeout:30000});await save.click();await expect(page.getByRole('button',{name:'저장됨',exact:true})).toBeVisible();
+  await page.goto('/explore');await page.getByRole('button',{name:'📝 메모',exact:true}).click();const save=page.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true});await expect(save).toBeEnabled({timeout:30000});await save.click();await expect(page.getByRole('button',{name:'♥ 저장한 집 (누르면 저장 해제)',exact:true})).toBeVisible();
   try{
-    await page.getByRole('button',{name:'메모',exact:true}).click();const popup=page.getByRole('dialog',{name:'집 주소 메모'});await popup.getByLabel('나의 임장 메모').fill('지도 팝업에서 DB에 저장한 메모');await popup.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(page.locator('.toast')).toContainText('DB에 저장');await page.reload();await page.getByRole('button',{name:'메모',exact:true}).click();await expect(popup.getByLabel('나의 임장 메모')).toHaveValue('지도 팝업에서 DB에 저장한 메모');await popup.getByRole('button',{name:'메모장 닫기'}).click();
+    const popup=page.locator('#memo-panel');await popup.getByLabel('✏️ 내 메모').fill('지도 팝업에서 DB에 저장한 메모');await popup.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(page.locator('.toast')).toContainText('DB에 저장');await page.reload();await page.getByRole('button',{name:'📝 메모',exact:true}).click();await expect(popup.getByLabel('✏️ 내 메모')).toHaveValue('지도 팝업에서 DB에 저장한 메모');await popup.getByRole('button',{name:'메모장 닫기'}).click();
     await page.goto('/saved');const card=page.getByTestId('card-'+address.id);await expect(card).toBeVisible();await expect(card).toContainText('익명 DB 보관함');await card.getByLabel('나의 임장 메모').fill('내가 직접 기록한 메모');await card.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(page.locator('.toast')).toContainText('DB에 저장');
     await page.evaluate(()=>localStorage.clear());await page.reload();await expect(card.getByLabel('나의 임장 메모')).toHaveValue('내가 직접 기록한 메모',{timeout:30000});
     await card.getByLabel('나의 임장 메모').fill('수정한 개인 메모');await card.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(page.locator('.toast')).toContainText('DB에 저장');await page.reload();await expect(card.getByLabel('나의 임장 메모')).toHaveValue('수정한 개인 메모');
@@ -63,5 +64,5 @@ test('LIVE comparison: two real addresses use Kakao facilities and ODsay respons
 test('failed DB writes never appear as saved addresses',async({page})=>{
   await page.addInitScript(()=>localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[{id:'failed-write',label:'저장 오류 검증',address:'테스트 기록',source:'manual',coordinates:null}],selectedId:'failed-write',saved:[],compare:[],notes:{},layers:[]})));
   await page.route('**/api/saved',route=>route.request().method()==='PUT'?route.fulfill({status:503,json:{error:'DB 저장 실패 검증'}}):route.continue());
-  await page.goto('/explore');const save=page.getByRole('button',{name:'주소 저장',exact:true});await expect(save).toBeEnabled({timeout:30000});await save.click();await expect(page.locator('.storage-notice')).toContainText('DB 저장 실패 검증');await expect(page.getByRole('button',{name:'저장됨',exact:true})).toHaveCount(0);await page.goto('/saved');await expect(page.getByTestId('card-failed-write')).toHaveCount(0);
+  await page.goto('/explore');await page.getByRole('button',{name:'📝 메모',exact:true}).click();const save=page.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true});await expect(save).toBeEnabled({timeout:30000});await save.click();await expect(page.locator('.storage-notice')).toContainText('DB 저장 실패 검증');await expect(page.getByRole('button',{name:'♥ 저장한 집 (누르면 저장 해제)',exact:true})).toHaveCount(0);await page.goto('/saved');await expect(page.getByTestId('card-failed-write')).toHaveCount(0);
 });

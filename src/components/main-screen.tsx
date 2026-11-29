@@ -1,8 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import Link from 'next/link';
 import {useApp} from './app-provider';
-import {useAuth} from './auth-provider';
+import {MemoIntro} from './memo-intro';
 import {AddressMap,type MapLayers} from './address-map';
 import {useFacilities} from './facilities-provider';
 import {useTransit} from './transit-provider';
@@ -16,10 +15,9 @@ import {useAutoWalking,WalkTime} from './facility-walking';
 import {NoisePanel} from './noise-panel';
 import {SafetyPanel} from './safety-panel';
 import {RentPanel} from './rent-panel';
-import {AiSummaryPanel} from './ai-summary-panel';
+import {AiArea,useAi} from './address-chat';
+import {BusRouteBadges} from './bus-route-badges';
 import {openHomeSearch} from './shell';
-import {useWishes,WishesEditor,WishChips} from './wishes-provider';
-import {hasWishes} from '@/lib/wishes';
 import {facilityCategories} from '@/lib/facilities';
 import {facilityIcon,facilityShort,homeIcon,stationIcon} from '@/lib/zip-icons';
 import {housingTypes} from '@/lib/rent';
@@ -28,11 +26,12 @@ import {monthlyTransportCost} from '@/lib/transit';
 import {placeDisplayName,placeTypeLabel} from '@/lib/places';
 import {useRecommend} from './recommend-provider';
 import {RecommendMapPanel} from './recommend-screen';
-export type DetailView='rent'|'noise'|'life'|'transit'|'safety'|'commute'|'ai';
+export type DetailView='rent'|'noise'|'life'|'transit'|'safety'|'commute';
 const views:{id:DetailView;label:string;title:string}[]=[
   {id:'rent',label:'월세',title:'💰 월세.zip'},{id:'noise',label:'소음',title:'🔊 소음.zip'},{id:'life',label:'생활편의',title:'🛒 생활편의.zip'},
-  {id:'transit',label:'정류장',title:'🚌 정류장.zip'},{id:'safety',label:'치안',title:'🗺 치안지도.zip'},{id:'commute',label:'주요 장소',title:'📍 주요장소.zip'},{id:'ai',label:'AI 요약',title:'✨ AI요약.txt'}
+  {id:'transit',label:'정류장',title:'🚌 정류장.zip'},{id:'safety',label:'치안',title:'🗺 치안지도.zip'},{id:'commute',label:'주요 장소',title:'📍 주요장소.zip'}
 ];
+const radii=[300,500,1000] as const;const radiusText=(r:number)=>r>=1000?`${r/1000}km`:`${r}m`;
 type Seg='all'|'life'|'transit'|'noise'|'safety';
 const segs:{id:Seg;label:string}[]=[{id:'all',label:'전체'},{id:'life',label:'생활'},{id:'transit',label:'교통'},{id:'noise',label:'소음'},{id:'safety',label:'치안'}];
 const layersFor:Record<Seg,MapLayers>={all:{facilities:true,stations:true,noise:false,safety:false},life:{facilities:true,stations:false,noise:false,safety:false},transit:{facilities:false,stations:true,noise:false,safety:false},noise:{facilities:false,stations:false,noise:true,safety:false},safety:{facilities:false,stations:false,noise:false,safety:true}};
@@ -40,28 +39,37 @@ const segForView:Partial<Record<DetailView,Seg>>={life:'life',transit:'transit',
 const meters=(m:number)=>m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m';
 function WinBar({title,sub,children}:{title:ReactNode;sub?:ReactNode;children?:ReactNode}){return <div className="win-bar"><span className="win-dots" aria-hidden="true"><i/><i/><i/></span><h2 className="win-title">{title}{sub&&<span className="win-sub">{sub}</span>}</h2>{children}</div>;}
 /** 메인 한 화면: 로고·메모장 | 지도 | 동네정보·주요장소 (+ 상세 창, 탭으로 전환) — my-area 배치 */
-export function MainScreen({initialView=null}:{initialView?:DetailView|null}){
-  const [view,setView]=useState<DetailView|null>(initialView);
+export function MainScreen({initialView=null,focusSummary=false}:{initialView?:DetailView|null;focusSummary?:boolean}){
+  const [view,setView]=useState<DetailView|null>(initialView);const [memoOpen,setMemoOpen]=useState(false);const ai=useAi();
+  // Former AI 요약 tab and links (/summary) open the AI 요약 card in the AI area.
+  useEffect(()=>{if(focusSummary)ai.openSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
   // 챗봇 추천의 [지도에서 보기]: 좁은 화면에서는 아래 상세 시트를 닫아 추천 동네 지도를 가리지 않게 한다.
   const recommend=useRecommend();useEffect(()=>{if(recommend.mapOpen&&window.matchMedia('(max-width: 959px)').matches)setView(null);},[recommend.mapOpen,recommend.selected]);const [seg,setSeg]=useState<Seg>(initialView&&segForView[initialView]?segForView[initialView]!:'all');
   const safety=useSafety();const noise=useNoise();const facilitiesState=useFacilities();const transitState=useTransit();
   // 화면에 보이는 시설(종류별 2곳)과 정류장·역(종류별 가장 가까운 2곳)은 실제 도보 경로를 바로 조회한다.
   useAutoWalking([...facilitiesState.places.map(p=>p.coordinates),...transitState.stations.map(s=>s.coordinates)]);
   const open=(next:DetailView)=>{setView(next);const s=segForView[next];if(s)setSeg(s);if(next==='safety'){safety.activate();safety.setVisible(true);}if(next==='noise')noise.setVisible(true);};
+  // Map ↔ 생활편의/정류장 sync (PC): choosing a marker opens the matching list with that place selected. On phones the map card shows it.
+  useEffect(()=>{if(!window.matchMedia('(min-width: 1100px)').matches)return;if(facilitiesState.focusId&&view!=='life')setView('life');else if(transitState.focusStationId&&view!=='transit')setView('transit');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[facilitiesState.focusId,transitState.focusStationId]);
   useEffect(()=>{if(initialView==='safety')safety.activate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
   useEffect(()=>{const mobile=!window.matchMedia('(min-width: 1100px)').matches;document.body.classList.toggle('detail-open',Boolean(view)&&mobile);return()=>document.body.classList.remove('detail-open');},[view]);
   // DOM 순서는 휴대폰 기준(지도 → 동네정보 → 주요장소 → 메모장, 로고는 CSS로 맨 위). 컴퓨터는 CSS 격자로 3단 배치.
-  return <div className="page3">
-    <MapWindow seg={seg} setSeg={next=>{setSeg(next);if(next==='safety'){safety.activate();safety.setVisible(true);}if(next==='noise')noise.setVisible(true);}}/>
+  return <div className={'page3'+(memoOpen?' memo-open':'')}>
+    <MapWindow onOpen={open} memoOpen={memoOpen} onMemo={()=>setMemoOpen(v=>!v)} seg={seg} setSeg={next=>{setSeg(next);if(next==='safety'){safety.activate();safety.setVisible(true);}if(next==='noise')noise.setVisible(true);}}/>
     <div className="col-mid">
       <InfoWindow onOpen={open}/>
       <PlacesWindow onOpen={open}/>
       <Detail view={view} onView={open} onClose={()=>setView(null)}/>
     </div>
     <LogoColumn/>
-    <NoteWindow onOpen={open}/>
+    <AiArea/>
+    <NoteWindow onClose={()=>setMemoOpen(false)}/>
   </div>;
 }
 function LogoColumn(){const {selected}=useApp();return <header className="col-logo">
@@ -70,14 +78,16 @@ function LogoColumn(){const {selected}=useApp();return <header className="col-lo
     {!selected&&<button type="button" className="btn btn-primary btn-small logo-start" onClick={openHomeSearch}>🏠 집 주소 검색하기</button>}</div>
 </header>;}
 /* ---------- 지도.app ---------- */
-function MapWindow({seg,setSeg}:{seg:Seg;setSeg:(s:Seg)=>void}){
+function MapWindow({seg,setSeg,memoOpen,onMemo,onOpen}:{onOpen:(v:DetailView)=>void;seg:Seg;setSeg:(s:Seg)=>void;memoOpen:boolean;onMemo:()=>void}){
   const recommend=useRecommend();// 챗봇 추천 결과의 [지도에서 보기]: 같은 지도 창에 추천 동네 범위·검증 기준점을 표시
-  const {data,update,selected}=useApp();const transit=useTransit();
+  const {data,update,selected,toggleSaved,toggleCompare,storageBusy,storageStatus}=useApp();const transit=useTransit();
+  const saved=selected?data.saved.includes(selected.id):false;
   return <section className="win sec s02 map-wrap col-map" aria-labelledby="map-title">
-    <WinBar title={<span id="map-title">🗺 지도.app{selected&&<> &gt; {selected.label}</>}</span>}/>
+    <WinBar title={<span id="map-title">🗺 지도.app{selected&&<> &gt; {selected.label}</>}</span>}><MemoIntro><button type="button" className="map-memo-btn" aria-pressed={memoOpen} aria-controls="memo-panel" onClick={onMemo}>📝 메모</button></MemoIntro></WinBar>
     <div className="win-body s02-body">
       <div className="map-filters" role="group" aria-label="지도에 보일 종류">
-        <div className="map-seg">{segs.map(s=><button key={s.id} type="button" className="map-seg-btn" aria-pressed={seg===s.id} onClick={()=>setSeg(s.id)}>{s.label}</button>)}</div>
+        <div className="map-top-row"><div className="map-seg">{segs.map(s=><button key={s.id} type="button" className="map-seg-btn" aria-pressed={seg===s.id} onClick={()=>setSeg(s.id)}>{s.label}</button>)}</div>
+        <div className="map-radius" role="group" aria-label="검색 반경" title="선택한 집에서 직선거리 기준 · 도보 시간과 다릅니다">{radii.map(r=><button key={r} type="button" className="map-radius-btn" aria-pressed={data.radius===r} onClick={()=>update({radius:r})}>{radiusText(r)}</button>)}</div></div>
         {(seg==='all'||seg==='life')&&<div className="map-subs" aria-label="생활시설 종류">
           {facilityCategories.map(([id,label])=>{const on=data.layers.includes(id),icon=facilityIcon(id);return <button key={id} type="button" className="map-sub" data-category={id} aria-pressed={on} aria-label={label+(on?' 숨기기':' 보이기')} onClick={()=>update({layers:on?data.layers.filter(x=>x!==id):[...data.layers,id]})}><span className="map-sub-icon">{icon?<img src={icon} alt=""/>:<span className="map-icon-text">{facilityShort(id)}</span>}</span>{label}</button>;})}
         </div>}
@@ -86,7 +96,11 @@ function MapWindow({seg,setSeg}:{seg:Seg;setSeg:(s:Seg)=>void}){
         </div>}
       </div>
       {selected&&selected.source!=='kakao'&&<p className="stat-warn legacy-warning" role="status">기존 예시·미확인 기록이에요. 좌표가 확인되지 않아 지도와 주변 정보를 보여 줄 수 없어요. 실제 정보를 보려면 🏠 내 집에서 주소를 다시 검색해 주세요.</p>}
-      {recommend.mapOpen&&recommend.current?<RecommendMapPanel/>:<AddressMap layers={layersFor[seg]}/>}
+      {recommend.mapOpen&&recommend.current?<RecommendMapPanel/>:<AddressMap layers={layersFor[seg]} onOpenDetails={onOpen}/>}
+      {selected&&<div className="map-home-actions" aria-label="선택한 집 저장과 비교">
+        <button type="button" className={'btn btn-soft btn-small'+(saved?' is-saved':'')} disabled={storageBusy||storageStatus!=='ready'} onClick={()=>toggleSaved(selected.id)}>{saved?'♥ 저장한 집 (누르면 저장 해제)':'♡ 이 집 후보로 저장'}</button>
+        <button type="button" className="btn btn-soft btn-small" disabled={!data.compare.includes(selected.id)&&data.compare.length>=3} aria-pressed={data.compare.includes(selected.id)} onClick={()=>toggleCompare(selected.id)}>{data.compare.includes(selected.id)?'⚖ 비교함에 담김':'⚖ 비교함 담기'} ({data.compare.length}/3)</button>
+      </div>}
       <details className="notice-line" role="note"><summary>참고용 정보이며 계약 판단을 대신하지 않습니다 · <b>데이터 출처·조회 한계</b></summary><p>{demoNotice}</p></details>
     </div>
   </section>;
@@ -105,7 +119,7 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const noiseLine=!ready?none:metric?`${metric.label} · ${point!.name} 직선 ${meters(point!.distanceMeters)}`:noise.state?.status==='success'?'반경 1km 공식 측정자료 없음':'공식 측정자료 · 반경 1km';
   const nearest=[...facilities.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestLabel=nearest?facilityCategories.find(c=>c[0]===nearest.category)?.[1]:null;
   const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?<>{nearestLabel} <WalkTime destination={nearest.coordinates} compact/></>:'자료 없음';
-  const lifeLine=!ready?none:`2km 안 종류별 가장 가까운 2곳 · ${facilities.places.length}곳 · 실제 도보 경로`;
+  const {data}=useApp();const lifeLine=!ready?none:`반경 ${radiusText(data.radius)} 안 · 종류별 가까운 2곳 · ${facilities.places.length}곳`;
   const safetyStatus=safety.state?.status==='loading'?'확인 중…':safety.state?.result?.status==='available'?'지도 보기':safety.state?.result?'자료 없음':'눌러서 확인';
   return <section className="win sec s03" aria-labelledby="s03-title">
     <WinBar title={<span id="s03-title">📦 동네정보.zip</span>} sub=" 월세와 생활환경"/>
@@ -132,7 +146,6 @@ function PlacesWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
     <div className="win-body">
       {dest?<ul className="places-list"><li className="place-row"><button type="button" className="place-main" onClick={()=>onOpen('commute')}><span className="place-icon" aria-hidden="true">{data.destinationType==='work'?'💼':data.destinationType==='place'?'📍':'🏫'}</span><span className="place-text"><strong>{placeTypeLabel(data.destinationType)} · {placeDisplayName(data.destinationName,dest)}</strong><span className="place-sum">{summary}</span></span></button></li></ul>
         :<p className="hint">＋로 학교·직장·자주 가는 곳을 넣으면 걸리는 시간과 한 달 교통비를 볼 수 있어요.</p>}
-      <p className="hint">경로는 카카오 대중교통 길찾기 결과이며 저장하지 않아요. 월 교통비는 실제 왕복 요금 × 일수로 코드가 계산해요.</p>
     </div>
   </section>;
 }
@@ -151,58 +164,58 @@ function Detail({view,onView,onClose}:{view:DetailView|null;onView:(v:DetailView
     <div className="detail-body">
       {view==='rent'&&<RentPanel/>}
       {view==='noise'&&<NoisePanel/>}
-      {view==='life'&&<><p className="hint view-hint">지도 위 종류 버튼으로 보이는 시설을 고를 수 있어요. 이름을 누르면 지도에서 위치와 도보 경로를 보여 줘요.</p><LifeTiles/><FacilityResults/></>}
-      {view==='transit'&&<TransitNearbyPanel/>}
+      {view==='life'&&<><SelectedFacility/><LifeTiles/><FacilityResults/></>}
+      {view==='transit'&&<><SelectedStation/><TransitNearbyPanel/></>}
       {view==='safety'&&<SafetyPanel/>}
       {view==='commute'&&<><DestinationSearch/><TransitJourney/></>}
-      {view==='ai'&&<AiSummaryPanel/>}
     </div>
   </aside>;
 }
 /** 생활 편의 타일: 종류별 가장 가까운 곳 (직선거리) */
 function LifeTiles(){
-  const {places,enabled,categories,focus}=useFacilities();const {data,selected}=useApp();
+  const {places,enabled,categories,focus,focusId}=useFacilities();const {data,selected}=useApp();
   // 종류별 상태 문구는 예전 시설 필터와 같다: 조회 중 / 조회 실패 / 결과 없음 / 일부 결과
-  return <><div className="tiles life-tiles">{facilityCategories.filter(([id])=>enabled.includes(id)).map(([id,label])=>{const list=places.filter(p=>p.category===id);const first=list[0];const icon=facilityIcon(id);const state=categories[id];
+  return <><div className="tiles life-tiles">{facilityCategories.filter(([id])=>enabled.includes(id)).map(([id,label])=>{const list=places.filter(p=>p.category===id);const picked=list.find(p=>p.id===focusId);const first=picked??list[0];const icon=facilityIcon(id);const state=categories[id];
     const status=!state||state.status==='loading'?'조회 중…':state.status==='error'?'조회 실패 · 다시 조회 가능':!list.length?'검색 결과 없음':`가까운 ${list.length}곳 표시${state.response?.warning?' · 일부 실패':''}`;
-    return <div key={id} className="tile" data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?<WalkTime destination={first.coordinates} stacked/>:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" onClick={()=>focus(first.id)}>{first.name}</button>}<span className="tile-detail">{status}</span></div>;})}</div>
+    return <div key={id} className={'tile'+(picked?' is-selected':'')} data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?<WalkTime destination={first.coordinates} stacked/>:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" aria-pressed={first.id===focusId} onClick={()=>focus(first.id)}>{first.name}</button>}<span className="tile-detail">{status}</span></div>;})}</div>
     {facilityCategories.some(([id])=>!enabled.includes(id))&&<p className="hint">숨긴 종류: {facilityCategories.filter(([id])=>!enabled.includes(id)).map(c=>c[1]).join(', ')} · 지도 위 종류 버튼으로 다시 켤 수 있어요.</p>}
-    <div className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 2km 안에서 종류별 가장 가까운 2곳</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></div></>;
+    <details className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><summary>검색 기준 · 반경 {radiusText(data.radius)} 안 종류별 가까운 2곳</summary><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 직선거리 기준이며 도보 시간과 달라요.</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></details></>;
 }
 /* ---------- 메모장.txt ---------- */
-function NoteWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
-  const {data,selected,selectAddress,toggleSaved,toggleCompare,storageBusy,storageStatus,cloudIds,storageAccount}=useApp();const {auth}=useAuth();
-  const tabs=[...data.saved.map(id=>data.addresses.find(a=>a.id===id)).filter((a):a is NonNullable<typeof a>=>Boolean(a))];if(selected&&!data.saved.includes(selected.id))tabs.push(selected);
-  const saved=selected?data.saved.includes(selected.id):false;const summary=selected?data.aiSummaries[selected.id]:undefined;const firstLine=summary?.sections.flatMap(s=>s.items)[0]?.text;
+function NoteWindow({onClose}:{onClose:()=>void}){
+  const {selected,cloudIds,storageAccount}=useApp();
   const where=selected&&cloudIds.includes(selected.id)?(storageAccount?'계정 DB 보관함':'익명 DB 보관함'):'이 브라우저';
   // 저장하지 않은 메모 초안은 집을 바꿔도 이 화면에 남겨 둔다(예전 메모 창과 같은 동작).
   const [drafts,setDrafts]=useState<Record<string,string>>({});
-  return <section className="win notepad col-note" aria-labelledby="note-title">
-    <WinBar title="📝 메모장.txt"/>
-    <div className="note-tabs" role="tablist" aria-label="집 고르기">{tabs.map(a=><button key={a.id} type="button" role="tab" className={'note-tab'+(a.id===selected?.id?' is-current':'')+(data.saved.includes(a.id)?'':' is-draft')} aria-selected={a.id===selected?.id} onClick={()=>selectAddress(a.id)}><span className="note-tab-name">📄 {a.label}.txt</span><span className="note-tab-line">{data.saved.includes(a.id)?'저장됨':'저장 전'}</span></button>)}</div>
+  return <section id="memo-panel" className="win notepad col-note" aria-labelledby="note-title">
+    <WinBar title="📝 메모장.txt"><button type="button" className="detail-close memo-close" aria-label="메모장 닫기" onClick={onClose}>✕</button></WinBar>
     <div className="win-body note-body">
-      <h3 className="note-title" id="note-title">{selected?`${selected.label} · ${saved?'저장됨':'저장 전'}`:'메모'}</h3>
-      {!selected?<p className="hint">🏠 내 집을 고르면 집마다 메모와 AI 요약을 남길 수 있어요.</p>:<>
-        <button type="button" className={'btn btn-primary btn-save'+(saved?' is-saved':'')} disabled={storageBusy||storageStatus!=='ready'} onClick={()=>toggleSaved(selected.id)}>{saved?'♥ 저장한 집 (누르면 저장 해제)':'♡ 이 집 후보로 저장'}</button>
-        <button type="button" className="btn btn-soft btn-small" disabled={!data.compare.includes(selected.id)&&data.compare.length>=3} aria-pressed={data.compare.includes(selected.id)} onClick={()=>toggleCompare(selected.id)}>{data.compare.includes(selected.id)?'⚖ 비교함에 담김':'⚖ 비교함 담기'} ({data.compare.length}/3)</button>
-        <WishBox onOpen={onOpen}/>
-        <div className="cand-box cand-ai"><div className="cand-box-head"><span className="badge-ai">✨ AI가 만든 요약</span><button type="button" className="btn btn-soft btn-small" onClick={()=>onOpen('ai')}>{summary?'요약 보기':'요약 만들기'}</button></div>{firstLine?<p className="cand-ai-text">{firstLine}</p>:<p className="cand-ai-empty">내 조건을 기준으로 월세·생활·통학·소음을 쉬운 말로 정리해요. 숫자는 조회한 자료로 코드가 계산해요.</p>}</div>
+      <h3 className="note-title" id="note-title">{selected?.label??'메모'}</h3>
+      {selected&&<p className="note-address">{selected.address}</p>}
+      {!selected?<p className="hint">🏠 내 집에서 주소를 고르면 메모를 남길 수 있어요.</p>:<>
         <NoteMemo key={selected.id} id={selected.id} draft={drafts[selected.id]} onDraft={value=>setDrafts(old=>{const next={...old};if(value===undefined)delete next[selected.id];else next[selected.id]=value;return next;})}/>
       </>}
-      <p className="hint">메모는 {where}에 저장돼요{auth.status==='user'?'':' · 로그인하면 다른 기기에서도 보여요'}. 내 메모는 AI에 보내지 않아요. <Link href="/saved">저장한 집 전체 보기 →</Link></p>
+      {selected&&<p className="hint">메모 저장 위치: {where}</p>}
     </div>
   </section>;
-}
-/** 내 조건: 처음엔 한 문장으로 적게 하고, 정한 뒤에는 칩으로 보여 준다. */
-function WishBox({onOpen}:{onOpen:(v:DetailView)=>void}){
-  const {wishes,ready}=useWishes();if(!ready)return null;
-  return <div className="cand-box wish-box"><div className="cand-box-head"><span className="badge-memo">🎯 내 조건</span>{hasWishes(wishes)&&<button type="button" className="link-btn" onClick={()=>onOpen('ai')}>고치기</button>}</div>{hasWishes(wishes)?<p className="wish-line"><WishChips wishes={wishes}/></p>:<><p className="cand-ai-empty">어떤 동네를 찾으세요? 한 문장으로 적으면 AI 요약이 그 기준으로 써져요.</p><WishesEditor compact/></>}</div>;
 }
 function NoteMemo({id,draft:kept,onDraft}:{id:string;draft?:string;onDraft:(value:string|undefined)=>void}){
   const {data,saveMemo,storageBusy}=useApp();const stored=data.notes[id]??'';const draft=kept??stored;
   const setDraft=(value:string)=>onDraft(value===stored?undefined:value);
   return <div className="cand-box cand-memo note-memo memo-editor"><label htmlFor={'note-'+id} className="badge-memo">✏️ 내 메모</label>
     <textarea id={'note-'+id} maxLength={4000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder="예: 대중교통이 잘 되어 있는데 밤에 소음이 있었어요"/>
-    <div className="memo-actions"><button type="button" className="btn btn-primary btn-small" disabled={storageBusy||draft===stored} onClick={()=>{void saveMemo(id,draft).then(ok=>{if(ok)onDraft(undefined);});}}>메모 저장</button><button type="button" className="link-btn" disabled={storageBusy||!stored} onClick={()=>{void saveMemo(id,'').then(ok=>{if(ok)onDraft(undefined);});}}>메모 삭제</button>{draft!==stored&&<span className="memo-dirty">저장 안 됨</span>}</div>
+    <div className="memo-actions"><button type="button" className="btn btn-primary btn-small" disabled={storageBusy||draft===stored} onClick={()=>{void saveMemo(id,draft).then(ok=>{if(ok)onDraft(undefined);});}}>{storageBusy?'저장 중…':'메모 저장'}</button><span role="status" className={draft!==stored?'memo-dirty':'memo-status'}>{draft!==stored?'저장 안 됨':stored?'저장됨':'메모를 적어보세요'}</span></div>
   </div>;
+}
+
+/** 선택한 시설: 지도 마커와 목록이 같은 선택을 쓴다 (이름 · 종류 · 실제 도보 시간). */
+function SelectedFacility(){
+  const {places,focusId,focus}=useFacilities();const place=places.find(p=>p.id===focusId);if(!place)return <p className="hint view-hint">지도 마커나 아래 이름을 누르면 여기에서 선택한 장소를 보여 줘요.</p>;
+  const label=facilityCategories.find(c=>c[0]===place.category)?.[1]??'';const icon=facilityIcon(place.category);
+  return <div className="picked-place" role="status" data-place-id={place.id}><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(place.category)}</span>}</span><span className="picked-text"><small>선택한 장소 · {label}</small><strong>{place.name}</strong><span>직선 {meters(place.distanceMeters)} · <WalkTime destination={place.coordinates} compact/></span></span><button type="button" className="link-btn" onClick={()=>focus(null)}>선택 해제</button></div>;
+}
+/** 선택한 정류장·역: 버스정류장은 정차 버스 번호도 함께 보여 준다. */
+function SelectedStation(){
+  const {allStations,focusStationId,focusStation}=useTransit();const station=allStations.find(s=>s.id===focusStationId);if(!station)return null;
+  return <div className="picked-place" role="status" data-station-id={station.id}><span className="tile-icon"><img src={stationIcon[station.kind]} alt=""/></span><span className="picked-text"><small>선택한 {station.kind==='bus'?'버스정류장':'지하철역'}</small><strong>{station.name}</strong><span>직선 {meters(station.distanceMeters)} · <WalkTime destination={station.coordinates} compact/></span>{station.kind==='bus'&&<BusRouteBadges arsId={station.arsId}/>}</span><button type="button" className="link-btn" onClick={()=>focusStation(null)}>선택 해제</button></div>;
 }
