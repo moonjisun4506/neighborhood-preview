@@ -1816,3 +1816,10 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .walk-time small { font-size: 11px; font-weight: 700; color: var(--muted); }
 .walk-pending { color: var(--muted); font-size: .8em; font-weight: 700; }
 .tile-time .walk-time small { display: block; margin-top: 1px; }
+
+/* 치안 범례: 색 칸 10개가 상자 밖으로 넘치지 않게 상자 너비 안에서 나눠 그린다 */
+.address-map .safety-map-legend { width: min(220px, calc(100% - 20px)); max-width: none; box-sizing: border-box; overflow: hidden; }
+.address-map .safety-map-legend > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 2px; margin: 4px 0; }
+.address-map .safety-map-legend i { display: block; width: auto; min-width: 0; height: 10px; }
+.address-map .safety-map-legend small { font-size: 10.5px; white-space: normal; }
+.address-map .safety-map-credit { left: 10px; right: auto; bottom: 40px; max-width: calc(100% - 70px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
