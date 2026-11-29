@@ -1780,3 +1780,17 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .note-body .wish-form, .wishes-editor .wish-form { flex-wrap: wrap; }
 .note-body .wish-form input { flex: 1 1 100%; }
 .note-body .wish-form .btn { flex: 1 1 auto; }
+
+/* AI 요약 여백: 예전 규칙(.ai-summary-content section { padding: 16px 0 })이 카드 좌우 여백을 없애지 않게 */
+.detail-body .ai-panel { padding: 14px 16px; }
+.ai-summary-content { background: transparent; }
+.ai-summary-content > .field-help, .ai-summary-content > .stat-warn { margin: 4px 2px; }
+.ai-summary-content .friendly-summary { gap: 10px; }
+.ai-summary-content section.friendly-part { padding: 12px 14px; border: 2px solid var(--ink); border-radius: 12px; }
+.ai-summary-content section.friendly-part h3 { margin: 0 0 6px; }
+.ai-summary-content section.summary-card { padding: 12px 14px; border: 2px solid var(--ink); }
+.ai-summary-content .wish-line { margin: 2px 2px 0; }
+.ai-summary-content details { padding: 10px 14px; background: var(--bg); border: 1.5px dashed var(--ink); border-radius: 12px; }
+.ai-summary-content details ul { padding-left: 18px; }
+.ai-summary-content .evidence-group { padding: 0 2px; }
+.detail-body .ai-panel form { margin: 12px 0; }
