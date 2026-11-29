@@ -38,7 +38,7 @@ test('legacy records keep their notes and do not get a real-location marker',asy
   await page.addInitScript(()=>localStorage.setItem('neighborhood-preview-v1',JSON.stringify({saved:['mangwon','yeonhui'],compare:['mangwon','yeonhui'],notes:{mangwon:'예전 임장 기록'},destination:'기존 학교'})));
   await page.goto('/saved');await expect(page.locator('.dossier-card')).toHaveCount(2);await expect(page.getByTestId('card-mangwon').getByLabel('나의 임장 메모')).toHaveValue('예전 임장 기록');
   await page.getByTestId('card-mangwon').getByRole('button',{name:'지도에서 주소 확인'}).click();await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-marker-lat','');
-  await page.goto('/recommend');await expect(page).toHaveURL('/recommend');await expect(page.getByRole('tab',{name:'AI 동네 추천',exact:true})).toHaveAttribute('aria-selected','true');await expect(page.getByLabel('동네 조건 입력')).toBeVisible();
+  await page.goto('/recommend');await expect(page).toHaveURL('/explore');await expect(page.getByRole('tab',{name:'AI 동네 추천'})).toHaveCount(0);
 });
 test('mobile filters, radius and detail controls share state with desktop',async({page})=>{
   await seed(page);await page.setViewportSize({width:390,height:844});await page.goto('/explore');await page.getByRole('button',{name:'시설 필터',exact:true}).click();const cafe=page.getByRole('checkbox',{name:'일반 카페',exact:true});await cafe.uncheck();

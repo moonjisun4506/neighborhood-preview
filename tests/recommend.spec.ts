@@ -36,39 +36,52 @@ async function mock(page:Page){
 }
 for(const width of [1440,390])test(`MOCK chat: question with options, search, cards, relax only on consent, cancel, map points and preview at ${width}px`,async({page},info)=>{
   await page.setViewportSize({width,height:950});const {log,release}=await mock(page);
-  await page.goto('/summary');const tab=page.getByRole('tab',{name:'AI 동네 추천',exact:true});await expect(tab).toBeVisible();await tab.click();await expect(page).toHaveURL(/\/recommend$/);
-  const input=page.getByLabel('동네 조건 입력');await input.fill('연세대학교까지 30분, 편의점이랑 세탁소 도보 5분인 동네 2곳');await page.getByRole('button',{name:'보내기',exact:true}).click();
-  const chat=page.getByRole('region',{name:'AI 동네 추천 대화'});await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');expect(log.candidates).toBe(0);
+  // The separate tab is gone; old links redirect to the map workspace and recommendations run in the fixed AI chat.
+  await page.goto('/recommend');await expect(page).toHaveURL(/\/explore$/);await page.goto('/summary');await expect(page.getByRole('tab',{name:'AI 동네 추천'})).toHaveCount(0);
+  const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'}),fab=page.getByRole('button',{name:'AI 챗봇 열기'});
+  const openChat=async()=>{if(await fab.isVisible())await fab.click();await expect(chat).toBeVisible();};
+  const closeChat=async()=>{const close=chat.getByRole('button',{name:'챗봇 닫기'});if(await close.isVisible())await close.click();};
+  await openChat();await chat.getByRole('button',{name:'AI 동네 추천 시작'}).click();
+  const input=chat.getByLabel('동네 조건 입력');await input.fill('연세대학교까지 30분, 편의점이랑 세탁소 도보 5분인 동네 2곳');await chat.getByRole('button',{name:'보내기',exact:true}).click();
+  await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');expect(log.candidates).toBe(0);
   await chat.getByRole('button',{name:'대중교통 30분'}).click();await expect.poll(()=>log.lastMessages[0]).toBe('대중교통 30분');
   // Cards: 연희동 meets everything; 신촌동 is an alternative with laundry failing at some points.
-  const cards=page.locator('.recommend-card');await expect(cards).toHaveCount(2);await expect(cards.first()).toContainText('서대문구 연희동');await expect(cards.first()).toContainText('조건 충족');
+  const cards=chat.locator('.recommend-card');await expect(cards).toHaveCount(2);await expect(cards.first()).toContainText('서대문구 연희동');await expect(cards.first()).toContainText('조건 충족');
   await expect(cards.first()).toContainText('22~26분');await expect(cards.first()).toContainText('5개 기준점 중 5개에서 조건 충족');await expect(cards.first()).toContainText('검증한 기준점 5곳 모두에서');
   await expect(cards.nth(1)).toContainText('대안 추천');await expect(cards.nth(1)).toContainText('위치에 따라 충족');await expect(cards.nth(1)).toContainText('충족하지 못한 조건: 세탁소 5분 이내 (3곳)');
   await expect(chat.locator('.recommend-conditions')).toContainText('연세대학교 신촌캠퍼스까지 대중교통 30분 이내');
   // The relax question is only a question: nothing is re-run until the user agrees.
   await expect(chat).toContainText('세탁소 조건을 5분에서 10분으로 늘려볼까요?');expect(log.verify).toHaveLength(2);await expect(chat.locator('.recommend-conditions')).toContainText('세탁소 도보 5분');
-  // Map: zone polygon + 5 verification points; failing points are marked and open their results.
-  await expect(page.getByTestId('recommend-map')).toHaveAttribute('data-map-ready','true',{timeout:30000});await expect(page.locator('.anchor-marker')).toHaveCount(5);await expect(page.locator('.anchor-marker[data-verdict=pass]')).toHaveCount(5);
-  await cards.nth(1).getByRole('button',{name:'지도에서 보기'}).click();await expect(page.locator('.anchor-marker[data-verdict=fail]')).toHaveCount(3);
+  // Map: "지도에서 보기" shows the zone polygon + 5 verification points in the existing workspace map area.
+  await expect(page.getByTestId('recommend-map')).toHaveCount(0);
+  await cards.first().getByRole('button',{name:'지도에서 보기'}).click();await expect(page).toHaveURL(/\/summary$/);
+  await expect(page.getByTestId('recommend-map')).toHaveAttribute('data-map-ready','true',{timeout:30000});await expect(page.locator('.recommend-map-banner')).toContainText('서대문구 연희동');
+  await expect(page.locator('.anchor-marker')).toHaveCount(5);await expect(page.locator('.anchor-marker[data-verdict=pass]')).toHaveCount(5);
+  await openChat();await cards.nth(1).getByRole('button',{name:'지도에서 보기'}).click();await expect(page.locator('.anchor-marker[data-verdict=fail]')).toHaveCount(3);
   await page.locator('.anchor-marker[data-verdict=fail]').first().click();const popup=page.getByRole('dialog',{name:'기준점 검증 결과'});await expect(popup).toContainText('세탁소');await expect(popup).toContainText('기준 5분');
   await page.screenshot({path:info.outputPath('recommend-'+width+'.png'),fullPage:true});await popup.getByRole('button',{name:'기준점 결과 닫기'}).click();
-  await chat.getByRole('button',{name:/세탁소 10분으로 다시 찾기/}).click();await expect.poll(()=>log.verify.length).toBe(4);expect(log.verify[2].facilities.find(f=>f.category==='laundry')!.maxWalkMinutes).toBe(10);expect(log.verify[2].maxMinutes).toBe(30);
+  // Tab moves keep the conversation, conditions and the zone map.
+  await page.getByRole('tab',{name:'교통·소음·치안',exact:true}).click();await expect(page).toHaveURL(/\/transport$/);await expect(page.locator('.anchor-marker[data-verdict=fail]')).toHaveCount(3);
+  await openChat();await chat.getByRole('button',{name:/세탁소 10분으로 다시 찾기/}).click();await expect.poll(()=>log.verify.length).toBe(4);expect(log.verify[2].facilities.find(f=>f.category==='laundry')!.maxWalkMinutes).toBe(10);expect(log.verify[2].maxMinutes).toBe(30);
   await expect(chat.locator('.recommend-conditions')).toContainText('세탁소 도보 10분');await expect(cards.nth(1)).toContainText('조건 충족');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
-  // Preview: the existing address search receives the zone name; coming back restores the conversation.
-  await cards.first().getByRole('button',{name:'동네 미리보기'}).click();await expect(page).toHaveURL(/\/explore$/);await expect(page.getByLabel('관심 있는 집 주소, 건물명 또는 지역')).toHaveValue('서울 서대문구 연희동');
-  await page.getByRole('tab',{name:'AI 동네 추천',exact:true}).click();await expect(cards).toHaveCount(2);await expect(chat.locator('.recommend-conditions')).toContainText('세탁소 도보 10분');
+  // Back to the house map, then preview: the existing address search receives the zone name; the conversation is kept.
+  await closeChat();await page.locator('.recommend-map-banner').getByRole('button',{name:'집 주소 지도로 돌아가기'}).click();await expect(page.getByTestId('recommend-map')).toHaveCount(0);
+  await openChat();await cards.first().getByRole('button',{name:'동네 미리보기'}).click();await expect(page).toHaveURL(/\/explore$/);await expect(page.getByLabel('관심 있는 집 주소, 건물명 또는 지역')).toHaveValue('서울 서대문구 연희동');
+  await openChat();await expect(cards).toHaveCount(2);await expect(chat.locator('.recommend-conditions')).toContainText('세탁소 도보 10분');
   // Cancel during a search: the run stops and says so; no further zones are verified.
-  await page.getByLabel('동네 조건 입력').fill('다시 찾아 줘');await page.getByRole('button',{name:'보내기',exact:true}).click();await expect(page.getByRole('button',{name:'검색 취소'})).toBeVisible();await expect.poll(()=>log.verify.length).toBe(5);
-  await page.getByRole('button',{name:'검색 취소'}).click();release();await expect(chat).toContainText('검색을 취소했습니다.');await expect(page.getByRole('button',{name:'검색 취소'})).toHaveCount(0);expect(log.verify).toHaveLength(5);
+  await chat.getByLabel('동네 조건 입력').fill('다시 찾아 줘');await chat.getByRole('button',{name:'보내기',exact:true}).click();await expect(chat.getByRole('button',{name:'검색 취소'})).toBeVisible();await expect.poll(()=>log.verify.length).toBe(5);
+  await chat.getByRole('button',{name:'검색 취소'}).click();release();await expect(chat).toContainText('검색을 취소했습니다.');await expect(chat.getByRole('button',{name:'검색 취소'})).toHaveCount(0);expect(log.verify).toHaveLength(5);
+  // Ending the recommendation returns to address Q&A.
+  await chat.getByRole('button',{name:'추천 종료'}).click();await expect(chat.getByRole('button',{name:'AI 동네 추천 시작'})).toBeVisible();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toBeVisible();
 });
 
 // LIVE: OpenAI + Kakao + TMAP pedestrian (walk mode keeps transit quota untouched).
 test('LIVE walk-mode recommendation: real parse, real 행정동 zones and TMAP-verified walking times',async({page},info)=>{
   test.skip(process.env.RUN_RECOMMEND_LIVE!=='1','Opt-in: real OpenAI, Kakao and TMAP pedestrian calls');test.setTimeout(300000);
   const verify:ZoneResult[]=[];page.on('response',async r=>{if(r.url().endsWith('/api/recommend/verify')&&r.ok())verify.push(await r.json());});
-  await page.setViewportSize({width:1440,height:950});await page.goto('/recommend');
-  await page.getByLabel('동네 조건 입력').fill('연세대학교까지 도보 20분 이내이고 편의점은 도보 5분, 세탁소는 도보 10분 이내인 동네 3곳 추천해 줘');await page.getByRole('button',{name:'보내기',exact:true}).click();
+  await page.setViewportSize({width:1440,height:950});await page.goto('/explore');const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'});await chat.getByRole('button',{name:'AI 동네 추천 시작'}).click();
+  await chat.getByLabel('동네 조건 입력').fill('연세대학교까지 도보 20분 이내이고 편의점은 도보 5분, 세탁소는 도보 10분 이내인 동네 3곳 추천해 줘');await page.getByRole('button',{name:'보내기',exact:true}).click();
   await expect(page.locator('.recommend-card').first()).toBeVisible({timeout:240000});await expect(page.getByRole('button',{name:'검색 취소'})).toHaveCount(0,{timeout:240000});
   expect(verify.length).toBeGreaterThan(0);
   for(const r of verify)for(const a of r.anchors)for(const c of a.checks)if(c.minutes!==null){expect(['ok','over']).toContain(c.status);expect(c.status==='ok').toBe(c.minutes<=c.limit);}

@@ -47,18 +47,18 @@ test('a "5km 이내" message keeps the distance even if the AI omits it, and no 
 
 const ok=(key:Check['key'],minutes:number|null,limit:number,meters:number|null=null):Check=>({key,required:true,limit,status:(key==='distance'?meters!<=limit:minutes!<=limit)?'ok':'over',minutes,meters,target:'모의',detail:null});
 const result=():ZoneResult=>{const z=zone();const anchors=z.anchors.map((a,i)=>{const checks=[ok('distance',null,5000,1200+i*300),ok('convenience',3,5)];return {anchorId:a.id,checks,verdict:anchorVerdict(checks)};});return {zone:{...z,straightKm:1.2},anchors,status:zoneStatus(anchors),quotaHit:false,checkedAt:new Date().toISOString()};};
-for(const where of ['tab','chat'] as const)test(`UI (${where}): distance search shows straight-line km and never asks for a travel mode`,async({page})=>{
+for(const where of ['explore','transport'] as const)test(`UI (chat on /${where}): distance search shows straight-line km and never asks for a travel mode`,async({page})=>{
   await page.setViewportSize({width:1440,height:900});await page.route('**/api/tmap/**',r=>r.abort());
   const log={chat:0,candidates:[] as Conditions[]};
   await page.route('**/api/recommend/chat',r=>{log.chat++;return r.fulfill({json:{action:'search',reply:'모의 학교에서 직선거리 5km 이내 동네를 찾아볼게요.',options:[],conditions:{...distanceOnly,maxKm:5,facilities:[{category:'convenience',maxWalkMinutes:5,required:true}]}}});});
   await page.route('**/api/recommend/candidates',r=>{log.candidates.push(r.request().postDataJSON().conditions);return r.fulfill({json:{zones:[zone()],scanned:3,excluded:0}});});
   await page.route('**/api/recommend/verify',r=>r.fulfill({json:result()}));
   await page.route('**/api/recommend/explain',r=>r.fulfill({json:{reasons:{}}}));
-  await page.goto(where==='tab'?'/recommend':'/explore');
-  const root=where==='tab'?page.getByRole('region',{name:'AI 동네 추천 대화'}):page.getByRole('complementary',{name:'AI 동네 챗봇'});
-  if(where==='chat')await root.getByRole('button',{name:'AI 동네 추천 시작'}).click();
+  await page.goto('/'+where);
+  const root=page.getByRole('complementary',{name:'AI 동네 챗봇'});
+  await root.getByRole('button',{name:'AI 동네 추천 시작'}).click();
   await root.getByLabel('동네 조건 입력').fill('학교에서 5km 이내이고 편의점이 가까운 동네');await root.getByRole('button',{name:'보내기',exact:true}).click();
-  const scope=where==='tab'?page.locator('.workspace-side'):root;const card=scope.locator('.recommend-card');
+  const scope=root;const card=scope.locator('.recommend-card');
   await expect(card).toHaveCount(1);await expect(card).toContainText('주요 장소(모의 학교)에서 직선거리 약 1.2km');
   await expect(card).toContainText('모의 학교에서 직선거리 (5km 이내)');await expect(card).toContainText('1.2km~2.4km (5곳 확인)');
   await expect(card).not.toContainText('대중교통');await expect(scope.locator('.recommend-conditions')).toContainText('모의 학교에서 직선거리 5km 이내');
