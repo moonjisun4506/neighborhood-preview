@@ -1794,3 +1794,21 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .ai-summary-content details ul { padding-left: 18px; }
 .ai-summary-content .evidence-group { padding: 0 2px; }
 .detail-body .ai-panel form { margin: 12px 0; }
+
+/* AI 영역 색: 예전 흰색·어두운 초록 테마(globals.css) 대신 미리보기.zip의 미색·먹색을 쓴다. 다크 모드에서도 같은 색. */
+:is(.ai-panel,.ai-summary-content,.saved-ai-summary,.workspace-card:has(>.ai-panel)),
+.dark :is(.ai-panel,.ai-summary-content,.saved-ai-summary,.workspace-card:has(>.ai-panel)) {
+  --ai-surface: transparent; --ai-text: #2a2a28; --ai-heading: #2a2a28; --ai-muted: #6e6a62;
+  --ai-card: #fbf9f5; --ai-overview: #fbf9f5; --ai-checks: #f7ecc4; --ai-border: #2a2a28;
+  --ai-action: #2a2a28; --ai-action-text: #fbf9f5; --ai-error: #8a2a12; --ai-error-bg: #f7ecc4;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :is(.ai-panel,.ai-summary-content,.saved-ai-summary,.workspace-card:has(>.ai-panel)) {
+    --ai-surface: transparent; --ai-text: #2a2a28; --ai-heading: #2a2a28; --ai-muted: #6e6a62;
+    --ai-card: #fbf9f5; --ai-overview: #fbf9f5; --ai-checks: #f7ecc4; --ai-border: #2a2a28;
+    --ai-action: #2a2a28; --ai-action-text: #fbf9f5; --ai-error: #8a2a12; --ai-error-bg: #f7ecc4;
+    color-scheme: light;
+  }
+}
+.ai-panel :is(input, select, textarea) { background: var(--surface); }
