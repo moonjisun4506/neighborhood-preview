@@ -1827,3 +1827,7 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 /* 계정 메뉴의 로그인·회원가입: 예전 .header-login(초록 글씨) 규칙 때문에 먹색 버튼 위 글씨가 안 보이던 문제 */
 .acct-drop a.header-login { background: var(--ink); color: var(--surface); border: 2px solid var(--ink); font-size: 13px; padding: 4px 12px; }
 .acct-drop a.header-signup { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); font-size: 13px; padding: 4px 12px; }
+
+/* 겹친 아이콘 묶음 (my-area 방식) */
+.map-pin.map-cluster { padding: 0; background: none; border: 0; }
+.map-pin.map-cluster .map-icon { width: 40px; height: 40px; }

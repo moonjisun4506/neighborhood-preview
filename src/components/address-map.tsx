@@ -25,8 +25,7 @@ export function AddressMap({layers}:{layers:MapLayers}){
   const safety=useSafety();const safetyResult=safety.state?.result;
   const live=useRef({data,update,selected});live.current={data,update,selected};
   const map=useRef<KakaoMap|null>(null);const sdk=useRef<KakaoMaps|null>(null);const marker=useRef<Overlay|null>(null);
-  type MarkerEntry={button:HTMLButtonElement;overlay:Overlay;ids:string[];zIndex:number};const facilityMarkers=useRef<MarkerEntry[]>([]);const stationMarkers=useRef<MarkerEntry[]>([]);
-  const [loaded,setLoaded]=useState(false);const [error,setError]=useState('');const [attempt,setAttempt]=useState(0);const [level,setLevel]=useState(4);
+  const [loaded,setLoaded]=useState(false);const [idleTick,setIdleTick]=useState(0);const [error,setError]=useState('');const [attempt,setAttempt]=useState(0);const [level,setLevel]=useState(4);
   const [markerPosition,setMarkerPosition]=useState<Coordinates|null>(null);
   const viewportCenter=useRef<Coordinates|null>(null);
   const coordinate=selected?.source==='kakao'?selected.coordinates:null;
@@ -46,7 +45,7 @@ export function AddressMap({layers}:{layers:MapLayers}){
         if(cancelled||resizing||!container.current||container.current.clientWidth!==dimensions.width||container.current.clientHeight!==dimensions.height)return;
         const center=activeMap.getCenter();const next={lat:center.getLat(),lng:center.getLng()};viewportCenter.current=next;const previous=live.current.data.mapCenter;
         if(!previous||Math.abs(previous.lat-next.lat)>1e-8||Math.abs(previous.lng-next.lng)>1e-8)live.current.update({mapCenter:next});
-        setLevel(activeMap.getLevel());
+        setLevel(activeMap.getLevel());setIdleTick(v=>v+1);
       };
       api.event.addListener(activeMap,'idle',onIdle);
       observer=new ResizeObserver(()=>{
@@ -71,44 +70,65 @@ export function AddressMap({layers}:{layers:MapLayers}){
     const overlay=new api.CustomOverlay({position,content:label,map:activeMap,yAnchor:-1.3,zIndex:11});
     return()=>{pin.setMap(null);overlay.setMap(null);if(marker.current===pin)marker.current=null;};
   },[loaded,selected?.id,selected?.label,coordinate?.lat,coordinate?.lng]);
+  /* ---------- 겹친 아이콘 처리: my-area(map.js)와 같은 방식 ----------
+   * 화면에서 가까운 아이콘은 하나로 묶고(귀퉁이에 개수), 누르면 그 자리로 확대해 펼친다.
+   * 더 확대할 수 없으면 그 자리에서 동그랗게 둘러 펼친다. 확대·이동이 끝날 때마다 다시 묶는다. */
+  type Pin={key:string;kind:'facility'|'station';id:string;category?:FacilityPlace['category'];stationKind?:'bus'|'subway';name:string;distance:number;lat:number;lng:number;px?:number;py?:number;shown?:{lat:number;lng:number}};
+  const pins=useMemo<Pin[]>(()=>[...places.map(p=>({key:'f:'+p.id,kind:'facility' as const,id:p.id,category:p.category,name:p.name,distance:p.distanceMeters,lat:p.coordinates.lat,lng:p.coordinates.lng})),...stations.map(s=>({key:'s:'+s.id,kind:'station' as const,id:s.id,stationKind:s.kind,name:s.name,distance:s.distanceMeters,lat:s.coordinates.lat,lng:s.coordinates.lng}))].sort((a,b)=>a.distance-b.distance),[places,stations]);
+  const expanded=useRef<{keys:Set<string>;level:number|null;pending:boolean}>({keys:new Set(),level:null,pending:false});const [expandTick,setExpandTick]=useState(0);
+  useEffect(()=>{expanded.current={keys:new Set(),level:null,pending:false};},[selected?.id]);
+  const selectedKey=focusId?'f:'+focusId:focusStationId?'s:'+focusStationId:null;
   useEffect(()=>{
-    const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap)return;
-    const groups=new Map<string,FacilityPlace[]>();
-    for(const place of places){const key=`${place.category}|${place.coordinates.lat.toFixed(5)}|${place.coordinates.lng.toFixed(5)}`;groups.set(key,[...(groups.get(key)??[]),place]);}
-    const overlays=[...groups.values()].map(group=>{
-      const place=group[0];
-      const button=document.createElement('button');button.type='button';button.className='facility-map-marker map-pin';
-      button.dataset.category=place.category;button.dataset.placeId=place.id;button.dataset.placeIds=group.map(p=>p.id).join(' ');button.dataset.count=String(group.length);button.dataset.lat=String(place.coordinates.lat);button.dataset.lng=String(place.coordinates.lng);button.dataset.distance=String(place.distanceMeters);
-      button.setAttribute('aria-label','시설: '+place.name+(group.length>1?` 외 ${group.length-1}곳`:''));button.title=group.map(p=>p.name).join(', ');
-      button.appendChild(iconNode(facilityIcon(place.category),facilityShort(place.category)));
-      if(group.length>1){const count=document.createElement('span');count.className='facility-marker-count map-badge';count.textContent=String(group.length);button.appendChild(count);}
-      button.onclick=()=>focus(place.id);
-      const overlay=new api.CustomOverlay({map:activeMap,position:new api.LatLng(place.coordinates.lat,place.coordinates.lng),content:button,yAnchor:place.distanceMeters<25?-.3:1,zIndex:15});
-      return {button,overlay,ids:group.map(p=>p.id),zIndex:15};
-    });facilityMarkers.current=overlays;
-    return()=>{overlays.forEach(entry=>entry.overlay.setMap(null));if(facilityMarkers.current===overlays)facilityMarkers.current=[];};
-  },[loaded,places,focus]);
+    const api=sdk.current,activeMap=map.current,box=container.current;if(!loaded||!api||!activeMap||!box)return;
+    const projection=activeMap.getProjection(),zoom=activeMap.getLevel(),ex=expanded.current,gap=46;
+    if(!ex.pending&&ex.level!==null&&zoom>ex.level)expanded.current={keys:new Set(),level:null,pending:false};   // 다시 축소하면 원래대로 묶기
+    const cluster=(items:Pin[])=>{const groups:{x:number;y:number;items:Pin[]}[]=[];for(const it of items){const p=projection.containerPointFromCoords(new api.LatLng(it.lat,it.lng));const hit=groups.find(g=>(g.x-p.x)**2+(g.y-p.y)**2<gap*gap);const item={...it,px:p.x,py:p.y};if(hit)hit.items.push(item);else groups.push({x:p.x,y:p.y,items:[item]});}return groups;};
+    const overlays:Overlay[]=[];
+    const icon=(it:Pin)=>it.kind==='facility'?iconNode(facilityIcon(it.category!),facilityShort(it.category!)):iconNode(stationIcon[it.stationKind!],it.stationKind==='bus'?'버스':'역');
+    const single=(it:Pin)=>{
+      const button=document.createElement('button');button.type='button';const on=it.key===selectedKey;
+      if(it.kind==='facility'){button.className='facility-map-marker map-pin';Object.assign(button.dataset,{category:it.category!,placeId:it.id,placeIds:it.id,count:'1',lat:String(it.lat),lng:String(it.lng),distance:String(it.distance)});button.setAttribute('aria-label','시설: '+it.name);}
+      else{button.className='transit-map-marker facility-station-marker map-pin';Object.assign(button.dataset,{kind:it.stationKind!,stationId:it.id});button.setAttribute('aria-label',`${it.stationKind==='bus'?'버스정류장':'지하철역'}: ${it.name}`);}
+      button.title=it.name;button.appendChild(icon(it));
+      button.classList.toggle('is-selected',on);button.setAttribute('aria-pressed',String(on));
+      button.onclick=event=>{event.stopPropagation();if(it.kind==='facility')focus(it.id);else focusStation(it.id);};
+      overlays.push(new api.CustomOverlay({map:activeMap,position:new api.LatLng(it.shown?.lat??it.lat,it.shown?.lng??it.lng),content:button,yAnchor:.5,zIndex:on?40:it.kind==='facility'?15:6}));
+    };
+    const group=(g:{x:number;y:number;items:Pin[]})=>{
+      const counts=new Map<string,{n:number;it:Pin}>();for(const it of g.items){const k=it.kind==='facility'?it.category!:it.stationKind!;const c=counts.get(k);counts.set(k,{n:(c?.n??0)+1,it:c?.it??it});}
+      const kinds=[...counts.values()].sort((a,b)=>b.n-a.n);
+      const button=document.createElement('button');button.type='button';button.className='map-pin map-cluster';button.dataset.count=String(g.items.length);
+      const circle=document.createElement('span');circle.className='map-icon map-cluster-icons map-cluster-'+Math.min(kinds.length,4);
+      for(const k of kinds.slice(0,4)){const mini=document.createElement('span');mini.className='map-mini';const inner=icon(k.it);mini.append(...Array.from(inner.childNodes));circle.appendChild(mini);}
+      const badge=document.createElement('span');badge.className='map-badge';badge.textContent=String(g.items.length);button.append(circle,badge);
+      button.setAttribute('aria-label',`${g.items.slice(0,3).map(it=>it.name).join('·')}${g.items.length>3?' 등':''} ${g.items.length}곳, 눌러서 펼치기`);
+      button.onclick=event=>{event.stopPropagation();expandGroup(g);};
+      overlays.push(new api.CustomOverlay({map:activeMap,position:new api.LatLng(g.items[0].lat,g.items[0].lng),content:button,yAnchor:.5,zIndex:7}));
+    };
+    // 묶음: 묶음 전체가 화면에 꽉 차게 확대하고, 그래도 겹치는 것은 동그랗게 둘러 놓는다.
+    const expandGroup=(g:{x:number;y:number;items:Pin[]})=>{
+      const cur=expanded.current;g.items.forEach(it=>cur.keys.add(it.key));
+      const xs=g.items.map(it=>it.px!),ys=g.items.map(it=>it.py!),span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
+      const avail=Math.min(box.clientWidth,box.clientHeight)-120,level=activeMap.getLevel();
+      const steps=span>0?Math.floor(Math.log2(Math.max(avail,1)/span)):level-1,target=Math.max(1,level-Math.max(1,steps));
+      cur.level=target;if(target===level){setExpandTick(t=>t+1);return;}
+      const lat=g.items.reduce((s,it)=>s+it.lat,0)/g.items.length,lng=g.items.reduce((s,it)=>s+it.lng,0)/g.items.length;
+      cur.pending=true;activeMap.setLevel(target,{anchor:new api.LatLng(lat,lng),animate:true});
+      setTimeout(()=>{cur.pending=false;setExpandTick(t=>t+1);},450);
+    };
+    const spread=(g:{x:number;y:number;items:Pin[]})=>{const n=g.items.length,r=Math.max(gap+8,(gap+14)*n/(2*Math.PI));g.items.forEach((it,i)=>{const a=-Math.PI/2+2*Math.PI*i/n;const ll=projection.coordsFromContainerPoint(new api.Point(g.x+r*Math.cos(a),g.y+r*Math.sin(a)));it.shown={lat:ll.getLat(),lng:ll.getLng()};});};
+    const keys=expanded.current.keys;
+    cluster(pins.filter(it=>!keys.has(it.key)&&it.key!==selectedKey)).forEach(g=>g.items.length>1?group(g):single(g.items[0]));
+    cluster(pins.filter(it=>keys.has(it.key)||it.key===selectedKey)).forEach(g=>{if(g.items.length>1)spread(g);g.items.forEach(single);});
+    return()=>overlays.forEach(o=>o.setMap(null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[loaded,pins,idleTick,expandTick,selectedKey,focus,focusStation]);
   const focused=places.find(place=>place.id===focusId);
   const focusedStation=stations.find(station=>station.id===focusStationId);
   useEffect(()=>{if(noise.focusId){focus(null);focusStation(null);}},[noise.focusId,focus,focusStation]);
   useEffect(()=>{if(focusId||focusStationId)noise.focus(null);},[focusId,focusStationId,noise.focus]);
   useEffect(()=>{const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap)return;const overlays=noisePoints.map(point=>{const button=document.createElement('button');button.type='button';button.className='noise-map-marker map-pin';button.dataset.noiseId=point.id;button.setAttribute('aria-label',`소음 측정 지점: ${point.name}`);button.appendChild(iconNode(null,'소음'));button.onclick=()=>noise.focus(point.id);return new api.CustomOverlay({map:activeMap,position:new api.LatLng(point.coordinates.lat,point.coordinates.lng),content:button,yAnchor:1,zIndex:7});});return()=>overlays.forEach(o=>o.setMap(null));},[loaded,noisePoints,noise.focus]);
   useEffect(()=>{if(focusedNoise&&loaded&&sdk.current)map.current?.panTo(new sdk.current.LatLng(focusedNoise.coordinates.lat,focusedNoise.coordinates.lng));},[focusedNoise?.id,loaded]);
-  useEffect(()=>{
-    const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap)return;
-    const overlays=stations.map(station=>{
-      const button=document.createElement('button');button.type='button';button.className='transit-map-marker facility-station-marker map-pin';button.dataset.kind=station.kind;button.dataset.stationId=station.id;
-      button.setAttribute('aria-label',`${station.kind==='bus'?'버스정류장':'지하철역'}: ${station.name}`);button.title=station.name;
-      button.appendChild(iconNode(stationIcon[station.kind],station.kind==='bus'?'버스':'역'));button.onclick=()=>focusStation(station.id);
-      const overlay=new api.CustomOverlay({map:activeMap,position:new api.LatLng(station.coordinates.lat,station.coordinates.lng),content:button,yAnchor:1,zIndex:6});
-      return {button,overlay,ids:[station.id],zIndex:6};
-    });stationMarkers.current=overlays;return()=>{overlays.forEach(entry=>entry.overlay.setMap(null));if(stationMarkers.current===overlays)stationMarkers.current=[];};
-  },[loaded,stations,focusStation]);
-  // Selection only restyles existing markers (darker category tone, larger, on top); markers are not recreated.
-  useEffect(()=>{
-    const apply=(entries:MarkerEntry[],id:string|null)=>entries.forEach(entry=>{const on=id!==null&&entry.ids.includes(id);entry.button.classList.toggle('is-selected',on);entry.button.setAttribute('aria-pressed',String(on));entry.overlay.setZIndex?.(on?40:entry.zIndex);});
-    apply(facilityMarkers.current,focusId);apply(stationMarkers.current,focusStationId);
-  },[loaded,places,stations,focusId,focusStationId]);
   useEffect(()=>{if(focusedStation&&loaded&&sdk.current)map.current?.panTo(new sdk.current.LatLng(focusedStation.coordinates.lat,focusedStation.coordinates.lng));},[focusedStation?.id,loaded]);
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current;const destination=live.current.data.destinationLocation;if(!loaded||!api||!activeMap||!destination?.coordinates)return;

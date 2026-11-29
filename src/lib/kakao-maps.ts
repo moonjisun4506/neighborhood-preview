@@ -1,7 +1,8 @@
 'use client';
 export interface LatLng {getLat():number;getLng():number;}
 export interface LatLngBounds {extend(position:LatLng):void;}
-export interface KakaoMap {getCenter():LatLng;setCenter(position:LatLng):void;panTo(position:LatLng):void;getLevel():number;setLevel(level:number,options?:{anchor?:LatLng;animate?:boolean}):void;setBounds(bounds:LatLngBounds,paddingTop?:number,paddingRight?:number,paddingBottom?:number,paddingLeft?:number):void;relayout():void;getProjection():{pointFromCoords(position:LatLng):{x:number;y:number}};}
+export interface KakaoMap {getCenter():LatLng;setCenter(position:LatLng):void;panTo(position:LatLng):void;getLevel():number;setLevel(level:number,options?:{anchor?:LatLng;animate?:boolean}):void;setBounds(bounds:LatLngBounds,paddingTop?:number,paddingRight?:number,paddingBottom?:number,paddingLeft?:number):void;relayout():void;getProjection():{pointFromCoords(position:LatLng):{x:number;y:number};containerPointFromCoords(position:LatLng):{x:number;y:number};coordsFromContainerPoint(point:Point):LatLng};}
+export interface Point {x:number;y:number;}
 export interface Overlay {setMap(map:KakaoMap|null):void;setZIndex?(zIndex:number):void;}
 interface AbstractOverlay extends Overlay {getProjection():{pointFromCoords(position:LatLng):{x:number;y:number}};getPanels():{overlayLayer:HTMLElement};onAdd():void;draw():void;onRemove():void;}
 export interface Marker extends Overlay {getPosition():LatLng;}
@@ -9,6 +10,7 @@ export interface KakaoMaps {
   load(callback:()=>void):void;
   LatLng:new(lat:number,lng:number)=>LatLng;
   LatLngBounds:new()=>LatLngBounds;
+  Point:new(x:number,y:number)=>Point;
   Map:new(container:HTMLElement,options:{center:LatLng;level:number})=>KakaoMap;
   Marker:new(options:{position:LatLng;map?:KakaoMap;title?:string;zIndex?:number})=>Marker;
   CustomOverlay:new(options:{position:LatLng;content:HTMLElement;xAnchor?:number;yAnchor?:number;zIndex?:number;map?:KakaoMap})=>Overlay;
