@@ -1571,9 +1571,14 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .map-pin.is-selected .map-icon { outline: 3px solid var(--ink); outline-offset: 2px; transform: scale(1.12); }
 .noise-map-marker .map-icon { background: var(--band-bg); }
 .map-badge.facility-marker-count { position: absolute; }
-.facility-popup { position: absolute; left: 12px; top: 12px; z-index: 6; width: min(280px, calc(100% - 24px)); max-height: calc(100% - 70px); overflow: auto; padding: 12px; background: var(--surface); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); font-size: 13px; }
-.facility-popup h3 { margin: 0 24px 4px 0; font-size: 14px; font-weight: 900; }
-.facility-popup-close { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 6px; font-weight: 900; cursor: pointer; }
+.facility-popup { position: absolute; left: 12px; top: 12px; bottom: auto; height: auto; z-index: 6; width: min(260px, calc(100% - 64px)); max-height: calc(100% - 56px); overflow: auto; padding: 10px; background: var(--surface); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); font-size: 13px; }
+.facility-popup h3 { margin: 0 40px 2px 0; padding: 0; font-size: 14px; line-height: 1.45; font-weight: 900; }
+.facility-popup-close { position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 6px; font-size: 22px; line-height: 1; font-weight: 900; cursor: pointer; }
+.facility-popup-close::after { content: ''; position: absolute; inset: -4px; }
+.facility-popup .facility-popup-type { margin: 0 40px 0 0; }
+.facility-popup .facility-walking { margin-top: 5px; padding-top: 5px; }
+.facility-popup .facility-walking strong, .facility-popup .facility-walking small { margin-top: 0; }
+.facility-popup-details { margin-top: 6px; }
 .facility-popup small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 4px; }
 .facility-popup ul { margin: 4px 0; padding-left: 16px; list-style: disc; }
 .co-located-places { display: grid; gap: 4px; margin-top: 8px; }
@@ -1753,7 +1758,7 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .address-map .map-controls.zip-map-controls { top: auto; right: 10px; bottom: 10px; flex-direction: column; }
 .address-map .facility-map-status { bottom: 10px; left: 10px; font-size: 11px; color: var(--ink); background: var(--surface); }
 @media (max-width: 1099px) {
-  .page3 .address-map .facility-popup { top: 10px; bottom: auto; left: 10px; z-index: 45; width: min(330px, calc(100% - 64px)); max-height: calc(100% - 56px); }
+  .page3 .address-map .facility-popup { top: 10px; bottom: auto; left: 10px; z-index: 45; width: min(260px, calc(100% - 64px)); max-height: calc(100% - 56px); }
   .page3 .facility-popup .btn, .page3 .co-located-places button { min-height: 44px; }
 }
 @media (min-width: 760px) and (max-width: 1099px) { .s02 .address-map.map-box { aspect-ratio: auto; height: 420px; max-height: none; } }

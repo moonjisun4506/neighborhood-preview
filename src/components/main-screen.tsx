@@ -28,8 +28,9 @@ import {useRecommend} from './recommend-provider';
 import {RecommendMapPanel} from './recommend-screen';
 export type DetailView='rent'|'noise'|'life'|'transit'|'safety'|'commute';
 const views:{id:DetailView;label:string;title:string}[]=[
-  {id:'rent',label:'월세',title:'💰 월세.zip'},{id:'noise',label:'소음',title:'🔊 소음.zip'},{id:'life',label:'생활편의',title:'🛒 생활편의.zip'},
-  {id:'transit',label:'정류장',title:'🚌 정류장.zip'},{id:'safety',label:'치안',title:'🗺 치안지도.zip'},{id:'commute',label:'주요 장소',title:'📍 주요장소.zip'}
+  {id:'life',label:'생활편의',title:'🛒 생활편의.zip'},{id:'transit',label:'교통',title:'🚌 교통.zip'},
+  {id:'noise',label:'소음',title:'🔊 소음.zip'},{id:'safety',label:'치안',title:'🗺 치안지도.zip'},
+  {id:'rent',label:'월세',title:'💰 월세.zip'},{id:'commute',label:'주요 장소',title:'📍 주요장소.zip'}
 ];
 const radii=[300,500,1000] as const;const radiusText=(r:number)=>r>=1000?`${r/1000}km`:`${r}m`;
 type Seg='all'|'life'|'transit'|'noise'|'safety';

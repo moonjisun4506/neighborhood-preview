@@ -53,7 +53,7 @@ test('PC: logo + AI area left, chat shown, AI 동네 추천 / AI 요약 folded a
   await rec.locator('.ai-fold-head').click();await expect(rec.locator('.ai-fold-body')).toBeHidden();await expect(sum.locator('.ai-fold-body')).toBeVisible();
   await expect(page.getByRole('tab',{name:'AI 요약'})).toHaveCount(0);
   // Chat draft survives moving between detail tabs.
-  await chat.getByLabel('AI 챗봇 질문 입력').fill('작성 중');for(const name of ['월세','정류장','치안'])await page.getByRole('tab',{name,exact:true}).click();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toHaveValue('작성 중');
+  await chat.getByLabel('AI 챗봇 질문 입력').fill('작성 중');for(const name of ['월세','교통','치안'])await page.getByRole('tab',{name,exact:true}).click();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toHaveValue('작성 중');
   // Former /summary links open the AI 요약 card.
   await page.goto('/summary');await expect(page.locator('#ai-summary-card .ai-fold-head')).toHaveAttribute('aria-expanded','true');
 });
@@ -79,7 +79,7 @@ test('PC: marker ↔ 생활편의 list selection sync, station selection with bu
   await rows(page).filter({hasText:'중간 편의점'}).click();await expect(page.locator('.facility-map-marker.is-selected[data-place-id="near"]')).toHaveCount(0);await expect(page.locator('.facility-map-marker[data-place-id="mid"]')).toHaveClass(/is-selected/);
   await page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'교통',exact:true}).click();
   await page.locator('.facility-station-marker[data-station-id="seoul-bus-ui"]').dispatchEvent('click');
-  await expect(page.getByRole('tab',{name:'정류장',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('tab',{name:'교통',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('.picked-place')).toContainText('검증 정류장');await expect(page.locator('.picked-place .bus-route-badge',{hasText:'470'})).toBeVisible();
   await expect(page.locator('.facility-result[data-station-id="seoul-bus-ui"]')).toHaveAttribute('aria-pressed','true');
 });

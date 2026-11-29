@@ -36,7 +36,7 @@ test('route badges appear only for the selected stop, on the map card and in the
   await page.waitForTimeout(500);expect(requests).toEqual([]);
   await marker.click();await expect(marker).toHaveClass(/is-selected/);
   const badges=page.locator('.address-map .bus-route-badge');await expect(badges.filter({hasText:'470'})).toHaveAttribute('data-kind','trunk');await expect(badges.filter({hasText:'N37'})).toHaveAttribute('data-kind','night');
-  await page.getByRole('tab',{name:'정류장',exact:true}).click();
+  await page.getByRole('tab',{name:'교통',exact:true}).click();
   const row=page.locator('.facility-result[data-station-id="seoul-bus-100000001"]');await expect(row).toHaveAttribute('aria-pressed','true');await expect(row.locator('.bus-route-badge',{hasText:'741'})).toBeVisible();
   expect(requests).toEqual(['01001']);// shared by the map card and the list row
   await expect(page.locator('.address-map .bus-routes-note')).toContainText(/공식 데이터 기준일 \d{4}\.\d{2}\.\d{2}/);

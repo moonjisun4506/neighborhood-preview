@@ -65,7 +65,7 @@ for(const width of [1440,390])test(`MOCK chat: question with options, search, ca
   await page.screenshot({path:info.outputPath('recommend-'+width+'.png'),fullPage:true});await popup.getByRole('button',{name:'기준점 결과 닫기'}).click();
   // Tab moves keep the conversation, conditions and the zone map.
   // Switch the detail view (PC: sheet tab; mobile: the sheet was closed for the map, so open it from the info card).
-  const stopTab=page.getByRole('tab',{name:'정류장',exact:true});if(await stopTab.isVisible())await stopTab.click();else await page.getByRole('button',{name:/가까운 버스정류장/}).click();
+  const stopTab=page.getByRole('tab',{name:'교통',exact:true});if(await stopTab.isVisible())await stopTab.click();else await page.getByRole('button',{name:/가까운 버스정류장/}).click();
   await expect(page.locator('.anchor-marker[data-verdict=fail]')).toHaveCount(3);
   await openChat();await chat.getByRole('button',{name:/세탁소 10분으로 다시 찾기/}).click();await expect.poll(()=>log.verify.length).toBe(4);expect(log.verify[2].facilities.find(f=>f.category==='laundry')!.maxWalkMinutes).toBe(10);expect(log.verify[2].maxMinutes).toBe(30);
   await expect(chat.locator('.recommend-conditions')).toContainText('세탁소 도보 10분');await expect(cards.nth(1)).toContainText('조건 충족');

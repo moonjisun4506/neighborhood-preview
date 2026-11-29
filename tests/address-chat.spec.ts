@@ -31,7 +31,7 @@ test('PC: chat stays beside every tab and keeps history and draft; address chang
   await expect(chat).toContainText('챗봇 집 A 기준 모의 답변입니다.');
   await chat.getByLabel('AI 챗봇 질문 입력').fill('작성 중인 질문');
   // Detail-sheet tabs of the main window, then a client-side page change and back: history and draft stay.
-  for(const name of ['월세','정류장','치안']){
+  for(const name of ['월세','교통','치안']){
     await page.getByRole('tab',{name,exact:true}).click();
     await expect(chat).toBeVisible();await expect(chat).toContainText('챗봇 집 A 기준 모의 답변입니다.');await expect(chat.getByLabel('AI 챗봇 질문 입력')).toHaveValue('작성 중인 질문');
   }
@@ -83,7 +83,7 @@ test('PC: recommendation starts from the guide card, survives tab changes, shows
   await startRec(page);await expect(chat).toContainText('AI 동네 추천 중');
   await chat.getByLabel('동네 조건 입력').fill('연세대학교까지 30분, 편의점·세탁소 도보 5분');await chat.getByRole('button',{name:'보내기'}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');expect(log.candidates).toBe(0);
-  await page.getByRole('tab',{name:'정류장',exact:true}).click();
+  await page.getByRole('tab',{name:'교통',exact:true}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');await expect(chat.locator('.recommend-conditions')).toContainText('편의점');
   await chat.getByRole('button',{name:'대중교통 30분'}).click();
   const card=chat.locator('.recommend-card');await expect(card).toHaveCount(1);await expect(card).toContainText('서대문구 연희동');expect(log.verify).toBe(1);

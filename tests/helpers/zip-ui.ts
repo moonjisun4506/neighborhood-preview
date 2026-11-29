@@ -23,8 +23,9 @@ export async function openDetail(page:Page,name:'생활편의'|'정류장'|'소�
     const entry:Record<string,string>={'생활편의':'#card-life','정류장':'.near-row[data-kind="bus"]','소음':'#card-noise','치안':'#card-safety','월세':'#card-rent','주요 장소':'.win-plus[aria-label="주요 장소 등록하기"]'};
     await page.locator(entry[name]).click();
   }
-  await tabs.getByRole('tab',{name,exact:true}).click();
-  await expect(tabs.getByRole('tab',{name,exact:true})).toHaveAttribute('aria-selected','true');
+  const tab=name==='정류장'?'교통':name;
+  await tabs.getByRole('tab',{name:tab,exact:true}).click();
+  await expect(tabs.getByRole('tab',{name:tab,exact:true})).toHaveAttribute('aria-selected','true');
 }
 export async function closeDetail(page:Page){
   if(await page.locator('#detail').getAttribute('aria-hidden')==='false'){

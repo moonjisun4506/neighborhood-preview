@@ -4,7 +4,8 @@ import {useEffect,useReducer,useState,type ReactNode} from 'react';
 import {useApp} from './app-provider';
 import type {Coordinates} from '@/lib/demo-data';
 import {fetchWalking,subscribeRoutes,walkingStatus,type WalkingStatus} from '@/lib/route-client';
-type WalkingPlace={id:string;name:string;coordinates:Coordinates;kind?:'bus'|'subway'};
+import {facilityCategories,type FacilityCategory} from '@/lib/facilities';
+type WalkingPlace={id:string;name:string;coordinates:Coordinates;kind?:'bus'|'subway';category?:FacilityCategory};
 function useOrigin(){const {selected}=useApp();return selected?.source==='kakao'?selected.coordinates??null:null;}
 /** Live view of this tab's Kakao walking results for the selected house → destination. */
 export function useWalkingStatus(destination:Coordinates):WalkingStatus{
@@ -53,10 +54,12 @@ export function revealInPanel(element:HTMLElement|null){
 }
 export function PlaceWalkingDetails({place,onClose,onOpenDetails,children}:{place:WalkingPlace;onClose:()=>void;onOpenDetails?:()=>void;children?:ReactNode}){
   const {selected}=useApp(),station=!!place.kind;
+  const typeLabel=place.kind==='bus'?'버스정류장':place.kind==='subway'?'지하철역':facilityCategories.find(([id])=>id===place.category)?.[1]??'시설';
   const requestKey=JSON.stringify([selected?.id,selected?.coordinates,place.id,place.coordinates]);
   return <div className={'facility-popup'+(station?' transit-popup':'')} role="dialog" aria-label={station?'정류장 상세 정보':'시설 상세 정보'}>
     <button type="button" className="facility-popup-close" aria-label={station?'정류장 상세 닫기':'시설 상세 닫기'} onClick={onClose}>×</button>
-    <h3>{place.name}</h3>{onOpenDetails&&<button type="button" className="btn btn-soft btn-small" onClick={onOpenDetails}>상세 정보 열기</button>}<FacilityWalking key={requestKey} place={place}/>
+    <h3>{place.name}</h3><small className="facility-popup-type">{typeLabel}</small><FacilityWalking key={requestKey} place={place}/>
+    {onOpenDetails&&<button type="button" className="btn btn-soft btn-small facility-popup-details" onClick={onOpenDetails}>상세 정보 열기</button>}
     {place.kind==='subway'&&<small>역 대표 위치 기준 · 실제 출입구까지의 경로와 다를 수 있습니다.</small>}{children}
   </div>;
 }
