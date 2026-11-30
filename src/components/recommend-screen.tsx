@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef} from 'react';
 import {usePathname,useRouter} from 'next/navigation';
 import {useApp} from './app-provider';
 import {Button} from './ui';
@@ -9,11 +9,10 @@ import {openHomeSearch} from './shell';
 import {useRecommend,counts,failures,modeLabel} from './recommend-provider';
 import {categoryLabel,conditionText,distanceRange,hasDistanceCondition,hasTimeCondition,limitText,minuteRange,zoneStatusLabels,type ZoneResult} from '@/lib/recommend';
 /** Conversation UI of the shared recommendation session (used by the tab and the fixed AI chat). */
-export function RecommendConversation({inputId='recommend-input',compact=false}:{inputId?:string;compact?:boolean}){
-  const {messages,conditions,busy,progress,error,send,act,cancel}=useRecommend();
-  const [input,setInput]=useState('');const list=useRef<HTMLDivElement>(null);
+export function RecommendConversation({compact=false}:{compact?:boolean}){
+  const {messages,conditions,busy,progress,error,act,cancel}=useRecommend();
+  const list=useRef<HTMLDivElement>(null);
   useEffect(()=>{list.current?.scrollTo({top:list.current.scrollHeight,behavior:'smooth'});},[messages,busy]);
-  const submit=()=>{if(!input.trim()||busy!=='idle')return;const text=input;setInput('');void send(text);};
   const last=messages.length-1;
   return <>
     {conditionText(conditions).length>0&&<ul className="recommend-conditions" aria-label="현재 조건">{conditionText(conditions).map(t=><li key={t}>{t}</li>)}{conditions.unsupported.map(t=><li key={t} data-unsupported="true">{t} (지원하지 않는 시설)</li>)}</ul>}
@@ -21,7 +20,6 @@ export function RecommendConversation({inputId='recommend-input',compact=false}:
       {busy==='thinking'&&<div className="recommend-message" data-role="assistant"><p role="status">조건을 정리하는 중…</p></div>}</div>
     {busy==='searching'&&<div className="recommend-progress" role="status"><span className="recommend-spinner" aria-hidden="true"/><p>{progress}</p><button type="button" className="ui-button" onClick={cancel}>검색 취소</button></div>}
     {error&&<p className="auth-error" role="alert">{error}</p>}
-    <form className="recommend-input" onSubmit={(e:FormEvent)=>{e.preventDefault();submit();}}><label htmlFor={inputId} className="sr-only">동네 조건 입력</label><textarea id={inputId} rows={2} maxLength={500} value={input} placeholder="지역·시설 조건" onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();submit();}}}/><button type="submit" className="ui-button selected" disabled={busy!=='idle'||!input.trim()}>보내기</button></form>
   </>;
 }
 /** Up to 3 verified recommendation cards; "지도에서 보기" shows the zone in the workspace map area (no separate tab). */

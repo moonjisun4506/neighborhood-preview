@@ -114,3 +114,26 @@ test('mobile: the floating chat runs the same recommendation and keeps it after 
   await chat.getByRole('button',{name:'챗봇 닫기'}).click();await page.getByRole('button',{name:'AI 챗봇 열기'}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');await expect(chat).toContainText('AI 동네 추천 중');
 });
+
+for(const [width,height] of [[1440,900],[390,844]] as const)test(`one bottom input for chat and 동네 추천: same place in both modes, only the conversation scrolls at ${width}px`,async({page})=>{
+  const sent:Sent[]=[];await setup(page,sent);await mockRecommend(page);await page.setViewportSize({width,height});
+  await page.goto('/explore');const open=page.getByRole('button',{name:'AI 챗봇 열기'});if(await open.isVisible())await open.click();
+  const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'}),form=chat.locator('form.chat-input'),box=async()=>(await form.boundingBox())!;
+  await expect(form).toHaveCount(1);const general=await box();
+  const dock=(await chat.boundingBox())!;expect(dock.y+dock.height-(general.y+general.height)).toBeLessThan(40);// at the bottom (only the short footnote below)
+  for(let i=0;i<6;i++){await chat.getByLabel('AI 챗봇 질문 입력').fill('질문 '+i+' 편의점 가까워?');await chat.getByRole('button',{name:'질문 보내기'}).click();await expect(chat.locator('.chat-assistant')).toHaveCount(i+1);}
+  expect(await chat.locator('.chat-log').evaluate(n=>n.scrollHeight>n.clientHeight)).toBe(true);// long conversation scrolls inside the log
+  expect(Math.abs((await box()).y-general.y)).toBeLessThanOrEqual(1);
+  await startRec(page);await expect(chat).toContainText('AI 동네 추천 중');
+  await expect(form).toHaveCount(1);const input=chat.getByLabel('동네 조건 입력');await expect(input).toHaveAttribute('placeholder','지역·시설 조건을 입력해 주세요');
+  expect(Math.abs((await box()).y-general.y)).toBeLessThanOrEqual(1);// switching modes does not move the input
+  await expect(chat.locator('.chat-recommend form, .recommend-input')).toHaveCount(0);// no second input in the middle of the conversation
+  await input.fill('연세대 근처 동네');await chat.getByRole('button',{name:'보내기',exact:true}).click();await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');
+  await expect(input).toHaveValue('');expect(Math.abs((await box()).y-general.y)).toBeLessThanOrEqual(1);
+  await chat.getByRole('button',{name:'추천 종료'}).click();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toHaveAttribute('placeholder','이 동네에 대해 물어보세요');expect(Math.abs((await box()).y-general.y)).toBeLessThanOrEqual(1);
+  if(width<1100){// mobile keyboard: the panel is lifted by the keyboard height so the input stays visible
+    await page.locator('.col-ai').evaluate(n=>(n as HTMLElement).style.setProperty('--kb-inset','320px'));
+    const lifted=await box();expect(lifted.y+lifted.height).toBeLessThanOrEqual(height-320);expect(lifted.y).toBeGreaterThan(60);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
