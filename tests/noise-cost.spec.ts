@@ -21,9 +21,9 @@ test('MOCK noise factors never turn a hospital, station, few pubs or observation
   const confirmed=noiseFactors(home.coordinates,null,[place('분류 확인 병원','종합병원')],500)[1];expect(confirmed.evidence).toHaveLength(1);expect(confirmed.text).toContain('응급실 운영');
 });
 test('MOCK monthly fare uses actual selected fares, valid days and the saved one-way/round-trip setting',()=>{
-  expect(monthlyTransportCost(1500,1600,20,true)).toBe(62000);expect(monthlyTransportCost(1500,null,20,false)).toBe(30000);expect(monthlyTransportCost(1500,null,20,true)).toBeNull();expect(monthlyTransportCost(1500,1600,0,true)).toBeNull();
+  expect(monthlyTransportCost(1500,20,true)).toBe(60000);expect(monthlyTransportCost(1500,20,false)).toBe(30000);expect(monthlyTransportCost(null,20,true)).toBeNull();expect(monthlyTransportCost(1500,0,true)).toBeNull();
   const input:SummaryRequest={addresses:[home],destination:work,radius:500,days:20,roundTrip:false,month:'202611',type:'sh',min:0,max:null,transit:[],monthlyCalculation:{addressId:home.id,destinationId:work.id,outboundId:'out-2',inboundId:'',days:20}};
-  expect(monthlyFor(input,home.id,routes())).toMatchObject({cost:34000,roundTrip:false});input.roundTrip=true;expect(monthlyFor(input,home.id,routes())).toBeNull();
+  expect(monthlyFor(input,home.id,routes())).toMatchObject({cost:34000,roundTrip:false});input.roundTrip=true;expect(monthlyFor(input,home.id,routes())).toMatchObject({cost:1700*2*20,outFare:1700,roundTrip:true});// no return route needed
 });
 test('MOCK noise factor evidence for AI/chat uses the same verified explanations as the tab',async()=>{
   const input:SummaryRequest={addresses:[home],destination:null,radius:500,days:20,roundTrip:true,month:'202611',type:'sh',min:0,max:null,transit:[]};
@@ -45,14 +45,14 @@ for(const width of [1440,390])test(`MOCK concise noise overview/details and mont
   expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);await page.screenshot({path:info.outputPath(`noise-overview-${width}.png`),fullPage:true});
   await details.locator(':scope > summary').click();await expect(panel.locator('.noise-facts').first()).toBeVisible();await expect(panel.locator('.noise-basis').first()).toContainText('90곳');await expect(panel.locator('.noise-standard')).toBeVisible();
   await openDetail(page,'주요 장소');await page.getByRole('button',{name:'1달 교통비 계산하기',exact:true}).click();
-  await expect(page.locator('.monthly-cost')).toContainText('62,000원');expect(requested[0]).toEqual({origin:home.coordinates,destination:work.coordinates});await expect(page.getByLabel('월 이용 일수')).toBeVisible();
-  await page.getByLabel('월 이용 일수').fill('22');await expect(page.locator('.monthly-cost')).toContainText('68,200원');await page.getByLabel('월 이용 일수').fill('20');
+  await expect(page.locator('.monthly-cost')).toContainText('60,000원');expect(requested[0]).toEqual({origin:home.coordinates,destination:work.coordinates});await expect(page.getByLabel('월 이용 일수')).toBeVisible();
+  await page.getByLabel('월 이용 일수').fill('22');await expect(page.locator('.monthly-cost')).toContainText('66,000원');await page.getByLabel('월 이용 일수').fill('20');
   await page.getByLabel('월 이용 일수').fill('');await expect(page.locator('.monthly-cost')).toContainText('1~31일');await expect(page.locator('.monthly-cost strong')).toHaveText('월 예상 교통비: 정보 없음');
   await page.getByLabel('월 이용 일수').fill('20');await page.getByLabel('왕복으로 계산').uncheck();await expect(page.locator('.monthly-cost')).toContainText('30,000원');
   await page.getByLabel('가는 편 경로 선택').selectOption('1');await expect(page.locator('.monthly-cost')).toContainText('34,000원');await expect(page.locator('.place-sum')).toContainText('34,000원');
   await page.reload();await openDetail(page,'주요 장소');await page.getByRole('button',{name:'1달 교통비 계산하기',exact:true}).click();await expect(page.getByLabel('왕복으로 계산')).not.toBeChecked();await expect(page.locator('.monthly-cost')).toContainText('30,000원');
   await page.getByLabel('주요 장소',{exact:true}).fill('새 직장');await page.getByRole('button',{name:'장소 검색',exact:true}).click();await page.locator('.destination-results .address-option').click();await expect(page.locator('.registered-destination')).toContainText('새 직장');
-  mode='missing';await page.getByRole('button',{name:'1달 교통비 계산하기',exact:true}).click();await expect(page.locator('.monthly-cost')).toContainText('가는 편 요금이 없습니다');await expect(page.locator('.monthly-cost strong')).toHaveText('월 예상 교통비: 정보 없음');
+  mode='missing';await page.getByRole('button',{name:'1달 교통비 계산하기',exact:true}).click();await expect(page.locator('.monthly-cost')).toContainText('가는 편 경로의 요금이 없어');await expect(page.locator('.monthly-cost strong')).toHaveText('월 예상 교통비: 요금 확인 불가');
   expect(requested.at(-1)?.destination).toEqual({lat:37.58,lng:126.99});
   await page.reload();mode='error';await openDetail(page,'주요 장소');await page.getByRole('button',{name:'1달 교통비 계산하기',exact:true}).click();await expect(page.locator('.monthly-cost')).toContainText('경로 조회 실패');await expect(page.locator('.monthly-cost strong')).toHaveText('월 예상 교통비: 정보 없음');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

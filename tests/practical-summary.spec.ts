@@ -35,11 +35,12 @@ test('MOCK monthly fare requires explicit calculation and matching selected rout
   const input:SummaryRequest={addresses:[address],destination,radius:500,days:20,roundTrip:true,month:'202610',type:'sh',min:0,max:null,transit:[]};
   const routes:TransitRoutes={provider:'odsay',origin:address.coordinates,destination:destination.coordinates,fetchedAt:new Date().toISOString(),outbound:{status:'ok',paths:[{id:'out',minutes:35,fare:1500,transfers:1,legs:[]}]},inbound:{status:'ok',paths:[{id:'back',minutes:40,fare:1600,transfers:0,legs:[]}]}};
   const generate=async()=> (await practicalEvidence(input,address,[],null,routes)).filter(f=>f.section==='commute').map(f=>f.text).join(' ');
-  expect(await generate()).not.toContain('62,000원');
+  expect(await generate()).not.toContain('60,000원');
   input.monthlyCalculation={addressId:address.id,destinationId:destination.id,outboundId:'out',inboundId:'back',days:20};
-  expect(await generate()).toContain('62,000원');expect(await generate()).toContain('등록 학교');
-  input.monthlyCalculation.inboundId='wrong';expect(await generate()).not.toContain('62,000원');
-  input.monthlyCalculation.addressId='old-house';expect(await generate()).not.toContain('62,000원');
+  expect(await generate()).toContain('60,000원');expect(await generate()).toContain('1,500원 × 2 × 20일');expect(await generate()).toContain('등록 학교');
+  input.monthlyCalculation.inboundId='wrong';expect(await generate()).toContain('60,000원');// return route is not needed
+  input.monthlyCalculation.outboundId='wrong';expect(await generate()).not.toContain('60,000원');input.monthlyCalculation.outboundId='out';
+  input.monthlyCalculation.addressId='old-house';expect(await generate()).not.toContain('60,000원');
 });
 
 test('seven cards reject invented facts and keep contract checks short',()=>{

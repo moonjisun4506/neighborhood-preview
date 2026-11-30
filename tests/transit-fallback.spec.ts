@@ -33,8 +33,8 @@ test('MOCK Kakao works: no ODsay call, separate one-way fares, cache reused',asy
   expect(routes.outbound.paths[0].fare).toBe(1500);expect(routes.inbound.paths[0].fare).toBe(1550);// 오는 편 요금을 가는 편과 같다고 가정하지 않음
   expect(calls).toEqual(['kakao','kakao']);
   const again=await transitRoutes(home,school);expect(again.outbound).toEqual(routes.outbound);expect(calls).toEqual(['kakao','kakao']);// cache, no new call
-  expect(monthlyTransportCost(routes.outbound.paths[0].fare,routes.inbound.paths[0].fare,20,true)).toBe((1500+1550)*20);
-  expect(monthlyTransportCost(routes.outbound.paths[0].fare,null,20,true)).toBeNull();// missing fare is never shown as 0원
+  expect(monthlyTransportCost(routes.outbound.paths[0].fare,20,true)).toBe(1500*2*20);// 편도 요금 × 2 × 일수
+  expect(monthlyTransportCost(null,20,true)).toBeNull();// missing fare is never shown as 0원
 });
 test('MOCK temporary Kakao network error does not switch to ODsay',async()=>{
   const {transitRoutes}=await mod();kakaoMode='network';
@@ -50,7 +50,7 @@ test('MOCK Kakao quota (400/-10) switches to ODsay with each direction’s own f
   const routes=await transitRoutes(home,school);
   expect(routes.provider).toBe('odsay');expect(calls).toEqual(['kakao','odsay','odsay']);// inbound skips Kakao: already blocked
   expect(routes.outbound.paths[0]).toMatchObject({fare:1450,minutes:31});expect(routes.inbound.paths[0]).toMatchObject({fare:1650,minutes:33});
-  expect(monthlyTransportCost(routes.outbound.paths[0].fare,routes.inbound.paths[0].fare,20,true)).toBe((1450+1650)*20);
+  expect(monthlyTransportCost(routes.outbound.paths[0].fare,20,true)).toBe(1450*2*20);
   await transitRoutes(home,school);expect(calls).toHaveLength(3);// cache
   await transitRoutes(home,{lat:37.58,lng:126.95});expect(calls.slice(3)).toEqual(['odsay','odsay']);// Kakao stays blocked
 });

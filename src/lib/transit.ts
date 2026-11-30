@@ -10,11 +10,19 @@ export function validCoordinates(value:unknown):value is Coordinates{
   if(!value||typeof value!=='object')return false;const point=value as Coordinates;
   return typeof point.lat==='number'&&typeof point.lng==='number'&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180;
 }
-export function monthlyTransportCost(outboundFare:number|null,inboundFare:number|null,days:number,roundTrip:boolean):number|null{
-  if(!Number.isInteger(days)||days<1||days>31||outboundFare===null||!Number.isFinite(outboundFare)||outboundFare<0)return null;
-  if(roundTrip&&(inboundFare===null||!Number.isFinite(inboundFare)||inboundFare<0))return null;
-  return Math.round((outboundFare+(roundTrip?inboundFare!:0))*days);
+/**
+ * 월 예상 교통비 (모든 화면·AI 근거가 이 한 가지 계산식만 사용):
+ * 편도 = 선택한 가는 편 실제 요금 × 월 이용 일수, 왕복 = 가는 편 요금 × 2 × 월 이용 일수.
+ * 오는 편 경로·요금은 필요하지 않다. 가는 편 요금이 없으면 null(임의 요금을 만들지 않음).
+ */
+export const validFare=(fare:number|null|undefined):fare is number=>typeof fare==='number'&&Number.isFinite(fare)&&fare>=0;
+export const dailyTransportFare=(oneWayFare:number|null|undefined,roundTrip:boolean):number|null=>validFare(oneWayFare)?Math.round(oneWayFare*(roundTrip?2:1)):null;
+export function monthlyTransportCost(oneWayFare:number|null|undefined,days:number,roundTrip:boolean):number|null{
+  const perDay=dailyTransportFare(oneWayFare,roundTrip);
+  return perDay===null||!Number.isInteger(days)||days<1||days>31?null:perDay*days;
 }
+/** 계산식 문구: "1,500원 × 2 × 20일"(왕복) / "1,500원 × 20일"(편도). */
+export const monthlyFormula=(oneWayFare:number,days:number,roundTrip:boolean)=>`${oneWayFare.toLocaleString('ko-KR')}원${roundTrip?' × 2':''} × ${days}일`;
 
 // --- Route comparison helpers: only values returned by the provider are used; nothing is estimated. ---
 export type RouteSort='time'|'transfers'|'walk';

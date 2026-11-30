@@ -9,7 +9,7 @@ const rent:RentResult={region:{code:'11410',name:'서울특별시 서대문구'}
 const noise:NoiseResult={origin,radius:1000,points:[{id:'n1',kind:'environment',name:'신촌동 측정소',address:'모의 주소',coordinates:{lat:37.5621,lng:126.9441},distanceMeters:292,measuredPeriod:'2026-06-30 (일평균)',metrics:[{label:'일평균 LEQ',db:61.2}],source:'국가소음정보시스템',sourceUrl:'https://www.noiseinfo.or.kr'}],warnings:[],fetchedAt:new Date().toISOString(),period:'예시',limited:false};
 
 test('MOCK easy numbers are computed by code: rent gap, yearly gap, daily fare, rounded distance and noise example',()=>{
-  const facts=easyFacts({wishes:{...emptyWishes,quiet:true,rentMax:50},rent,noise,origin,routes:null,monthly:{cost:60000,outFare:1500,backFare:1500,days:20}}).join(' ');
+  const facts=easyFacts({wishes:{...emptyWishes,quiet:true,rentMax:50},rent,noise,origin,routes:null,monthly:{cost:60000,outFare:1500,days:20}}).join(' ');
   expect(facts).toContain('생각한 50만원보다 2만원 높아요');expect(facts).toContain('1년(12달)이면 24만원 차이');
   expect(facts).toContain('하루로 치면 3,000원');expect(facts).toContain('약 300m');expect(facts).toContain('보통 대화 소리(약 60dB)');
   expect(facts).toContain('밤 10시 이후');

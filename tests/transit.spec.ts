@@ -11,7 +11,7 @@ test('normalize provider facts without inventing missing fares or transfer alter
   const normalized=normalizeDirection({searchType:0,path:[{info:{totalTime:20,payment:1500},subPath:[{trafficType:3,sectionTime:3},{trafficType:2,lane:[{busNo:'7011'},{busNo:'7016'}],sectionTime:15},{trafficType:3,sectionTime:2}]}]},null);
   expect(normalized.paths[0]).toMatchObject({minutes:20,fare:1500,transfers:0});expect(normalized.paths[0].legs[1].lines).toEqual(['7011','7016']);
   expect(normalizeDirection({path:[{info:{totalTime:10},subPath:[]}]},null).paths[0].fare).toBeNull();
-  expect(monthlyTransportCost(1500,1600,20,true)).toBe(62000);expect(monthlyTransportCost(1500,null,20,true)).toBeNull();expect(monthlyTransportCost(1500,null,20,false)).toBe(30000);expect(monthlyTransportCost(null,1600,0,true)).toBeNull();expect(monthlyTransportCost(1500,1600,32,true)).toBeNull();
+  expect(monthlyTransportCost(1500,20,true)).toBe(60000);expect(monthlyTransportCost(1500,20,false)).toBe(30000);expect(monthlyTransportCost(null,20,true)).toBeNull();expect(monthlyTransportCost(undefined,20,false)).toBeNull();expect(monthlyTransportCost(1500,0,true)).toBeNull();expect(monthlyTransportCost(1500,32,true)).toBeNull();
   expect(parseOdsayBody({error:[{code:'-99',message:'no result'}]},'web').result).toBeNull();expect(()=>parseOdsayBody({error:[{code:'500',message:'[ApiKeyAuthFailed]'}]},'web')).toThrow('등록 URI');
   expect(normalizeStations({station:[{stationClass:1,stationID:1,stationName:'좌표 없음',x:null,y:null}]},{lat:37.5,lng:126.9},500)).toEqual([]);
 });

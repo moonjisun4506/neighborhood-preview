@@ -22,7 +22,7 @@ for(const width of [1440,390])test(`station filters move to facilities and prese
  await page.locator('.facility-result[data-place-id="convenience-0"]').click();await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 4분 · 250m');
  await openDetail(page,'주요 장소');await expect(page.getByRole('region',{name:'주요 장소 등록'})).toBeVisible();expect(routeCalls).toBe(0);
  await page.getByRole('button',{name:'대중교통 경로 조회',exact:true}).click();await expect(page.locator('.direction-paths').first()).toContainText('21분');expect(routeCalls).toBe(1);
- await page.getByRole('button',{name:'1달 교통비 계산하기',exact:true}).click();await expect(page.locator('.monthly-cost')).toContainText('62,000원');
+ await page.getByRole('button',{name:'1달 교통비 계산하기',exact:true}).click();await expect(page.locator('.monthly-cost')).toContainText('60,000원');
  await openDetail(page,'생활편의');await openDetail(page,'주요 장소');await page.getByRole('button',{name:'대중교통 경로 조회',exact:true}).click();expect(routeCalls).toBe(1);
  await closeDetail(page);await expect(page.getByRole('group',{name:'검색 반경'})).toHaveCount(0);expect(nearbyCalls).toBe(1);expect(routeCalls).toBe(1);// fixed radius: no extra station or route queries
  await expect(page.getByTestId('selected-address')).toHaveAttribute('data-address-id',a.id);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

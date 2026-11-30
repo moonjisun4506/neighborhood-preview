@@ -20,7 +20,7 @@ for(const width of [1440,390])test(`MOCK 주요 장소: Kakao unavailable → br
   const paths=page.locator('.direction-paths');await expect(paths.first()).toContainText('31분');await expect(paths.nth(1)).toContainText('33분');
   expect(counts).toEqual({kakaoApi:1,allowance:['reserve2'],odsay:2});// one reservation for 가는 편 + 오는 편
   const open=page.getByRole('button',{name:'1달 교통비 계산하기',exact:true});if(await open.isVisible())await open.click();// the calculator may already be open (kept across panels)
-  await expect(page.locator('.monthly-cost-result')).toHaveText('월 예상 교통비: '+((1450+1650)*20).toLocaleString('ko-KR')+'원');await expect(page.locator('.round-trip-fare')).toContainText('1,450원 + 1,650원');
+  await expect(page.locator('.monthly-cost-result')).toHaveText('월 예상 교통비: '+(1450*2*20).toLocaleString('ko-KR')+'원');await expect(page.locator('.round-trip-fare')).toContainText('1,450원 × 2 × 20일');
   await page.getByRole('button',{name:'대중교통 경로 조회',exact:true}).click();expect(counts.odsay).toBe(2);// same tab: cached
   await page.reload();await openDetail(page,'주요 장소');await page.getByRole('button',{name:'대중교통 경로 조회',exact:true}).click();
   await expect(page.locator('.direction-paths').first()).toContainText('31분');expect(counts.odsay).toBe(2);expect(counts.allowance).toEqual(['reserve2']);// reload: tab cache, no new ODsay call or reservation
