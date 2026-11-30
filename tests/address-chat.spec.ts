@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import type {AddressRecord} from '../src/lib/demo-data';
 import {ungroundedNumbers} from '../src/lib/address-chat.server';
 /** Start recommendation inside the existing chat without a separate card. */
-async function startRec(page:Page){const open=page.getByRole('button',{name:'AI 챗봇 열기'});if(await open.isVisible())await open.click();await page.getByRole('complementary',{name:'AI 동네 챗봇'}).getByRole('button',{name:'동네 추천',exact:true}).click();}
+async function startRec(page:Page){const open=page.getByRole('button',{name:'AI 챗봇 열기'});if(await open.isVisible())await open.click();await page.getByRole('complementary',{name:'AI 동네 챗봇'}).locator('.chat-recommend-start').click();}
 
 const houses:AddressRecord[]=[{id:'chat-a',label:'챗봇 집 A',address:'챗봇 집 A 주소',source:'kakao',coordinates:{lat:37.55,lng:126.91}},{id:'chat-b',label:'챗봇 집 B',address:'챗봇 집 B 주소',source:'kakao',coordinates:{lat:37.57,lng:126.98}}];
 type Sent={request:{addresses:AddressRecord[]};messages:{role:string;text:string}[]};
@@ -91,7 +91,7 @@ test('PC: recommendation starts from the guide card, survives tab changes, shows
   await expect(page.locator('.recommend-map-banner')).toContainText('서대문구 연희동');await expect(page.locator('.anchor-marker')).toHaveCount(5);await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');
   await page.getByRole('tab',{name:'생활편의',exact:true}).click();await expect(page.locator('.anchor-marker')).toHaveCount(5);
   await chat.getByRole('button',{name:'추천 종료'}).click();await expect(page.locator('.recommend-map-banner')).toHaveCount(0);await expect(page.locator('.address-map').first()).toBeVisible();
-  await expect(chat.getByRole('button',{name:'동네 추천',exact:true})).toBeVisible();
+  await expect(chat.locator('.chat-recommend-start')).toBeVisible();
   await chat.getByLabel('AI 챗봇 질문 입력').fill('편의점 가까워?');await chat.getByRole('button',{name:'질문 보내기'}).click();
   await expect(chat).toContainText('챗봇 집 A 기준 모의 답변입니다.');
   expect(sent.at(-1)!.messages).toEqual([{role:'user',text:'편의점 가까워?'}]);expect(sent.at(-1)!.request.addresses[0].id).toBe('chat-a');

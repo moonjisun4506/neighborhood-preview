@@ -13,3 +13,15 @@ test('MOCK pros/cons reuses verified evidence in one AI call with sources and no
     answer='첫 문장입니다. 두 번째입니다. 세 번째입니다. 네 번째입니다. 다섯 번째입니다.';await expect(addressChat(input,[{role:'user',text:'이 동네 장단점 알려줘'}],evidence)).rejects.toThrow('간결하게');
   }finally{globalThis.fetch=original;if(key===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=key;}
 });
+
+test('MOCK one-line chat uses the existing evidence and source validation without another AI call',async()=>{
+  const original=globalThis.fetch,key=process.env.OPENAI_API_KEY;process.env.OPENAI_API_KEY='mock-key';let calls=0,answer='조회된 편의점은 실제 도보 4분 거리이며, 주변 측정지점의 주간 값은 비교적 높은 편이에요.';let ids=['walk','noise'];
+  globalThis.fetch=async(_url,init)=>{calls++;const body=JSON.parse(String(init?.body));expect(body.instructions).toContain('한국어 한 문장, 220자 이내');expect(body.instructions).toContain('근거 없는 접근성 평가');expect(JSON.parse(body.input).evidence.map((e:{id:string})=>e.id)).toEqual(ids.length?evidence.map(e=>e.id):[]);return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({answer,evidence_ids:ids})}]}]});};
+  const messages=[{role:'user' as const,text:'이 동네 어떤지 한 줄로 요약해줘'}];
+  try{
+    const result=await addressChat(input,messages,evidence);expect(result.reply).toBe(answer);expect(result.sources.map(s=>s.id)).toEqual(ids);expect(calls).toBe(1);
+    ids=[];answer='현재 검증된 자료가 부족해 이 동네의 특징을 판단하기 어려워요.';expect((await addressChat(input,messages,[])).reply).toBe(answer);
+    ids=['walk'];answer='편의점은 도보 99분이에요.';await expect(addressChat(input,messages,evidence)).rejects.toThrow('확인되지 않는 수치');
+    answer='첫 문장입니다. 두 번째입니다.';await expect(addressChat(input,messages,evidence)).rejects.toThrow('한 문장');
+  }finally{globalThis.fetch=original;if(key===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=key;}
+});

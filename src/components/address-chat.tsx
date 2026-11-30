@@ -12,7 +12,7 @@ import type {ChatPlace} from '@/lib/chat-walking';
 import {rememberChatWalking} from '@/lib/route-client';
 type Source={id:string;text:string;source:string};
 type Message={id:number;role:'user'|'assistant'|'notice'|'error';text:string;addressId:string|null;addressLabel?:string;sources?:Source[];places?:ChatPlace[]};
-const suggestions=['이 동네 장단점 알려줘','가장 가까운 편의점까지 몇 분이야?'];
+const suggestions=['이 동네 장단점 알려줘','가장 가까운 편의점까지 몇 분이야?','이 동네 어떤지 한 줄로 요약해줘'];
 let nextId=1;
 /** Chat messages asking for neighbourhood recommendations go to the existing AI 동네 추천 flow. */
 export const isRecommendIntent=(text:string)=>!(/장단점|장점|단점/.test(text)&&!/추천|찾기|찾아/.test(text))&&/(동네|지역|행정동).{0,20}추천|추천.{0,12}(동네|지역)|살\s*만한\s*(동네|곳|지역)|어느\s*동네|동네.{0,6}(찾아|찾기|골라|알려)/.test(text);
@@ -72,8 +72,8 @@ export function AiArea(){
           <div className="chat-mode-bar"><strong><Icon name="travel_explore"/> AI 동네 추천 중</strong><button type="button" className="ui-button" onClick={recommend.reset} disabled={recommend.busy==='thinking'}>새 대화</button><button type="button" className="ui-button" onClick={ai.endRecommend}>추천 종료</button></div>
           <RecommendConversation inputId="chat-recommend-input" compact/><RecommendResultCards onShowMap={()=>setOpen(false)}/>
         </div>:<>
-        <div className="chat-mode-bar"><strong>{"집 주변 질문"}</strong><button type="button" className="ui-button" onClick={ai.startRecommend}>{"동네 추천"}</button></div><div className="chat-log" ref={log} aria-live="polite">
-          {!messages.length&&<div className="chat-empty"><div className="chat-suggestions">{suggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div><button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네 찾기"}</strong><span>{"학교·직장과의 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button></div>}
+        <div className="chat-log" ref={log} aria-live="polite">
+          {!messages.length&&<div className="chat-empty"><div className="chat-suggestions">{suggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div></div>}<button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네 찾기"}</strong><span>{"학교·직장 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button>
           {messages.map(m=>m.role==='notice'?<p key={m.id} className="chat-notice" role="status">{m.text}</p>:<div key={m.id} className={'chat-bubble chat-'+m.role}>{m.role==='assistant'&&m.addressLabel&&<small className="chat-address">{m.addressLabel} 기준</small>}<p>{m.text}</p>{m.places?.map(place=><button type="button" className="ui-button" key={place.id} disabled={m.addressId!==selected?.id} onClick={()=>ai.showPlace(place)}>{place.name} {"· 지도에서 보기"}</button>)}{!!m.sources?.length&&<details className="chat-sources"><summary>근거 {m.sources.length}개</summary><ul>{m.sources.map(s=><li key={s.id}>{s.text}<small>{s.source}</small></li>)}</ul></details>}</div>)}
           {busy&&<div className="chat-bubble chat-assistant chat-typing" role="status"><p>조회 자료를 확인하는 중…</p></div>}
         </div>

@@ -35,8 +35,9 @@ const instructions=[
 export async function addressChat(input:SummaryRequest,messages:ChatTurn[],evidence:Evidence[],verifiedFallback?:string):Promise<{reply:string;sources:ChatSource[]}>{
   const key=process.env.OPENAI_API_KEY?.trim();if(!key)throw new AiError('OpenAI 서버 인증키 설정이 필요합니다.',503);
   const model=process.env.OPENAI_SUMMARY_MODEL?.trim()||'gpt-4.1-mini',address=input.addresses[0];
+  const oneLine=/(한\s*줄|한\s*문장).{0,12}요약|요약.{0,12}(한\s*줄|한\s*문장)/.test(messages.at(-1)?.text??'');
   const prosCons=/장단점|장점.*단점|단점.*장점/.test(messages.at(-1)?.text??'');
-  const answerInstructions=instructions+(prosCons?'\n생활편의·교통·소음·치안 중 검증된 자료만으로 핵심 장점 최대 2개와 단점 최대 2개를 한국어 2~4문장으로 답한다. 임의의 거리·시간 기준으로 좋고 나쁨을 나누지 않는다. 뚜렷한 단점이 없으면 만들지 말고 확인된 단점이 없다고 말한다. 자료 부족은 단점으로 평가하지 않고 평가 한계로 밝힌다. 일부 시설만 확인됐으면 대부분이라고 일반화하지 않는다. 소음의 상대 비교는 기존 비교 결과만 사용한다. 치안 시설로 안전·위험을 평가하지 않는다. 실제 도보와 직선거리를 구분하고 출처 ID를 유지한다.':'');
+  const answerInstructions=instructions+(oneLine?'\n이번 질문은 한 줄 요약이다. 앞의 일반 답변 문장 수 규칙 대신 한국어 한 문장, 220자 이내로만 답한다. 생활편의·교통·소음·치안·월세 중 현재 evidence에서 검증된 핵심 특징만 골라 짧게 요약한다. 근거 없는 접근성 평가·거주 적합성 추천·장단점을 만들지 않는다. 도보 시간과 직선거리를 구분한다. 일부 확인 결과를 동네 전체로 일반화하지 않는다. 자료가 부족하면 평가할 검증 자료가 부족하다는 한계를 한 문장으로 밝힌다. 사용한 출처 ID를 유지한다.':prosCons?'\n생활편의·교통·소음·치안 중 검증된 자료만으로 핵심 장점 최대 2개와 단점 최대 2개를 한국어 2~4문장으로 답한다. 임의의 거리·시간 기준으로 좋고 나쁨을 나누지 않는다. 뚜렷한 단점이 없으면 만들지 말고 확인된 단점이 없다고 말한다. 자료 부족은 단점으로 평가하지 않고 평가 한계로 밝힌다. 일부 시설만 확인됐으면 대부분이라고 일반화하지 않는다. 소음의 상대 비교는 기존 비교 결과만 사용한다. 치안 시설로 안전·위험을 평가하지 않는다. 실제 도보와 직선거리를 구분하고 출처 ID를 유지한다.':'');
   const schema={type:'object',additionalProperties:false,required:['answer','evidence_ids'],properties:{answer:{type:'string'},evidence_ids:{type:'array',maxItems:6,items:{type:'string',enum:evidence.map(e=>e.id)}}}};
   let response:Response;
   try{response=await fetch('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),body:JSON.stringify({model,store:false,max_output_tokens:700,instructions:answerInstructions,input:JSON.stringify({address:{label:address.label,address:address.address},evidence:evidence.map(({id,section,text,source})=>({id,section,text,source})),conversation:messages}),text:{format:{type:'json_schema',name:'grounded_chat_answer',strict:true,schema}}})});}
@@ -46,7 +47,8 @@ export async function addressChat(input:SummaryRequest,messages:ChatTurn[],evide
   const text=body.output?.flatMap((o:{content?:{type:string;text?:string}[]})=>o.content??[]).filter((c:{type:string})=>c.type==='output_text').map((c:{text:string})=>c.text).join('');
   let plan:{answer:string;evidence_ids:string[]};try{plan=JSON.parse(text??'');}catch{throw new AiError('AI 답변 형식을 확인하지 못했습니다.');}
   const reply=typeof plan.answer==='string'?plan.answer.trim().slice(0,1500):'';if(!reply)throw new AiError('AI 답변이 비어 있습니다. 다시 시도해 주세요.');
-  if(prosCons){const count=reply.split(/[.!?](?=\s|$)|[。！？]/).filter(part=>part.trim()).length;if(count<2||count>4)throw new AiError('장단점 답변을 간결하게 정리하지 못했습니다. 다시 질문해 주세요.',422);}
+  if(oneLine&&(reply.length>220||reply.split(/[.!?](?=\s|$)|[。！？]/).filter(part=>part.trim()).length!==1))throw new AiError('한 문장으로 요약하지 못했습니다. 다시 질문해 주세요.',422);
+  if(prosCons&&!oneLine){const count=reply.split(/[.!?](?=\s|$)|[。！？]/).filter(part=>part.trim()).length;if(count<2||count>4)throw new AiError('장단점 답변을 간결하게 정리하지 못했습니다. 다시 질문해 주세요.',422);}
   const sources=evidence.filter(e=>Array.isArray(plan.evidence_ids)&&plan.evidence_ids.includes(e.id)).map(({id,text,source})=>({id,text,source}));
   if(ungroundedNumbers(reply,[...evidence.map(e=>e.text),address.address,address.label,...messages.map(m=>m.text)]).length){if(verifiedFallback)return {reply:verifiedFallback,sources:evidence.map(({id,text,source})=>({id,text,source}))};throw new AiError('조회 자료에서 확인되지 않는 수치가 포함되어 답변을 표시하지 않습니다. 질문을 조금 바꿔 다시 시도해 주세요.',422);}
   return {reply,sources};

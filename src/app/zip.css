@@ -1933,3 +1933,10 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .col-ai>.chat-dock{margin-bottom:0}
 
 @media(max-width:1099px){#content .col-ai.ai-open .chat-dock{flex:1;min-height:0;height:auto}}
+
+/* Compact chatbot starters, retaining the existing outlined style. */
+.chat-dock .chat-suggestions{gap:8px;margin-bottom:10px}
+.chat-dock .chat-suggestions button{max-width:100%;white-space:normal;text-align:left;line-height:1.45;padding:7px 10px}
+.chat-dock .chat-recommend-start{gap:3px;margin:0 0 10px;padding:9px 11px;min-height:0;line-height:1.45}
+.chat-dock .chat-recommend-start strong{font-size:12px}
+.chat-dock .chat-recommend-start span{font-size:11px;line-height:1.45}
