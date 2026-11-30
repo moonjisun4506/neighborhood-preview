@@ -37,6 +37,9 @@ test('MOCK safe-route wording: straight-line only, never walking minutes or a sa
   expect(safeRouteSummary({supported:false,radius:500})).toContain('데이터 미지원');
   expect(isSeoulAddress('서울특별시 종로구 필운대로 1')).toBe(true);expect(isSeoulAddress('경기도 성남시 분당구')).toBe(false);
 });
+const pathStyles=(page:Page)=>page.locator('.address-map svg path').evaluateAll(ps=>ps.map(p=>{const c=getComputedStyle(p);return {width:c.strokeWidth,opacity:c.strokeOpacity,color:c.stroke};}));
+const box=(page:Page,selector:string)=>page.locator(selector).first().boundingBox();
+const overlaps=(a:{x:number;y:number;width:number;height:number}|null,b:{x:number;y:number;width:number;height:number}|null)=>!!a&&!!b&&a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height;
 async function setup(page:Page,address:string,coordinates:{lat:number;lng:number},width:number){
   let routeCalls=0;await page.setViewportSize({width,height:900});
   const home={id:'safe-route-home-'+width+address.length,label:'집',address,source:'kakao',coordinates};
@@ -59,9 +62,20 @@ for(const width of [1440,390])test(`MOCK 치안: official Seoul safe routes draw
   const state=page.getByTestId('safe-routes');await expect(state).not.toHaveAttribute('data-count','0');
   const count=Number(await state.getAttribute('data-count'));expect(count).toBe(await group.locator('.facility-result[data-route-id]').count());
   await expect(page.locator('.safety-infra-marker')).toHaveCount(1);await expect(page.locator('.safety-overlay')).toHaveCount(0);// police kept, crime zones hidden
+  // Readability: light thin lines by default, small markers told apart by colour, a small legend that avoids the zoom buttons.
+  await expect.poll(async()=>(await pathStyles(page)).length).toBe(Number(await state.getAttribute('data-lines')));
+  for(const st of await pathStyles(page))expect(st).toEqual({width:'3px',opacity:'0.55',color:'rgb(95, 191, 133)'});
+  const marker=page.locator('.safety-infra-marker').first();await expect(marker).toHaveClass(/safety-kind-patrol/);
+  const icon=await marker.locator('.map-icon').evaluate(el=>{const c=getComputedStyle(el);return {w:el.getBoundingClientRect().width,border:c.borderTopColor};});expect(icon.w).toBeLessThanOrEqual(34);expect(icon.border).toBe('rgb(2, 132, 199)');
+  const legend=page.getByRole('group',{name:'치안 지도 범례'});await expect(legend).toBeVisible();await expect(legend.locator('[data-legend]')).toHaveText(['🚓경찰서','👮지구대·파출소','안심귀갓길']);
+  expect(overlaps(await box(page,'.safety-symbol-legend'),await box(page,'.zip-map-controls'))).toBe(false);expect(overlaps(await box(page,'.safety-symbol-legend'),await box(page,'.facility-map-status'))).toBe(false);
   await row.click();await expect(state).toHaveAttribute('data-focused',r.id);await expect(row).toHaveAttribute('aria-pressed','true');
+  // Only the selected route becomes a thick dark line; the others stay light (fainter while one is selected).
+  await expect.poll(async()=>(await pathStyles(page)).filter(st=>st.width==='7px').length).toBe(r.lines.length);
+  for(const st of await pathStyles(page))expect([JSON.stringify({width:'7px',opacity:'1',color:'rgb(11, 107, 53)'}),JSON.stringify({width:'3px',opacity:'0.35',color:'rgb(95, 191, 133)'})]).toContain(JSON.stringify(st));
   if(width<1100)await page.getByRole('button',{name:'닫고 메인으로'}).click();
-  const popup=page.getByRole('dialog',{name:'안심귀갓길 상세 정보'});await expect(popup).toContainText('종로안심04');await expect(popup).toContainText('직선 최단거리 약');await expect(popup).toContainText('OA-21695');await expect(popup).toContainText('이 경로 조사일 2022-11-09');await expect(popup).not.toContainText('도보');
+  const popup=page.getByRole('dialog',{name:'안심귀갓길 상세 정보'});await expect(popup).toContainText('종로안심04');
+  if(width<760)await expect(legend).toBeHidden();else expect(overlaps(await box(page,'.safety-symbol-legend'),await popup.boundingBox())).toBe(false);// the legend never covers a popupawait expect(popup).toContainText('직선 최단거리 약');await expect(popup).toContainText('OA-21695');await expect(popup).toContainText('이 경로 조사일 2022-11-09');await expect(popup).not.toContainText('도보');
   const toggle=page.getByRole('group',{name:'치안 지도 표시'}).getByRole('button',{name:'안심귀갓길 보기'});await expect(toggle).toHaveAttribute('aria-pressed','true');
   await toggle.click();await expect(state).toHaveAttribute('data-count','0');await expect(popup).toHaveCount(0);await toggle.click();await expect(state).toHaveAttribute('data-count',String(count));
   expect(walks).toHaveLength(0);expect(calls()).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
