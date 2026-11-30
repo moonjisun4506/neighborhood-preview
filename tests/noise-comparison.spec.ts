@@ -12,7 +12,7 @@ test('MOCK noise comparison: same quarter, same 지역 type and city; day/night 
   expect(high.day!.level).toBe('high');expect(low.day!.level).toBe('low');
   const point=csvPoints(loudest.coordinates,1).find(p=>p.name===loudest.name)!;expect(point.comparison).toEqual(high);
   const text=noiseComparisonText(point);
-  expect(text).toContain('서울특별시의 일반지역 공식 측정지점');expect(text).toContain('주간은 높은 편');expect(text).toContain('이 집의 실제 소음 수준이 아닙니다');
+  expect(text).toContain('서울특별시의 일반지역 공식 측정지점');expect(text).toContain('주간은 비교적 높은 편');expect(text).toContain('이 집의 실제 소음 수준이 아닙니다');
   // A road-side point is only compared with road-side points.
   const road=records.find(r=>r.area==='도로'&&r.city==='서울특별시')!;expect(csvComparison(road)!.area).toBe('도로');
   expect(csvComparison(road)!.peers).toBe(records.filter(r=>r.area==='도로'&&r.city==='서울특별시').length);

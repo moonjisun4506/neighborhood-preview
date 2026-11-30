@@ -28,20 +28,26 @@ for(const width of [1440,390])test(`MOCK 소음 tab: day/night badges and plain 
   await page.goto('/');await openDetail(page,'소음');
   const card=page.locator('.noise-measurement[data-noise-id="a"]');
   // Badges sit right next to the day and night values in the always-visible summary.
-  await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveText('높은 편');await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveAttribute('data-level','high');
+  await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveText('비교적 높은 편');await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveAttribute('data-level','high');
   await expect(card.locator('summary [data-metric="야간 평균"] .noise-level')).toHaveText('중간 수준');
-  await expect(card.locator('.noise-level-note[data-level="high"]')).toHaveText('주간 평균 · 높은 편 같은 지역(서울특별시)의 동일 유형(일반지역) 측정 지점과 비교했을 때 주간 값이 상대적으로 높은 편입니다.');
-  await expect(card.locator('.noise-level-note[data-level="mid"]')).toContainText('야간 값이 상대적으로 중간 수준입니다.');
+  await expect(card.locator('summary .noise-level-note[data-level="high"]')).toHaveText('같은 분기 같은 지역(서울특별시)의 비슷한 환경(일반지역)에 있는 측정 지점과 비교하면 주간 소음이 비교적 높은 편이에요.');
+  await expect(card.locator('summary .noise-level-note[data-level="mid"]')).toContainText('야간 소음이 중간 수준이에요.');
   await expect(card.locator('.noise-basis')).toHaveText('비교 기준: 2025년 4분기 · 서울특별시 · 일반지역 공식 측정지점 90곳 · 낮은 쪽부터 순위');
   await expect(card.locator('.noise-facts')).toContainText(/측정 위치측정지점 a · 측정 주소 a \(집에서 직선 약 \d+m\)/);// distance recomputed from coordinatesawait expect(card.locator('.noise-facts')).toContainText('측정 시점2025년 4분기');await expect(card.locator('.noise-facts')).toContainText('출처한국환경공단 환경소음 측정망 CSV');
   await expect(card).toContainText('이 집의 실제 소음 수준이나 법적 기준 초과 여부가 아닙니다');
   // Rail (no comparable data): no badge, no rating.
   const rail=page.locator('.noise-measurement[data-noise-id="b"]');await rail.locator('summary').click();
-  await expect(rail.locator('.noise-level')).toHaveCount(0);await expect(rail.locator('.noise-level-note[data-level="none"]')).toContainText('비교할 수 있는 자료가 부족합니다');await expect(rail).not.toContainText('높은 편');await expect(rail).not.toContainText('낮은 편');await expect(rail.locator('.noise-basis')).toHaveCount(0);
+  await expect(rail.locator('.noise-level')).toHaveCount(0);await expect(rail.locator('.noise-level-note[data-level="none"]').first()).toContainText('비교할 수 있는 자료가 부족합니다');await expect(rail).not.toContainText('높은 편');await expect(rail).not.toContainText('낮은 편');await expect(rail.locator('.noise-basis')).toHaveCount(0);
   // Nationwide fallback: day compared, night not available → only the day badge.
   const road=page.locator('.noise-measurement[data-noise-id="c"]');await road.locator('summary').click();
-  await expect(road.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveText('낮은 편');await expect(road.locator('summary [data-metric="야간 평균"] .noise-level')).toHaveCount(0);
-  await expect(road.locator('.noise-level-note[data-level="low"]')).toContainText('같은 분기 전국의 동일 유형(도로변지역) 측정 지점과 비교했을 때 주간 값이 상대적으로 낮은 편입니다.');await expect(road.locator('.noise-basis')).toContainText('전국(같은 도시 표본이 10곳 미만) · 도로변지역 공식 측정지점 640곳');
+  await expect(road.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveText('비교적 낮은 편');await expect(road.locator('summary [data-metric="야간 평균"] .noise-level')).toHaveCount(0);
+  await expect(road.locator('.noise-level-note[data-level="low"]')).toContainText('같은 분기 전국의 비슷한 환경(도로변지역)에 있는 측정 지점과 비교하면 주간 소음이 비교적 낮은 편이에요.');await expect(road.locator('.noise-basis')).toContainText('전국(같은 도시 표본이 10곳 미만) · 도로변지역 공식 측정지점 640곳');
+  await expect(road.locator('summary [data-metric="야간 평균"] .noise-level-note')).toContainText('비교할 수 있는 자료가 부족합니다');
+  await road.locator('summary').click();
+  await expect(road.locator('summary .noise-level-note').first()).toBeVisible();
+  await expect(page.locator('.map-radius-btn')).toHaveCount(0);
+  await expect(page.locator('.noise-panel')).toContainText('반경 1km');
+  for(const metric of await page.locator('.noise-metric-grid > span').all())expect(await metric.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await expect(page.locator('.noise-standard')).toContainText('기준 초과 여부는 판단하지 않습니다');
   for(const text of await page.locator('.noise-explain').allTextContents())expect(text).not.toMatch(/초과합니다|기준을 넘|dB\(A\) 이상/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

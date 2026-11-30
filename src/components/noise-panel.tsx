@@ -6,18 +6,18 @@ const sourceLabels:Record<NoiseSourceStatus['status'],string>={ok:'조회 성공
 const kindLabel=(point:NoisePoint)=>point.kind==='rail'?'철도소음':point.network==='manual'?'환경소음 수동측정':'환경소음 자동측정';
 /** 주간·야간 값 옆의 비교 배지: 기존 비교 결과(point.comparison)만 쓴다. 없으면 표시하지 않는다. */
 function LevelBadge({point,label}:{point:NoisePoint;label:string}){const c=noiseMetricComparison(point,label);return c?<em className="noise-level" data-level={c.level}>{c.label}</em>:null;}
+/** 시간대별 설명을 수치 아래에 두고, 비교 자료가 없는 시간대도 명시한다. */
+function MetricNote({point,label}:{point:NoisePoint;label:string}){const c=noiseMetricComparison(point,label);return <span className="noise-level-note" data-level={c?.level??'none'}>{c?c.text:`${label}은 ${noiseNoComparison}. 높고 낮음을 판단하지 않아요.`}</span>;}
 /** 비교 설명·기준과 측정 위치·시점·출처. 집의 실제 소음이나 법적 기준 초과 여부는 말하지 않는다. */
 function NoiseComparisonNotes({point}:{point:NoisePoint}){
-  const notes=point.metrics.map(m=>({m,c:noiseMetricComparison(point,m.label)})).filter(x=>x.c);
   return <div className="noise-explain">
-    {notes.length?notes.map(({m,c})=><p key={m.label} className="noise-level-note" data-level={c!.level}><b>{m.label} · {c!.label}</b> {c!.text}</p>):<p className="noise-level-note" data-level="none"><b>{noiseNoComparison}</b> {kindLabel(point)} 자료는 같은 기준으로 비교할 공식 측정지점이 충분하지 않아 높고 낮음을 판단하지 않습니다.</p>}
     {point.comparison&&<small className="noise-basis">{noiseComparisonBasis(point.comparison)}</small>}
     <dl className="noise-facts"><dt>측정 위치</dt><dd>{point.name} · {point.address} (집에서 직선 약 {Math.round(point.distanceMeters)}m)</dd><dt>측정 시점</dt><dd>{point.measuredPeriod}</dd><dt>출처</dt><dd><a href={point.sourceUrl} target="_blank" rel="noreferrer">{point.source}</a></dd></dl>
     <small>측정지점끼리의 상대 비교이며, 이 집의 실제 소음 수준이나 법적 기준 초과 여부가 아닙니다.</small>
   </div>;
 }
-export function NoisePointDetails({point}:{point:NoisePoint}){return <><strong>{kindLabel(point)} · {point.name}</strong><ul>{point.metrics.map(m=><li key={m.label}>{m.label}: <b>{m.db} dB(A)</b> <LevelBadge point={point} label={m.label}/></li>)}</ul><NoiseComparisonNotes point={point}/></>;}
-function MeasurementCard({point,open=false,onFocus}:{point:NoisePoint;open?:boolean;onFocus?:()=>void}){return <details className="noise-measurement" open={open} data-noise-id={point.id}><summary><span>{point.name} · 직선 {Math.round(point.distanceMeters)}m</span><span className="noise-metric-grid">{point.metrics.map(metric=><span key={metric.label} data-metric={metric.label}><small>{metric.label}</small><b>{metric.db}</b> <small>dB(A)</small><LevelBadge point={point} label={metric.label}/></span>)}</span><small>{point.measuredPeriod}</small></summary><NoiseComparisonNotes point={point}/>{onFocus&&<button type="button" className="ui-button" onClick={onFocus}>측정 지점 지도에서 보기</button>}</details>;}
+export function NoisePointDetails({point}:{point:NoisePoint}){return <><strong>{kindLabel(point)} · {point.name}</strong><ul>{point.metrics.map(m=><li key={m.label}>{m.label}: <b>{m.db} dB(A)</b> <LevelBadge point={point} label={m.label}/><MetricNote point={point} label={m.label}/></li>)}</ul><NoiseComparisonNotes point={point}/></>;}
+function MeasurementCard({point,open=false,onFocus}:{point:NoisePoint;open?:boolean;onFocus?:()=>void}){return <details className="noise-measurement" open={open} data-noise-id={point.id}><summary><span>{point.name} · 직선 {Math.round(point.distanceMeters)}m</span><span className="noise-metric-grid">{point.metrics.map(metric=><span key={metric.label} data-metric={metric.label}><small>{metric.label}</small><b>{metric.db}</b> <small>dB(A)</small><LevelBadge point={point} label={metric.label}/><MetricNote point={point} label={metric.label}/></span>)}</span><small>{point.measuredPeriod}</small></summary><NoiseComparisonNotes point={point}/>{onFocus&&<button type="button" className="ui-button" onClick={onFocus}>측정 지점 지도에서 보기</button>}</details>;}
 export function NoisePanel(){
  const {selected}=useApp(),{state,visible,setVisible,focus,retry}=useNoise(),result=state?.status==='success'?state.result:null,hasPoints=Boolean(result?.points.length),origin=selected?.source==='kakao'?selected.coordinates:null;
  const failures=result?.sources?.filter(source=>!['ok','empty'].includes(source.status))??[];
