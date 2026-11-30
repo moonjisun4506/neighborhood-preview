@@ -5,8 +5,10 @@ import type {TransitDirection,TransitLeg,TransitPath} from './transit';
 //   도보     GET /v2/routing/walk        → status, route.properties.{totalDistance(m),totalTime(초),landingUrl}
 // 결과는 DB에 저장하지 않는다. 브라우저 탭 메모리에서만 잠깐 재사용한다.
 export const routeTtl=30*60*1000;
+/** TMAP 도보 경로 캐시 유효기간: 24시간. 카카오 도보 결과는 DB에 저장하지 않고 routeTtl(30분) 동안 메모리에서만 재사용한다. */
+export const walkTtl=24*60*60*1000;
 export class RouteError extends Error{constructor(public code:string,public status:number,message:string){super(message);}}
-export type WalkingRoute={provider:'kakao';status:'ok'|'no_route';distanceMeters:number|null;seconds:number|null;fetchedAt:string;expiresAt:string;message?:string};
+export type WalkingRoute={provider:'kakao'|'tmap';status:'ok'|'no_route';distanceMeters:number|null;seconds:number|null;fetchedAt:string;expiresAt:string;message?:string};
 const transitMessages:Record<string,string>={
   EQUAL_POINTS:'집과 목적지가 같은 위치라서 경로를 찾을 수 없습니다.',
   NO_RESULTS:'대중교통 경로를 찾지 못했습니다. 걸어서 갈 만큼 가깝거나 대중교통으로 가기 어려운 곳일 수 있습니다.',
@@ -52,5 +54,14 @@ export function kakaoWalk(body:unknown,fetchedAt:string):WalkingRoute{
   const p=b.route.properties;if(!p)throw new RouteError('UPSTREAM',502,'카카오 도보 응답 형식을 확인하지 못했습니다.');
   return {provider:'kakao',status:'ok',distanceMeters:number(p.totalDistance),seconds:number(p.totalTime),fetchedAt,expiresAt};
 }
+/** Maps a non-2xx Kakao routing response to an error. Kakao reports an exhausted quota as HTTP 400 with code -10 ("API limit has been exceeded."), not only 429. */
+export function kakaoFailure(status:number,body:unknown):RouteError{
+  const b=body as {code?:unknown;msg?:unknown;message?:unknown}|null;const detail=String(b?.msg??b?.message??'');
+  if(status===429||b?.code===-10||/limit has been exceeded/i.test(detail))return new RouteError('QUOTA',429,'카카오 경로 호출 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.');
+  if(status===401||status===403)return new RouteError('AUTH',503,'카카오 REST 키 또는 길찾기 API 사용 권한을 확인해 주세요.');
+  return new RouteError('UPSTREAM',502,'카카오가 경로 요청을 처리하지 못했습니다.');
+}
 /** True while a route result is inside its short in-memory reuse window. */
 export function routeFresh(value:{expiresAt?:string}|null|undefined){return Boolean(value?.expiresAt&&Date.parse(value.expiresAt)>Date.now()&&Date.parse(value.expiresAt)<=Date.now()+routeTtl+60_000);}
+/** True while a walking result (Kakao or TMAP) is inside its 24h cache window. */
+export function walkFresh(value:{expiresAt?:string}|null|undefined){return Boolean(value?.expiresAt&&Date.parse(value.expiresAt)>Date.now()&&Date.parse(value.expiresAt)<=Date.now()+walkTtl+60_000);}

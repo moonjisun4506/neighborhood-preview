@@ -2,7 +2,10 @@ import type {Coordinates} from './demo-data';
 import {straightLineDistance,type FacilityCategory} from './facilities';
 import {searchFacilities} from './facility-search.server';
 import {RouteError} from './kakao-route';
-import {kakaoDirection,kakaoWalking} from './kakao-route.server';
+import {kakaoDirection} from './kakao-route.server';
+import {walkingRoute} from './walk-route.server';
+// 도보는 화면과 같은 캐시 우선(카카오 → 한도 초과 시 TMAP) 경로를 쓴다.
+const walkingLive=async(o:Coordinates,d:Coordinates)=>(await walkingRoute(o,d))!;// cacheOnly가 아니면 null을 돌려주지 않는다
 import {sortPaths} from './transit';
 import {anchorVerdict,zoneStatus,hasDistanceCondition,hasTimeCondition,type Anchor,type AnchorResult,type AnchorRole,type Check,type Conditions,type Zone,type ZoneResult} from './recommend';
 
@@ -111,8 +114,8 @@ async function facilityCheck(anchor:Anchor,category:FacilityCategory,limit:numbe
   if(!found.places.length)return {...base,status:'none',minutes:null,meters:null,detail:`반경 ${radius}m 안에 카카오 검색 결과 없음`};
   let last:Check|null=null;
   for(const place of found.places.slice(0,2)){
-    try{const walk=await routeCall(budget,()=>kakaoWalking(anchor.coordinates,place.coordinates));
-      if(walk.status!=='ok'||walk.seconds===null){last={...base,target:place.name,status:'unknown',minutes:null,meters:null,detail:'카카오 도보 경로 없음 · 미확인'};continue;}
+    try{const walk=await routeCall(budget,()=>walkingLive(anchor.coordinates,place.coordinates));
+      if(walk.status!=='ok'||walk.seconds===null){last={...base,target:place.name,status:'unknown',minutes:null,meters:null,detail:'도보 경로 없음 · 미확인'};continue;}
       const m=minutes(walk.seconds);last={...base,target:place.name,status:m<=limit?'ok':'over',minutes:m,meters:walk.distanceMeters,detail:null};if(m<=limit)return last;
     }catch(error){const result=failure(error,{...base,target:place.name});if(result.status==='quota')return result;last=result;}
   }
@@ -126,7 +129,7 @@ function distanceCheck(anchor:Anchor,c:Conditions):Check{
 async function destinationCheck(anchor:Anchor,c:Conditions,budget:Budget):Promise<Check>{
   const base={key:'destination' as const,required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label};
   try{
-    if(c.mode==='walk'){const walk=await routeCall(budget,()=>kakaoWalking(anchor.coordinates,c.destination!.coordinates));if(walk.status!=='ok'||walk.seconds===null)return {...base,status:'unknown',minutes:null,meters:null,detail:'카카오 도보 경로 없음 · 미확인'};const m=minutes(walk.seconds);return {...base,status:m<=base.limit?'ok':'over',minutes:m,meters:walk.distanceMeters,detail:'카카오 도보 경로'};}
+    if(c.mode==='walk'){const walk=await routeCall(budget,()=>walkingLive(anchor.coordinates,c.destination!.coordinates));if(walk.status!=='ok'||walk.seconds===null)return {...base,status:'unknown',minutes:null,meters:null,detail:'도보 경로 없음 · 미확인'};const m=minutes(walk.seconds);return {...base,status:m<=base.limit?'ok':'over',minutes:m,meters:walk.distanceMeters,detail:walk.provider==='tmap'?'TMAP 도보 경로':'카카오 도보 경로'};}
     const direction=await routeCall(budget,()=>kakaoDirection(anchor.coordinates,c.destination!.coordinates)),best=sortPaths(direction.paths,'time')[0];
     if(direction.status!=='ok'||!best||best.minutes===null)return {...base,status:'unknown',minutes:null,meters:null,detail:direction.message??'카카오 대중교통 경로 없음 · 미확인'};
     const lines=best.legs.filter(l=>l.mode!=='walk').map(l=>l.lines[0]).filter(Boolean).join(' → ');
