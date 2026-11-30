@@ -11,7 +11,7 @@ export function validCoordinates(value:unknown):value is Coordinates{
   return typeof point.lat==='number'&&typeof point.lng==='number'&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180;
 }
 export function monthlyTransportCost(outboundFare:number|null,inboundFare:number|null,days:number,roundTrip:boolean):number|null{
-  if(!Number.isInteger(days)||days<0||days>31||outboundFare===null||!Number.isFinite(outboundFare)||outboundFare<0)return null;
+  if(!Number.isInteger(days)||days<1||days>31||outboundFare===null||!Number.isFinite(outboundFare)||outboundFare<0)return null;
   if(roundTrip&&(inboundFare===null||!Number.isFinite(inboundFare)||inboundFare<0))return null;
   return Math.round((outboundFare+(roundTrip?inboundFare!:0))*days);
 }

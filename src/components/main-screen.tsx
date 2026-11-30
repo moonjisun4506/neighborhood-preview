@@ -144,8 +144,8 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
 /* ---------- 주요장소.zip ---------- */
 function PlacesWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const {data}=useApp();const {routes,monthlyCalculation}=useTransit();const dest=data.destinationLocation;
-  const fastest=routes?.data?.outbound.paths[0];const back=routes?.data?.inbound.paths[0];
-  const monthly=monthlyCalculation?monthlyTransportCost(fastest?.fare??null,back?.fare??null,data.commuteDays,true):null;
+  const fastest=monthlyCalculation?routes?.data?.outbound.paths.find(p=>p.id===monthlyCalculation.outboundId):routes?.data?.outbound.paths[0];const back=monthlyCalculation?routes?.data?.inbound.paths.find(p=>p.id===monthlyCalculation.inboundId):routes?.data?.inbound.paths[0];
+  const monthly=monthlyCalculation?.days===data.commuteDays?monthlyTransportCost(fastest?.fare??null,back?.fare??null,data.commuteDays,data.commuteRoundTrip):null;
   const summary=!routes?'눌러서 대중교통 경로 보기':routes.status==='loading'?'경로 조회 중…':routes.status==='error'?'경로 조회 실패':fastest?`대중교통 ${fastest.minutes??'–'}분 · 환승 ${fastest.transfers??'–'}회${monthly!==null?` · 한 달 ${monthly.toLocaleString()}원`:''}`:'경로 정보 없음';
   return <section className="win sec s04" aria-labelledby="s04-title">
     <WinBar title={<span id="s04-title">📦 주요장소.zip</span>}><button type="button" className="win-plus" aria-label="주요 장소 등록하기" onClick={()=>onOpen('commute')}>＋</button></WinBar>

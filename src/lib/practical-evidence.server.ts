@@ -6,6 +6,7 @@ import {monthlyTransportCost} from './transit';
 import {walkFresh,type WalkingRoute} from './kakao-route';
 import {walkingRoute} from './walk-route.server';
 import {noiseComparisonText,noisePointsWithinRadius,type NoiseResult} from './noise';
+import {noiseFactors} from './noise-factors';
 import type {RentResult} from './rent';
 
 export function verifiedWalkingGroups(groups:{label:string;walks:(WalkingRoute|null)[]}[]){
@@ -53,13 +54,14 @@ export async function practicalEvidence(input:SummaryRequest,address:AddressReco
   if(out&&input.destination){
     const lines=out.legs.filter(l=>l.mode!=='walk').map(l=>l.lines.join(' 또는 ')).filter(Boolean);
     add('commute',`등록한 ${input.destination.label||input.destination.address}까지 ${out.minutes===null?'소요 시간은 미확인이며':'대중교통으로 약 '+out.minutes+'분이며'}, ${lines.length?lines.join(' → ')+'을 이용하는 경로입니다':'이용 노선은 미확인입니다'}.${out.transfers===null?'':' 환승은 '+out.transfers+'회입니다.'}`,`${routes!.provider==='kakao'?'카카오':'ODsay'} 실제 경로`,routes?.expiresAt);
-    const cost=eligible?monthlyTransportCost(out.fare,back?.fare??null,input.days,true):null;
-    if(cost!==null)add('commute',`계산하신 월 ${input.days}일 왕복 기준 예상 교통비는 ${cost.toLocaleString('ko-KR')}원입니다. 실제 조회 요금 (${out.fare}원 + ${back!.fare}원) × ${input.days}일 기준입니다.`,`${routes!.provider==='kakao'?'카카오':'ODsay'} 실제 왕복 요금 · 사용자 계산`,routes?.expiresAt);
-    else add('commute','월 교통비는 실제 왕복 요금과 사용자가 계산한 이용 일수가 확인되어야 표시합니다.','월 교통비 미확인');
+    const cost=eligible?monthlyTransportCost(out.fare,back?.fare??null,input.days,input.roundTrip):null;
+    if(cost!==null)add('commute',`계산하신 월 ${input.days}일 ${input.roundTrip?'왕복':'편도'} 기준 예상 교통비는 ${cost.toLocaleString('ko-KR')}원입니다. 실제 조회 요금 (${out.fare}원${input.roundTrip?' + '+back!.fare+'원':''}) × ${input.days}일 기준입니다.`,`${routes!.provider==='kakao'?'카카오':'ODsay'} 실제 ${input.roundTrip?'왕복':'편도'} 요금 · 사용자 계산`,routes?.expiresAt);
+    else add('commute','월 교통비는 선택한 편도·왕복 요금과 사용자가 계산한 이용 일수가 확인되어야 표시합니다.','월 교통비 미확인');
   }else add('commute','등록한 주요 장소까지의 경로는 미확인입니다. 교통 탭에서 직접 경로를 조회해 주세요.','목적지 경로 미확인');
   const point=noisePointsWithinRadius(origin,noise?.points??[])[0];
   if(point)add('noise',`반경 1km 이내 가장 가까운 ${point.kind==='rail'?'철도소음':'환경소음'} 측정지점 ${point.name}(직선 약 ${Math.round(point.distanceMeters)}m)의 ${point.measuredPeriod} 자료는 ${point.metrics.map(m=>`${m.label} ${m.db} dB(A)`).join(', ')}입니다. ${point.source}의 측정지점 참고값이며 집 내부나 현재 소음이 아닙니다. ${noiseComparisonText(point)}`,'공식 소음 측정자료 · '+point.sourceUrl);
   else add('noise','선택한 주소 반경 1km 이내에 확인 가능한 공식 소음 측정자료가 없습니다.','소음 미확인');
+  for(const factor of noiseFactors(origin,noise,groups.flatMap(g=>g.places),input.radius))add('noise',`${factor.icon} ${factor.title}: ${factor.text}${factor.evidence.length?' 확인 근거: '+factor.evidence.map(e=>e.text).join(' · '):''} 주변 위치·시설 정보이며 집 내부 소음이나 dB 예측이 아닙니다.`,'기존 소음 관측위치·카카오 시설 분류'+factor.evidence.map(e=>e.sourceUrl?' · '+e.sourceUrl:'').join(''));
   add('checks','생활할 시간대에 방문해 소음을 직접 확인하고, 계약 전 월세·관리비 조건을 확인해 주세요.','계약 전 추가 확인');
   return facts;
 }

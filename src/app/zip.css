@@ -1911,3 +1911,7 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .noise-metric-grid > span { flex: 1 1 190px; min-width: 0; }
 .noise-metric-grid .noise-level-note, .noise-popup .noise-level-note { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
 .noise-level-note[data-level="none"] { color: var(--muted); }
+.noise-factor-summary ul { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 5px; }
+.noise-factor-summary li { display: grid; gap: 1px; font-size: 12px; line-height: 1.5; }
+.noise-overview .noise-easy-note { margin: 6px 0; font-size: 12px; }
+.noise-all-details > summary { cursor: pointer; font-weight: 800; margin-top: 8px; }

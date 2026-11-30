@@ -14,7 +14,7 @@ const won=(n:number)=>n.toLocaleString('ko-KR');
 const man=(n:number)=>n.toLocaleString('ko-KR',{maximumFractionDigits:1});
 // 일반적인 소음 크기 예시(참고용). 측정값이 어느 예시와 가까운지만 알려 주고 등급을 매기지 않는다.
 export const noiseExamples:[number,string][]=[[40,'조용한 도서관'],[50,'조용한 사무실'],[60,'보통 대화 소리'],[70,'시끄러운 사무실'],[80,'지하철 안']];
-export function easyFacts(input:{wishes?:Wishes;rent?:RentResult;noise?:NoiseResult;origin:{lat:number;lng:number};routes:TransitRoutes|null;monthly:{cost:number;outFare:number;backFare:number;days:number}|null}):string[]{
+export function easyFacts(input:{wishes?:Wishes;rent?:RentResult;noise?:NoiseResult;origin:{lat:number;lng:number};routes:TransitRoutes|null;monthly:{cost:number;outFare:number;backFare:number;days:number;roundTrip?:boolean}|null}):string[]{
   const facts:string[]=[];const w=input.wishes;
   const median=input.rent?.statistics.medianRent;
   if(median!==null&&median!==undefined&&input.rent){
@@ -23,7 +23,7 @@ export function easyFacts(input:{wishes?:Wishes;rent?:RentResult;noise?:NoiseRes
       facts.push(diff===0?`월세 가운데 값 ${man(median)}만원은 생각한 ${man(w.rentMax)}만원과 같아요.`:`월세 가운데 값 ${man(median)}만원은 생각한 ${man(w.rentMax)}만원보다 ${man(Math.abs(diff))}만원 ${diff>0?'높아요':'낮아요'}. 1년(12달)이면 ${man(Math.round(Math.abs(diff)*12*10)/10)}만원 차이예요.`);}
   }
   if(input.monthly){const perDay=Math.round(input.monthly.cost/Math.max(1,input.monthly.days));
-    facts.push(`한 달 교통비 ${won(input.monthly.cost)}원은 왕복 ${won(input.monthly.outFare+input.monthly.backFare)}원 × ${input.monthly.days}일이에요. 하루로 치면 ${won(perDay)}원이에요.`);}
+    facts.push(`한 달 교통비 ${won(input.monthly.cost)}원은 ${input.monthly.roundTrip===false?'편도':'왕복'} ${won(input.monthly.outFare+input.monthly.backFare)}원 × ${input.monthly.days}일이에요. 하루로 치면 ${won(perDay)}원이에요.`);}
   else{const out=input.routes?.outbound.paths[0];if(out?.fare!=null)facts.push(`대중교통 편도 요금은 ${won(out.fare)}원이에요.`);}
   const point=noisePointsWithinRadius(input.origin,input.noise?.points??[])[0];const metric=point?.metrics[0];
   if(point&&metric){const near=noiseExamples.reduce((a,b)=>Math.abs(b[0]-metric.db)<Math.abs(a[0]-metric.db)?b:a);const rounded=Math.max(50,Math.round(point.distanceMeters/50)*50);
@@ -33,10 +33,10 @@ export function easyFacts(input:{wishes?:Wishes;rent?:RentResult;noise?:NoiseRes
   return facts;
 }
 export function monthlyFor(input:SummaryRequest,addressId:string,routes:TransitRoutes|null){
-  const calc=input.monthlyCalculation;if(!routes||!calc||calc.addressId!==addressId||calc.destinationId!==input.destination?.id||calc.days!==input.days)return null;
+  const calc=input.monthlyCalculation;if(!routes||routes.outbound.status!=='ok'||(input.roundTrip&&routes.inbound.status!=='ok')||!calc||calc.addressId!==addressId||calc.destinationId!==input.destination?.id||calc.days!==input.days)return null;
   const out=routes.outbound.paths.find(p=>p.id===calc.outboundId),back=routes.inbound.paths.find(p=>p.id===calc.inboundId);
-  const cost=monthlyTransportCost(out?.fare??null,back?.fare??null,input.days,true);
-  return cost===null||out?.fare==null||back?.fare==null?null:{cost,outFare:out.fare,backFare:back.fare,days:input.days};
+  const cost=monthlyTransportCost(out?.fare??null,back?.fare??null,input.days,input.roundTrip);
+  return cost===null||out?.fare==null||(input.roundTrip&&back?.fare==null)?null:{cost,outFare:out.fare,backFare:input.roundTrip?back!.fare!:0,days:input.days,roundTrip:input.roundTrip};
 }
 
 /* ---------- 2. 숫자 대조 (my-area의 검사 방식) ---------- */

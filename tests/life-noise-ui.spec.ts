@@ -25,7 +25,7 @@ for(const width of [1440,390])test(`MOCK 소음 tab: day/night badges and plain 
     point('a',{comparison:{area:'일반',scope:'서울특별시',peers:90,period:'2025년 4분기',day:{level:'high',percent:80},night:{level:'mid',percent:55}}}),
     point('b',{kind:'rail',name:'철도 측정지점',metrics:[{label:'지면 위 주간 평균',db:70},{label:'지면 위 야간 22시',db:62}],measuredPeriod:'2025년 상반기',source:'한국환경공단 철도소음 측정정보 API'}),
     point('c',{comparison:{area:'도로',scope:'전국',peers:640,period:'2025년 4분기',day:{level:'low',percent:12}}})]}}));
-  await page.goto('/');await openDetail(page,'소음');
+  await page.goto('/');await openDetail(page,'소음');await page.locator('.noise-all-details > summary').click();
   const card=page.locator('.noise-measurement[data-noise-id="a"]');
   // Badges sit right next to the day and night values in the always-visible summary.
   await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveText('비교적 높은 편');await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveAttribute('data-level','high');
