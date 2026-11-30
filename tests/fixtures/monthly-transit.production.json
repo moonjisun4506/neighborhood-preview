@@ -1,0 +1,166 @@
+{
+  "provenance": {
+    "site": "https://neighborhood-preview-kzcj.vercel.app/",
+    "capturedAt": "2026-11-30T12:33:04.777Z",
+    "httpStatus": 200,
+    "note": "Actual normalized Production response; only two outbound and three inbound paths retained, including a real null fare."
+  },
+  "routes": {
+    "provider": "kakao",
+    "origin": {
+      "lat": 37.5660508394158,
+      "lng": 126.943916239886
+    },
+    "destination": {
+      "lat": 37.56682420267543,
+      "lng": 126.978652258823
+    },
+    "outbound": {
+      "status": "ok",
+      "paths": [
+        {
+          "id": "kakao-1",
+          "minutes": 25,
+          "fare": 3200,
+          "transfers": 0,
+          "legs": [
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "M7119",
+                "M7111",
+                "7111(평일)"
+              ],
+              "startName": null,
+              "endName": null
+            }
+          ]
+        },
+        {
+          "id": "kakao-3",
+          "minutes": 26,
+          "fare": 1500,
+          "transfers": 1,
+          "legs": [
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "700"
+              ],
+              "startName": null,
+              "endName": null
+            },
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "1711",
+                "7016",
+                "7022",
+                "401",
+                "406"
+              ],
+              "startName": null,
+              "endName": null
+            }
+          ]
+        }
+      ],
+      "landingUrl": "https://map.kakao.com/link/by/traffic/%EC%B6%9C%EB%B0%9C,37.566051,126.943916/%EB%8F%84%EC%B0%A9,37.566824,126.978652"
+    },
+    "inbound": {
+      "status": "ok",
+      "paths": [
+        {
+          "id": "kakao-1",
+          "minutes": 22,
+          "fare": 1500,
+          "transfers": 1,
+          "legs": [
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "종로11",
+                "종로09"
+              ],
+              "startName": null,
+              "endName": null
+            },
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "606"
+              ],
+              "startName": null,
+              "endName": null
+            }
+          ]
+        },
+        {
+          "id": "kakao-2",
+          "minutes": 23,
+          "fare": 1500,
+          "transfers": 1,
+          "legs": [
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "708"
+              ],
+              "startName": null,
+              "endName": null
+            },
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "272",
+                "606"
+              ],
+              "startName": null,
+              "endName": null
+            }
+          ]
+        },
+        {
+          "id": "kakao-3",
+          "minutes": 23,
+          "fare": null,
+          "transfers": 1,
+          "legs": [
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "1711",
+                "7016",
+                "01A",
+                "708",
+                "N51(심야)"
+              ],
+              "startName": null,
+              "endName": null
+            },
+            {
+              "mode": "bus",
+              "minutes": null,
+              "lines": [
+                "606"
+              ],
+              "startName": null,
+              "endName": null
+            }
+          ]
+        }
+      ],
+      "landingUrl": "https://map.kakao.com/link/by/traffic/%EC%B6%9C%EB%B0%9C,37.566824,126.978652/%EB%8F%84%EC%B0%A9,37.566051,126.943916"
+    },
+    "fetchedAt": "2026-11-30T12:33:04.777Z",
+    "expiresAt": "2026-11-30T13:03:04.777Z"
+  }
+}

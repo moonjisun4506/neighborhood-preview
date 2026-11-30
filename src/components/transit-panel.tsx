@@ -14,31 +14,42 @@ export function TransitSummary(){const {nearby}=useTransit();return <><strong>{!
 export function RouteSummary(){const {routes,canRoute}=useTransit();return <><strong>{!canRoute?'목적지 등록 필요':!routes?'경로 조회 전':routes.status==='loading'?'경로 조회 중…':routes.status==='error'?'경로 조회 실패':routes.data?.outbound.status==='ok'?'경로 조회 완료':'경로 정보 없음'}</strong><p>아래 경로 카드에서 실제 조회 결과와 선택한 경로를 확인하세요.</p></>;}
 function NearbySources({sources,showBus,showSubway,retry}:{sources:NonNullable<import('@/lib/transit').TransitNearby['sources']>;showBus:boolean;showSubway:boolean;retry:()=>void}){const visible=Object.entries(sources).filter(([kind])=>kind==='bus'?showBus:showSubway),failed=visible.filter(([,value])=>!['ok','empty'].includes(value.status));return <div className="nearby-source-status">{failed.map(([kind,value])=><p role="status" key={kind} data-nearby-kind={kind} data-source-status={value.status}>{kind==='bus'?'버스':'지하철'}: {value.message}</p>)}{failed.some(([,s])=>s.status!=='unsupported')&&<Button onClick={retry}>정류장 다시 조회</Button>}<details><summary>정류장 출처·조회 상태</summary>{visible.map(([kind,value])=><p key={kind}><a href={value.sourceUrl} target="_blank" rel="noreferrer">{value.source}</a><br/>{value.status==='empty'?'반경 내 반환 결과 없음 · ':''}{value.message}</p>)}</details></div>;}
 export function TransitJourney(){
-  const {data,update,selected}=useApp();const {routes,queryRoutes,canRoute,setMonthlyCalculation}=useTransit();
-  const [forward,setForward]=useState(0),[back,setBack]=useState(0),[calculator,setCalculator]=useState(false),[daysDraft,setDaysDraft]=useState(String(data.commuteDays));
-  useEffect(()=>{setForward(0);setBack(0);},[routes?.data]);
-  useEffect(()=>{setCalculator(false);},[selected?.id,data.destinationLocation?.id]);
+  const {data,update,selected}=useApp();const {routes,queryRoutes,canRoute,setMonthlyCalculation,selectedRoutes,selectRoutes}=useTransit();
+  const [calculator,setCalculator]=useState(Boolean(routes?.data)),[daysDraft,setDaysDraft]=useState(String(data.commuteDays));
+  const resultRef=useRef<HTMLDivElement>(null),previousMonthly=useRef<number|null>(null),previousCalculator=useRef(calculator);
+  const forward=Math.max(0,routes?.data?.outbound.paths.findIndex(p=>p.id===selectedRoutes.outboundId)??-1),back=Math.max(0,routes?.data?.inbound.paths.findIndex(p=>p.id===selectedRoutes.inboundId)??-1);
+  useEffect(()=>{if(routes?.data)setCalculator(true);},[routes?.data]);
+  useEffect(()=>{setCalculator(Boolean(routes?.data));},[selected?.id,data.destinationLocation?.id]);
   useEffect(()=>setDaysDraft(String(data.commuteDays)),[data.commuteDays]);
   const out=routes?.data?.outbound.status==='ok'?routes.data.outbound.paths[forward]:undefined,backPath=routes?.data?.inbound.status==='ok'?routes.data.inbound.paths[back]:undefined;
   const days=daysDraft.trim()?Number(daysDraft):NaN,validDays=Number.isInteger(days)&&days>=1&&days<=31;
-  const monthly=calculator&&validDays?monthlyTransportCost(out?.fare??null,backPath?.fare??null,days,data.commuteRoundTrip):null;
+  const monthly=validDays?monthlyTransportCost(out?.fare??null,backPath?.fare??null,days,data.commuteRoundTrip):null;
   useEffect(()=>{
-    if(calculator&&validDays&&selected&&data.destinationLocation&&out&&(!data.commuteRoundTrip||backPath))setMonthlyCalculation({addressId:selected.id,destinationId:data.destinationLocation.id,outboundId:out.id,inboundId:backPath?.id??'',days});
-    else setMonthlyCalculation(undefined);
-  },[calculator,validDays,days,selected?.id,data.destinationLocation?.id,out?.id,backPath?.id,data.commuteRoundTrip,setMonthlyCalculation]);
-  const reason=!canRoute?'검색 결과에서 집 주소와 주요 장소를 등록해 주세요.':routes?.status==='loading'?'경로·요금을 조회하고 있습니다.':routes?.status==='error'?`경로 조회 실패: ${routes.error}`:!out?'가는 편 경로를 조회해야 합니다.':out.fare===null?'제공사 응답에 가는 편 요금이 없습니다.':data.commuteRoundTrip&&!backPath?'오는 편 경로가 없어 왕복 요금을 계산할 수 없습니다.':data.commuteRoundTrip&&backPath?.fare===null?'제공사 응답에 오는 편 요금이 없습니다.':!validDays?'월 이용 일수를 1~31일로 입력해 주세요.':'요금 자료를 확인해 주세요.';
+    if(monthly!==null&&selected&&data.destinationLocation&&out)setMonthlyCalculation({addressId:selected.id,destinationId:data.destinationLocation.id,outboundId:out.id,inboundId:backPath?.id??'',days});
+    else if(!validDays||routes?.status!=='loading')setMonthlyCalculation(undefined);
+  },[monthly,validDays,days,selected?.id,data.destinationLocation?.id,out?.id,backPath?.id,routes?.status,data.commuteRoundTrip,setMonthlyCalculation]);
+  useEffect(()=>{
+    let frame=0;
+    if(monthly!==null&&(previousMonthly.current===null||(calculator&&!previousCalculator.current)))frame=requestAnimationFrame(()=>{
+      const result=resultRef.current?.querySelector<HTMLElement>('.monthly-cost-result'),panel=resultRef.current?.closest<HTMLElement>('.detail-body');
+      if(result&&panel){const row=result.getBoundingClientRect(),box=panel.getBoundingClientRect();if(row.bottom>box.bottom-12)panel.scrollBy({top:row.bottom-box.bottom+12,behavior:'smooth'});else if(row.top<box.top+12)panel.scrollBy({top:row.top-box.top-12,behavior:'smooth'});}
+    });
+    previousMonthly.current=monthly;previousCalculator.current=calculator;
+    return()=>cancelAnimationFrame(frame);
+  },[monthly,calculator]);
+  const reason=!canRoute?'검색 결과에서 집 주소와 주요 장소를 등록해 주세요.':routes?.status==='loading'?'경로·요금을 조회하고 있습니다.':routes?.status==='error'?`경로 조회 실패: ${routes.error}`:!out?'가는 편 경로를 조회해야 합니다.':out.fare==null?'교통요금을 확인할 수 없어 계산할 수 없습니다. 제공사 응답에 가는 편 요금이 없습니다.':data.commuteRoundTrip&&!backPath?'오는 편 경로가 없어 왕복 요금을 계산할 수 없습니다.':data.commuteRoundTrip&&backPath?.fare==null?'교통요금을 확인할 수 없어 계산할 수 없습니다. 제공사 응답에 오는 편 요금이 없습니다.':!validDays?'월 이용 일수를 1~31일로 입력해 주세요.':'교통요금을 확인할 수 없어 계산할 수 없습니다.';
   const perDay=out?.fare!=null&&(!data.commuteRoundTrip||backPath?.fare!=null)?out.fare+(data.commuteRoundTrip?backPath!.fare!:0):null;
   return <section className="transit-panel journey-panel" aria-label="주요 장소 대중교통 경로">
     <h3>주요 장소까지 대중교통</h3><p>출발: {selected?.address??'집 주소 미선택'}</p><p>도착: {data.destinationLocation?<><strong>{placeDisplayName(data.destinationName,data.destinationLocation)}</strong> · {data.destinationLocation.address}</>:'주요 장소를 등록해 주세요.'}</p>
     <Button className="selected" disabled={!canRoute||routes?.status==='loading'} onClick={queryRoutes}>{routes?.status==='loading'?'경로 조회 중…':'대중교통 경로 조회'}</Button>
     {!canRoute&&<small>실제 검색 결과에서 집 주소와 주요 장소를 선택해야 합니다.</small>}
     {routes?.status==='error'&&<div className="transit-error" role="alert"><p>{routes.error}</p><small>시간·노선·요금을 임의 생성하지 않습니다.</small></div>}
-    {routes?.data&&<><DirectionPaths label="가는 편" direction={routes.data.outbound} selected={forward} onSelect={setForward} origin={selected?.address??'선택한 집'} destination={data.destinationLocation?.address??'등록한 주요 장소'} provider={routes.data.provider}/><details className="return-route"><summary>오는 편 경로 상세</summary><DirectionPaths label="오는 편" direction={routes.data.inbound} selected={back} onSelect={setBack} origin={data.destinationLocation?.address??'등록한 주요 장소'} destination={selected?.address??'선택한 집'} provider={routes.data.provider}/></details><p className="field-help">{new Date(routes.data.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} 조회 · 제공사 응답 기준 예상 요금입니다.</p></>}
+    {routes?.data&&<><DirectionPaths label="가는 편" direction={routes.data.outbound} selected={forward} onSelect={index=>selectRoutes({outboundId:routes!.data!.outbound.paths[index].id})} origin={selected?.address??'선택한 집'} destination={data.destinationLocation?.address??'등록한 주요 장소'} provider={routes.data.provider}/><details className="return-route"><summary>오는 편 경로 상세</summary><DirectionPaths label="오는 편" direction={routes.data.inbound} selected={back} onSelect={index=>selectRoutes({inboundId:routes!.data!.inbound.paths[index].id})} origin={data.destinationLocation?.address??'등록한 주요 장소'} destination={selected?.address??'선택한 집'} provider={routes.data.provider}/></details><p className="field-help">{new Date(routes.data.fetchedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})} 조회 · 제공사 응답 기준 예상 요금입니다.</p></>}
     <Button onClick={()=>{setCalculator(v=>!v);if(!calculator&&canRoute&&!routes?.data&&routes?.status!=='loading')queryRoutes();}}>{calculator?'교통비 입력 접기':'1달 교통비 계산하기'}</Button>
-    <div className="monthly-cost">
+    <div className="monthly-cost" ref={resultRef}>
       {calculator&&<><label>월 이용 일수<input type="number" min="1" max="31" step="1" value={daysDraft} onChange={e=>{setDaysDraft(e.target.value);const value=e.target.valueAsNumber;if(Number.isInteger(value)&&value>=1&&value<=31)update({commuteDays:value});}}/></label><label><input type="checkbox" checked={data.commuteRoundTrip} onChange={e=>update({commuteRoundTrip:e.target.checked})}/> 왕복으로 계산</label><p>{data.commuteRoundTrip?'왕복 기준 · 선택한 가는 편과 오는 편 경로의 실제 요금':'편도 기준 · 선택한 가는 편 경로의 실제 요금'}</p>{perDay!==null&&<p className="round-trip-fare">{data.commuteRoundTrip?`왕복 요금: ${out!.fare!.toLocaleString()}원 + ${backPath!.fare!.toLocaleString()}원 = ${perDay.toLocaleString()}원`:`편도 요금: ${perDay.toLocaleString()}원`}{validDays&&<><br/>{perDay.toLocaleString()}원 × {days}일</>}</p>}</>}
-      <strong>월 예상 교통비: {monthly===null?'정보 없음':`${monthly.toLocaleString()}원`}</strong><small>{data.commuteRoundTrip?'왕복':'편도'} 요금 × 월 이용 일수 · 환승 할인·정기권 혜택은 별도로 적용하지 않습니다.</small>
-      {monthly===null&&<small role="status">{calculator?reason:'1달 교통비 계산하기를 눌러 일수를 입력하세요.'}</small>}
+      <strong className="monthly-cost-result" role="status" aria-live="polite">월 예상 교통비: {monthly===null?'정보 없음':`${monthly.toLocaleString()}원`}</strong><small>{data.commuteRoundTrip?'왕복':'편도'} 요금 × 월 이용 일수 · 환승 할인·정기권 혜택은 별도로 적용하지 않습니다.</small>
+      {monthly===null&&<small role="status">{reason}</small>}
     </div>
   </section>;
 }
