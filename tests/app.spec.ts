@@ -41,12 +41,12 @@ test('legacy records keep their notes and do not get a real-location marker',asy
   await page.getByTestId('card-mangwon').getByRole('button',{name:'지도에서 주소 확인'}).click();await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-marker-lat','');
   await page.goto('/recommend');await expect(page).toHaveURL('/explore');await expect(page.getByRole('tab',{name:'AI 동네 추천'})).toHaveCount(0);
 });
-test('mobile filters, radius and detail controls share state with desktop',async({page})=>{
+test('mobile filters and detail controls share state with desktop (search radius is fixed)',async({page})=>{
   await seed(page);await page.setViewportSize({width:390,height:844});await page.goto('/explore');
-  await setFacility(page,'일반 카페',false);await page.getByRole('group',{name:'검색 반경'}).getByRole('button',{name:'1km',exact:true}).click();
+  await setFacility(page,'일반 카페',false);await expect(page.getByRole('group',{name:'검색 반경'})).toHaveCount(0);
   await openDetail(page,'주요 장소');await expect(page.getByRole('region',{name:'주요 장소 등록'})).toBeVisible();await openDetail(page,'생활편의');
   await page.setViewportSize({width:1440,height:1000});await expect(page.getByRole('button',{name:'일반 카페 보이기',exact:true})).toHaveAttribute('aria-pressed','false');
-  await page.reload();await expect(page.getByRole('button',{name:'일반 카페 보이기',exact:true})).toHaveAttribute('aria-pressed','false');await expect(page.getByRole('button',{name:'1km',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.reload();await expect(page.getByRole('button',{name:'일반 카페 보이기',exact:true})).toHaveAttribute('aria-pressed','false');
 });
 test('search endpoint rejects invalid inputs before making upstream calls',async({request})=>{
   for(const query of ['','a'.repeat(101)])expect((await request.get('/api/locations/search',{params:{q:query}})).status()).toBe(400);

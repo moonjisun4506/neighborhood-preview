@@ -33,7 +33,7 @@ const views:{id:DetailView;label:string;title:string}[]=[
   {id:'noise',label:'소음',title:'🔊 소음.zip'},{id:'safety',label:'치안',title:'🗺 치안지도.zip'},
   {id:'rent',label:'월세',title:'💰 월세.zip'},{id:'commute',label:'주요 장소',title:'📍 주요장소.zip'}
 ];
-const radii=[300,500,1000] as const;const radiusText=(r:number)=>r>=1000?`${r/1000}km`:`${r}m`;
+const radiusText=(r:number)=>r>=1000?`${r/1000}km`:`${r}m`;
 // '전체'는 '생활'(시설)과 '교통'(정류장)을 합친 것과 같아 '생활'로 통합했다: '생활'에서 시설과 정류장을 함께 보고 두 필터를 모두 쓴다.
 type Seg='life'|'transit'|'noise'|'safety';
 const segs:{id:Seg;label:string}[]=[{id:'life',label:'생활'},{id:'transit',label:'교통'},{id:'noise',label:'소음'},{id:'safety',label:'치안'}];
@@ -90,8 +90,7 @@ function MapWindow({seg,setSeg,memoOpen,onMemo,onOpen}:{onOpen:(v:DetailView)=>v
     <WinBar title={<span id="map-title">🗺 지도.app{selected&&<> &gt; {selected.label}</>}</span>}><MemoIntro><button type="button" className="map-memo-btn" aria-pressed={memoOpen} aria-controls="memo-panel" onClick={onMemo}>📝 메모</button></MemoIntro></WinBar>
     <div className="win-body s02-body">
       <div className="map-filters" role="group" aria-label="지도에 보일 종류">
-        <div className="map-top-row"><div className="map-seg">{segs.map(s=><button key={s.id} type="button" className="map-seg-btn" aria-pressed={seg===s.id} onClick={()=>setSeg(s.id)}>{s.label}</button>)}</div>
-        <div className="map-radius" role="group" aria-label="검색 반경" title="선택한 집에서 직선거리 기준 · 도보 시간과 다릅니다">{radii.map(r=><button key={r} type="button" className="map-radius-btn" aria-pressed={data.radius===r} onClick={()=>update({radius:r})}>{radiusText(r)}</button>)}</div></div>
+        <div className="map-top-row"><div className="map-seg">{segs.map(s=><button key={s.id} type="button" className="map-seg-btn" aria-pressed={seg===s.id} onClick={()=>setSeg(s.id)}>{s.label}</button>)}</div></div>
         {seg==='life'&&<div className="map-subs" aria-label="생활시설 종류">
           {facilityCategories.map(([id,label])=>{const on=data.layers.includes(id),icon=facilityIcon(id);return <button key={id} type="button" className="map-sub" data-category={id} aria-pressed={on} aria-label={label+(on?' 숨기기':' 보이기')} onClick={()=>update({layers:on?data.layers.filter(x=>x!==id):[...data.layers,id]})}><span className="map-sub-icon">{icon?<img src={icon} alt=""/>:<span className="map-icon-text">{facilityShort(id)}</span>}</span>{label}</button>;})}
         </div>}

@@ -64,15 +64,16 @@ test('PC: logo + AI area left, chat shown, AI 동네 추천 / AI 요약 folded a
   await page.goto('/summary');await expect(page.locator('#ai-summary-card .ai-fold-head')).toHaveAttribute('aria-expanded','true');
 });
 
-test('radius 300m / 500m / 1km filters markers and list together, preserves the circle-free zip map and drops an out-of-range selection',async({page})=>{
+test('fixed 500m radius: no radius buttons or dashed circle; markers and list stay within 500m even if 1km was saved before',async({page})=>{
+  // An older saved setting (radius 1km) must not widen the fixed search range.
+  await page.addInitScript(h=>{localStorage.setItem('neighborhood-preview-memo-intro-v1','seen');if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[h],selectedId:h.id,saved:[],compare:[],notes:{},layers:['convenience'],facilityLayerVersion:1,radius:1000}));},house);
   await setup(page);await page.setViewportSize({width:1440,height:900});await page.goto('/explore');
-  const radius=page.getByRole('group',{name:'검색 반경'});await expect(radius.getByRole('button',{name:'500m'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('group',{name:'검색 반경'})).toHaveCount(0);await expect(page.locator('.map-radius-btn')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);await expect(markers(page)).toHaveCount(2);// nearest 2 inside 500m: 150m, 420m
+  await expect(rows(page).filter({hasText:'먼 편의점'})).toHaveCount(0);
   await expect.poll(()=>page.locator('.address-map svg ellipse').evaluateAll(es=>es.some(e=>/stroke-dasharray/.test(e.getAttribute('style')??'')))).toBe(false);
+  await expect(page.getByRole('group',{name:'지도에 보일 종류'}).locator('.map-seg-btn')).toHaveText(['생활','교통','소음','치안']);
   await rows(page).filter({hasText:'중간 편의점'}).click();await expect(page.locator('.picked-place')).toContainText('중간 편의점');
-  await radius.getByRole('button',{name:'300m'}).click();await expect(rows(page)).toHaveCount(1);await expect(markers(page)).toHaveCount(1);
-  await expect(page.locator('.picked-place')).toHaveCount(0);// 420m place left the radius → selection cleared
-  await radius.getByRole('button',{name:'1km'}).click();await expect(rows(page)).toHaveCount(2);await expect(rows(page).filter({hasText:'먼 편의점'})).toHaveCount(0);// still max 2 per category
 });
 
 test('PC: marker ↔ 생활편의 list selection sync, station selection with bus badges',async({page})=>{

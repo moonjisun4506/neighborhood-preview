@@ -49,6 +49,6 @@ for(const width of [1440,390])test(`MOCK 치안 tab: safety infrastructure list 
   await page.locator('.safety-infra-marker[data-infra-id="police-1"]').dispatchEvent('click');await expect(popup).toContainText('검증경찰서');await expect(page.locator('.safety-infra-marker[data-infra-id="patrol-1"]')).not.toHaveClass(/is-selected/);
   if(width>=1100)await expect(panel.locator('.facility-result[data-infra-id="police-1"]')).toHaveAttribute('aria-pressed','true');// map → list sync (PC)
   const toggle=page.getByRole('group',{name:'치안 지도 표시'}).getByRole('button',{name:'주의구간 보기'});await expect(toggle).toHaveAttribute('aria-pressed','false');
-  await toggle.click();await expect(page.locator('.safety-overlay')).toHaveCount(1);await toggle.click();await expect(page.locator('.safety-overlay')).toHaveCount(0);
+  await toggle.click();await expect(page.locator('.safety-overlay')).toHaveCount(1);await expect.poll(()=>page.locator('.address-map svg ellipse').evaluateAll(es=>es.some(e=>/stroke-dasharray/.test(e.getAttribute('style')??'')))).toBe(false);// no dashed radius circleawait toggle.click();await expect(page.locator('.safety-overlay')).toHaveCount(0);
   expect(infraCalls).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

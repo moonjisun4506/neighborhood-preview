@@ -182,7 +182,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     if(!near.length)near=[...items].sort((a,b)=>a.distance-b.distance).slice(0,3);
     const noise=noisePoints.map(p=>({id:'n:'+p.id,group:'noise',distance:p.distanceMeters,lat:p.coordinates.lat,lng:p.coordinates.lng}));
     const safetyBox=layers.safety&&safety.visible&&safetyResult?.status==='available'?[{id:'safety-n',group:'safety',distance:0,lat:safetyResult.bounds.north,lng:safetyResult.bounds.west},{id:'safety-s',group:'safety',distance:0,lat:safetyResult.bounds.south,lng:safetyResult.bounds.east}]:[];
-    // The selected search radius (dashed circle) is always fully in view, so every place inside it is on screen.
+    // The fixed search radius (no circle is drawn) is always fully in view, so every place inside it is on screen.
     const dLat=data.radius/111320,dLng=coordinate?data.radius/(111320*Math.cos(coordinate.lat*Math.PI/180)):0;
     const radiusBox=coordinate?[[dLat,0],[-dLat,0],[0,dLng],[0,-dLng]].map(([a,b],i)=>({id:`r:${data.radius}:${i}`,group:'radius',distance:data.radius,lat:coordinate.lat+a,lng:coordinate.lng+b})):[];
     return [...near,...noise,...safetyBox,...radiusBox].sort((a,b)=>a.id.localeCompare(b.id));
@@ -212,8 +212,8 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
       draw(){const projection=this.getProjection(),a=projection.pointFromCoords(nw),b=projection.pointFromCoords(ne),c=projection.pointFromCoords(sw),d=projection.pointFromCoords(se);const sx=(b.x-a.x)/512,sy=(b.y-a.y)/512,tx=(c.x-a.x)/512,ty=(c.y-a.y)/512;img.style.transform=`matrix(${sx},${sy},${tx},${ty},${a.x},${a.y})`;wrapper.dataset.projectionError=String(Math.hypot(b.x+c.x-a.x-d.x,b.y+c.y-a.y-d.y)/Math.max(.0001,Math.sqrt(Math.abs(sx*ty-sy*tx))));}
       onRemove(){wrapper.remove();}
     }
-    const overlay=new SafetyOverlay();overlay.setMap(activeMap);const circle=new api.Circle({map:activeMap,center:new api.LatLng(result.origin.lat,result.origin.lng),radius:1000,strokeWeight:2,strokeColor:'#2a2a28',strokeOpacity:.8,strokeStyle:'dash',fillColor:'#2a2a28',fillOpacity:0});
-    return()=>{live=false;overlay.setMap(null);circle.setMap(null);img.removeAttribute('src');};
+    const overlay=new SafetyOverlay();overlay.setMap(activeMap);
+    return()=>{live=false;overlay.setMap(null);img.removeAttribute('src');};
   },[loaded,layers.safety,safety.visible,safety.layerError,safetyResult,safety.setLayerError,safety.setRaster]);
   return <section className="address-map map-box" aria-label="선택 주소 카카오 지도"><div ref={container} className="kakao-map-canvas map-canvas" data-testid="map-canvas" data-map-ready={loaded} data-marker-lat={markerPosition?.lat??''} data-marker-lng={markerPosition?.lng??''} data-map-level={level}/>
     {layers.safety&&safety.visible&&!safety.layerError&&safetyResult?.status==='available'&&<a className="safety-map-credit" href={safetyResult.sourceUrl} target="_blank" rel="noreferrer">생활안전지도·경찰청 · 1km 기준 · 범죄주의구간(개별 사건 아님)</a>}

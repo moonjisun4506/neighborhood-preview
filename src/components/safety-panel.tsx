@@ -5,12 +5,13 @@ import {safetyInfraCaution,safetyInfraKinds,safetyInfraSummary,safetyInfraUnavai
 import {WalkingLabel,useWalkingData,revealInPanel} from './facility-walking';
 import {useEffect,useRef} from 'react';
 import {useApp} from './app-provider';
+import {mapRadius,radiusLabel} from '@/lib/facilities';
 import {safeRouteCaution,safeRouteSourceText,safeRouteSummary} from '@/lib/safe-routes';
 const meters=(m:number)=>m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m';
 /** 🛡️ 서울시 안심귀갓길(공식 정적 자료): 경찰서 조회 성공 여부와 상관없이 표시한다. 거리는 직선 최단거리만. */
 function SafeRouteGroup({routeSentence}:{routeSentence:string}){
   const {routes,routesSupported,routeFocusId,focusRoute,showRoutes,setShowRoutes}=useSafety();
-  return <section className="nearest-facility-group safe-route-group" data-safety-kind="safe-route"><h4>🛡️ 안심귀갓길 · 지도 반경 안</h4>
+  return <section className="nearest-facility-group safe-route-group" data-safety-kind="safe-route"><h4>🛡️ 안심귀갓길 · 집 반경 {radiusLabel(mapRadius)} 안</h4>
           {!routesSupported?<p data-route-status="unsupported">{routeSentence}</p>:routes?.status==='error'?<p role="alert" data-route-status="error">{routeSentence}</p>:routes?.status!=='done'?<p role="status">안심귀갓길 확인 중…</p>:<>
             <label className="safe-route-toggle"><input type="checkbox" checked={showRoutes} onChange={e=>setShowRoutes(e.target.checked)}/> 안심귀갓길 보기 (지도 초록 선)</label>
             {routes.result!.routes.map(route=><button type="button" key={route.id} className="facility-result" data-route-id={route.id} aria-pressed={route.id===routeFocusId} onClick={()=>{setShowRoutes(true);focusRoute(route.id);}}><span><strong>{route.name}</strong><small>{route.district.replace(/^서울특별시\s*/,'')} {route.dong}{route.detail?` · ${route.detail}`:''} · 조사일 {route.surveyDate??'미표기'}</small></span><span className="walking-label" data-walking="straight">직선 최단 {route.distanceMeters.toLocaleString('ko-KR')}m</span></button>)}

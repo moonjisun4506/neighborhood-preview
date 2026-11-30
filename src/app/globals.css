@@ -242,9 +242,6 @@
 .ai-fold-body .ai-panel{margin:0}
 /* map window: segment + radius on one row, memo button in the title bar */
 .map-top-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
-.map-radius{display:inline-flex;gap:4px;padding:3px;border:2px solid var(--ink);border-radius:999px;background:var(--surface)}
-.map-radius-btn{border:0;background:transparent;color:var(--ink);font:inherit;font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;cursor:pointer}
-.map-radius-btn[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 .map-memo-btn{margin-left:auto;flex:none;border:2px solid var(--ink);background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:800;padding:3px 10px;border-radius:999px;box-shadow:0 2px 0 var(--ink);cursor:pointer}
 .map-memo-btn[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 /* selected place (shared selection between map markers and lists) */
