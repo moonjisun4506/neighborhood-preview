@@ -73,7 +73,8 @@ export function AiArea(){
           <RecommendConversation inputId="chat-recommend-input" compact/><RecommendResultCards onShowMap={()=>setOpen(false)}/>
         </div>:<>
         <div className="chat-log" ref={log} aria-live="polite">
-          {!messages.length&&<div className="chat-empty"><div className="chat-suggestions">{suggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div></div>}<button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네 찾기"}</strong><span>{"학교·직장 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button>
+          <button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네 찾기"}</strong><span>{"학교·직장 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button>
+          {!messages.length&&<div className="chat-empty"><div className="chat-suggestions">{suggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div></div>}
           {messages.map(m=>m.role==='notice'?<p key={m.id} className="chat-notice" role="status">{m.text}</p>:<div key={m.id} className={'chat-bubble chat-'+m.role}>{m.role==='assistant'&&m.addressLabel&&<small className="chat-address">{m.addressLabel} 기준</small>}<p>{m.text}</p>{m.places?.map(place=><button type="button" className="ui-button" key={place.id} disabled={m.addressId!==selected?.id} onClick={()=>ai.showPlace(place)}>{place.name} {"· 지도에서 보기"}</button>)}{!!m.sources?.length&&<details className="chat-sources"><summary>근거 {m.sources.length}개</summary><ul>{m.sources.map(s=><li key={s.id}>{s.text}<small>{s.source}</small></li>)}</ul></details>}</div>)}
           {busy&&<div className="chat-bubble chat-assistant chat-typing" role="status"><p>조회 자료를 확인하는 중…</p></div>}
         </div>

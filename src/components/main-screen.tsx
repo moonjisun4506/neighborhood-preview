@@ -102,11 +102,11 @@ function MapWindow({seg,setSeg,memoOpen,onMemo,onOpen}:{onOpen:(v:DetailView)=>v
       </div>
       {selected&&selected.source!=='kakao'&&<p className="stat-warn legacy-warning" role="status">기존 예시·미확인 기록이에요. 좌표가 확인되지 않아 지도와 주변 정보를 보여 줄 수 없어요. 실제 정보를 보려면 🏠 내 집에서 주소를 다시 검색해 주세요.</p>}
       {recommend.mapOpen&&recommend.current?<RecommendMapPanel/>:<AddressMap layers={layersFor[seg]} onOpenDetails={onOpen}/>}
-      {selected&&<div className="map-home-actions" aria-label="선택한 집 저장과 비교">
-        <button type="button" className={'btn btn-soft btn-small'+(saved?' is-saved':'')} disabled={storageBusy||storageStatus!=='ready'} onClick={()=>toggleSaved(selected.id)}>{saved?'♥ 저장한 집 (누르면 저장 해제)':'♡ 이 집 후보로 저장'}</button>
-        <button type="button" className="btn btn-soft btn-small" disabled={!data.compare.includes(selected.id)&&data.compare.length>=3} aria-pressed={data.compare.includes(selected.id)} onClick={()=>toggleCompare(selected.id)}>{data.compare.includes(selected.id)?'⚖ 비교함에 담김':'⚖ 비교함 담기'} ({data.compare.length}/3)</button>
+      {selected&&<div className="map-home-actions" role="group" aria-label="선택한 집 저장과 비교">
+        <button type="button" className={'btn btn-soft btn-small'+(saved?' is-saved':'')} disabled={storageBusy||storageStatus!=='ready'} aria-pressed={saved} title={saved?'집 저장 해제':'집 저장'} onClick={()=>toggleSaved(selected.id)}><span aria-hidden="true">{saved?'♥':'♡'}</span><span>{saved?'저장됨':'집 저장'}</span></button>
+        <button type="button" className="btn btn-soft btn-small" disabled={!data.compare.includes(selected.id)&&data.compare.length>=3} aria-pressed={data.compare.includes(selected.id)} title={data.compare.includes(selected.id)?'비교함에서 제거':'비교함에 담기'} onClick={()=>toggleCompare(selected.id)}><span aria-hidden="true">⚖</span><span>{data.compare.includes(selected.id)?`비교함에 담김 (${data.compare.length}/3)`:'비교함에 담기'}</span></button>
       </div>}
-      <details className="notice-line" role="note"><summary>참고용 정보이며 계약 판단을 대신하지 않습니다 · <b>데이터 출처·조회 한계</b></summary><p>{demoNotice}</p></details>
+      <details className="notice-line" role="note"><summary>계약 판단용이 아닌 참고 정보 · <b>출처·조회 한계</b></summary><p>{demoNotice}</p></details>
     </div>
   </section>;
 }

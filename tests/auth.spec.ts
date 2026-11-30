@@ -88,7 +88,7 @@ test('REAL browser + DB: guest import, PC→mobile sync, memo edits, AI summary,
   for(const c of [pcContext,mobileContext])await quietMaps(c);
   const pc=await pcContext.newPage(),mobile=await mobileContext.newPage();
   // 1) Guest on PC saves A1 into this device's anonymous box.
-  await seed(pc,[A1,A2],A1.id);await pc.goto('/explore');await pc.getByRole('button',{name:'📝 메모',exact:true}).click();await pc.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('로그인하면');
+  await seed(pc,[A1,A2],A1.id);await pc.goto('/explore');await pc.getByRole('button',{name:'📝 메모',exact:true}).click();await pc.getByRole('button',{name:'집 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('로그인하면');
   await expectGuestMenu(pc);await pc.screenshot({path:info.outputPath('pc-guest.png')});
   const anonOwner=sha((await pcContext.cookies()).find(c=>c.name==='np-session')!.value);
   // 2) Sign up on PC (remember OFF) and return to the page the user was on.
@@ -108,8 +108,8 @@ test('REAL browser + DB: guest import, PC→mobile sync, memo edits, AI summary,
   await pc.goto('/explore');await chooseHouse(pc,A2.label);
   await pc.getByRole('button',{name:'📝 메모',exact:true}).click();
   const savedA2=pc.waitForResponse(r=>r.url().endsWith('/api/saved')&&r.request().method()==='PUT'&&r.request().postDataJSON().address.id===A2.id);
-  await pc.getByRole('button',{name:'♡ 이 집 후보로 저장',exact:true}).click();expect((await savedA2).ok()).toBe(true);
-  await expect(pc.getByRole('button',{name:'♥ 저장한 집 (누르면 저장 해제)',exact:true})).toBeEnabled();
+  await pc.getByRole('button',{name:'집 저장',exact:true}).click();expect((await savedA2).ok()).toBe(true);
+  await expect(pc.getByRole('button',{name:'저장됨',exact:true})).toBeEnabled();
   await expect(pc.locator('.toast')).toContainText('계정 보관함');
   const note=pc.locator('#memo-panel');await note.getByLabel('✏️ 내 메모').fill('PC에서 쓴 메모');await note.getByRole('button',{name:'메모 저장',exact:true}).click();await expect(pc.locator('.toast')).toContainText('계정 DB');await pc.goto('/saved');const pcCard=pc.getByTestId('card-'+A2.id);await expect(pcCard.getByLabel('나의 임장 메모')).toHaveValue('PC에서 쓴 메모');
   // 5) AI summary saved on PC (real save endpoint; the generation row is a synthetic fixture to avoid a paid AI call).

@@ -1940,3 +1940,14 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .chat-dock .chat-recommend-start{gap:3px;margin:0 0 10px;padding:9px 11px;min-height:0;line-height:1.45}
 .chat-dock .chat-recommend-start strong{font-size:12px}
 .chat-dock .chat-recommend-start span{font-size:11px;line-height:1.45}
+
+/* Matching map actions fit both narrow maps and desktop columns. */
+.map-home-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;margin-top:8px}
+.map-home-actions>.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:36px;padding:6px 9px;border:1.5px solid var(--ink);box-shadow:none;font-size:12px;line-height:1.4;white-space:normal}
+.map-home-actions>.btn>span:first-child{flex:none;font-size:16px;line-height:1}
+.map-home-actions>.btn>span:last-child{min-width:0;overflow-wrap:anywhere}
+.map-home-actions+.notice-line{margin:10px 2px 0;line-height:1.5}
+.chat-dock .chat-recommend-start{margin-bottom:10px}
+/* 저장됨·비교함에 담김: 눌린 상태를 진하게 표시(지도 탭의 선택 표시와 같은 방식) */
+.map-home-actions>.btn[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.map-home-actions>.btn[aria-pressed="true"]:hover{filter:brightness(1.15)}
