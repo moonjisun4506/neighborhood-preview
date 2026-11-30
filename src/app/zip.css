@@ -1859,3 +1859,13 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 /* 겹친 아이콘 묶음 (my-area 방식) */
 .map-pin.map-cluster { padding: 0; background: none; border: 0; }
 .map-pin.map-cluster .map-icon { width: 40px; height: 40px; }
+/* 치안: 주변 안전 인프라(경찰서·지구대·파출소) — 기존 지도 아이콘·목록 모양을 그대로 쓴다 */
+.safety-infra-marker .map-icon-text { font-size: 20px; line-height: 1; letter-spacing: 0; }
+.map-sub-legend { cursor: default; }
+.map-sub-legend .map-icon-text { font-size: 14px; line-height: 1; }
+.safety-infra { margin-bottom: 14px; }
+.safety-infra-summary { font-weight: 700; }
+.safety-infra-list small { display: block; color: var(--muted); font-size: 11.5px; }
+.safety-infra-missing { margin: 8px 0 4px; padding-left: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
+.safety-infra-missing li + li { margin-top: 4px; }
+.safety-zone-meaning { font-size: 12.5px; }

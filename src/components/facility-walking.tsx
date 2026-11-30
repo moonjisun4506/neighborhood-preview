@@ -5,7 +5,7 @@ import {useApp} from './app-provider';
 import type {Coordinates} from '@/lib/demo-data';
 import {fetchWalking,peekWalking,subscribeRoutes,walkingStatus,type WalkingStatus} from '@/lib/route-client';
 import {facilityCategories,type FacilityCategory} from '@/lib/facilities';
-type WalkingPlace={id:string;name:string;coordinates:Coordinates;kind?:'bus'|'subway';category?:FacilityCategory};
+type WalkingPlace={id:string;name:string;coordinates:Coordinates;kind?:'bus'|'subway';category?:FacilityCategory;typeLabel?:string};
 function useOrigin(){const {selected}=useApp();return selected?.source==='kakao'?selected.coordinates??null:null;}
 /** Live view of this tab's Kakao walking results for the selected house → destination. */
 export function useWalkingStatus(destination:Coordinates):WalkingStatus{
@@ -57,7 +57,7 @@ export function revealInPanel(element:HTMLElement|null){
 }
 export function PlaceWalkingDetails({place,onClose,children}:{place:WalkingPlace;onClose:()=>void;children?:ReactNode}){
   const {selected}=useApp(),station=!!place.kind;
-  const typeLabel=place.kind==='bus'?'버스정류장':place.kind==='subway'?'지하철역':facilityCategories.find(([id])=>id===place.category)?.[1]??'시설';
+  const typeLabel=place.typeLabel??(place.kind==='bus'?'버스정류장':place.kind==='subway'?'지하철역':facilityCategories.find(([id])=>id===place.category)?.[1]??'시설');
   const requestKey=JSON.stringify([selected?.id,selected?.coordinates,place.id,place.coordinates]);
   return <div className={'facility-popup'+(station?' transit-popup':'')} role="dialog" aria-label={station?'정류장 상세 정보':'시설 상세 정보'}>
     <button type="button" className="facility-popup-close" aria-label={station?'정류장 상세 닫기':'시설 상세 닫기'} onClick={onClose}>×</button>

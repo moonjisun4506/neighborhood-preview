@@ -12,6 +12,8 @@ import {validAddress} from './saved.server';
 import type {SummaryRequest,Evidence,SectionKey} from './ai-summary';
 import {safetyData} from './safety.server';
 import {safetyEvidenceText,safetyEvidenceSource} from './safety';
+import {safetyInfra} from './safety-infra.server';
+import {safetyInfraCaution,safetyInfraKinds,safetyInfraSummary,safetyInfraUnavailable} from './safety-infra';
 import {nearbyNoise} from './noise.server';
 import {practicalEvidence} from './practical-evidence.server';
 import {kakaoRoutes} from './kakao-route.server';
@@ -86,7 +88,15 @@ export async function collectEvidence(input:SummaryRequest){
         else add('checks',prefix+text,safetyEvidenceSource);
       }
     }catch{/* Unavailable imagery cannot support a safety claim. */}
-    if(input.addresses.length===1&&!safetyConfirmed)add('safety','현재 확인 가능한 주변 치안 자료가 없습니다.','주소 카드 · 치안 미확인');
+    if(input.addresses.length===1&&!safetyConfirmed)add('safety','현재 확인 가능한 주변 범죄주의구간 자료가 없습니다.','주소 카드 · 치안 미확인');
+    // 주변 안전 인프라: 실제 위치가 확인된 경찰서·지구대·파출소만, 직선거리와(캐시에 있으면) 확인된 도보 시간. 점수·등급·안전 판단 없음.
+    if(input.addresses.length===1){
+      const infra=await safetyInfra(address.coordinates!).catch(()=>null);
+      add('safety',safetyInfraSummary(infra),'주소 카드 · 카카오 장소 검색(경찰서·지구대·파출소)');
+      if(infra?.status==='ok')for(const [kind,label] of safetyInfraKinds){const place=infra.places.find(p=>p.kind===kind);if(!place)continue;const walk=await cachedWalk(address.coordinates!,place.coordinates);
+        add('safety',`가장 가까운 ${label}은 ${place.name}이며, ${walk?walkPhrase(walk):`직선 약 ${Math.round(place.distanceMeters)}m(직선거리 · 도보 시간 미확인)`}입니다.`,'주소 카드 · 카카오 장소 검색'+(walk?` · ${walk.provider==='tmap'?'TMAP':'카카오'} 확인된 도보 경로`:''));}
+      add('safety',safetyInfraUnavailable[1].text+' '+safetyInfraCaution,'주소 카드 · 안전시설 자료 한계');
+    }
   }
   if(input.addresses.length>1){add('overview','선택한 주소들의 같은 조건에서 조회된 시설·교통·월세 정보를 비교했습니다. 주소의 순위나 거주 적합성은 판단하지 않습니다.','공통 비교 조건');
     for(let c=0;c<facilityCategories.length;c++){if(all.every(d=>d.facilities[c].data))add('facilities',`${facilityCategories[c][1]}의 같은 반경 내 조회 건수는 ${input.addresses.map((a,i)=>`${a.address} ${all[i].facilities[c].data!.places.length}곳`).join(', ')}입니다. 검색에 반환된 건수 차이이며 지역의 우열을 의미하지 않습니다.`,'카카오 동일 조건 비교');}}

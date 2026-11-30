@@ -19,6 +19,7 @@ import {AiArea,useAi} from './address-chat';
 import {BusRouteBadges} from './bus-route-badges';
 import {openHomeSearch} from './shell';
 import {facilityCategories} from '@/lib/facilities';
+import {safetyInfraKinds} from '@/lib/safety-infra';
 import {facilityIcon,facilityShort,homeIcon,stationIcon} from '@/lib/zip-icons';
 import {housingTypes} from '@/lib/rent';
 import {demoNotice} from '@/lib/demo-data';
@@ -53,18 +54,18 @@ export function MainScreen({initialView=null,focusSummary=false}:{initialView?:D
   // 화면에 보이는 시설·정류장은 저장된 도보 캐시만 확인하고, 새로 조회하는 곳은 가장 가까운 시설·버스정류장·지하철역 1곳씩(최대 3건)뿐이다.
   const nearestPlace=[...facilitiesState.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestStations=(['bus','subway'] as const).map(kind=>transitState.nearby?.data?.stations.find(s=>s.kind===kind)).filter(s=>!!s);
   useWalkingData([...facilitiesState.places.map(p=>p.coordinates),...transitState.stations.map(s=>s.coordinates)],[...(nearestPlace?[nearestPlace.coordinates]:[]),...nearestStations.map(s=>s.coordinates)]);
-  const open=(next:DetailView)=>{setView(next);const s=segForView[next];if(s)setSeg(s);if(next==='safety'){safety.activate();safety.setVisible(true);}if(next==='noise')noise.setVisible(true);};
+  const open=(next:DetailView)=>{setView(next);const s=segForView[next];if(s)setSeg(s);if(next==='safety')safety.activate();if(next==='noise')noise.setVisible(true);};
   // Map ↔ 생활편의/정류장 sync (PC): choosing a marker opens the matching list with that place selected. On phones the map card shows it.
-  useEffect(()=>{if(!window.matchMedia('(min-width: 1100px)').matches)return;if(facilitiesState.focusId&&view!=='life')setView('life');else if(transitState.focusStationId&&view!=='transit')setView('transit');
+  useEffect(()=>{if(!window.matchMedia('(min-width: 1100px)').matches)return;if(facilitiesState.focusId&&view!=='life')setView('life');else if(transitState.focusStationId&&view!=='transit')setView('transit');else if(safety.infraFocusId&&view!=='safety')setView('safety');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[facilitiesState.focusId,transitState.focusStationId]);
+  },[facilitiesState.focusId,transitState.focusStationId,safety.infraFocusId]);
   useEffect(()=>{if(initialView==='safety')safety.activate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
   useEffect(()=>{const mobile=!window.matchMedia('(min-width: 1100px)').matches;document.body.classList.toggle('detail-open',Boolean(view)&&mobile);return()=>document.body.classList.remove('detail-open');},[view]);
   // DOM 순서는 휴대폰 기준(지도 → 동네정보 → 주요장소 → 메모장, 로고는 CSS로 맨 위). 컴퓨터는 CSS 격자로 3단 배치.
   return <div className={'page3'+(memoOpen?' memo-open':'')}>
-    <MapWindow onOpen={open} memoOpen={memoOpen} onMemo={()=>setMemoOpen(v=>!v)} seg={seg} setSeg={next=>{setSeg(next);if(next==='safety'){safety.activate();safety.setVisible(true);}if(next==='noise')noise.setVisible(true);}}/>
+    <MapWindow onOpen={open} memoOpen={memoOpen} onMemo={()=>setMemoOpen(v=>!v)} seg={seg} setSeg={next=>{setSeg(next);if(next==='safety')safety.activate();if(next==='noise')noise.setVisible(true);}}/>
     <div className="col-mid">
       <InfoWindow onOpen={open}/>
       <PlacesWindow onOpen={open}/>
@@ -94,6 +95,7 @@ function MapWindow({seg,setSeg,memoOpen,onMemo,onOpen}:{onOpen:(v:DetailView)=>v
         {seg==='life'&&<div className="map-subs" aria-label="생활시설 종류">
           {facilityCategories.map(([id,label])=>{const on=data.layers.includes(id),icon=facilityIcon(id);return <button key={id} type="button" className="map-sub" data-category={id} aria-pressed={on} aria-label={label+(on?' 숨기기':' 보이기')} onClick={()=>update({layers:on?data.layers.filter(x=>x!==id):[...data.layers,id]})}><span className="map-sub-icon">{icon?<img src={icon} alt=""/>:<span className="map-icon-text">{facilityShort(id)}</span>}</span>{label}</button>;})}
         </div>}
+        {seg==='safety'&&<SafetyMapSubs/>}
         {(seg==='life'||seg==='transit')&&<div className="map-subs" aria-label="정류장 종류">
           {(['bus','subway'] as const).map(kind=>{const on=kind==='bus'?transit.showBus:transit.showSubway;return <button key={kind} type="button" className="map-sub" aria-pressed={on} onClick={()=>(kind==='bus'?transit.setShowBus:transit.setShowSubway)(!on)}><span className="map-sub-icon"><img src={stationIcon[kind]} alt=""/></span>{kind==='bus'?'버스정류장':'지하철역'}</button>;})}
         </div>}
@@ -123,7 +125,8 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const nearest=[...facilities.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestLabel=nearest?facilityCategories.find(c=>c[0]===nearest.category)?.[1]:null;
   const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?<>{nearestLabel} <WalkTime destination={nearest.coordinates} compact/></>:'자료 없음';
   const {data}=useApp();const lifeLine=!ready?none:`반경 ${radiusText(data.radius)} 안 · 종류별 가까운 2곳 · ${facilities.places.length}곳`;
-  const safetyStatus=safety.state?.status==='loading'?'확인 중…':safety.state?.result?.status==='available'?'지도 보기':safety.state?.result?'자료 없음':'눌러서 확인';
+  // 치안 카드: 범죄주의구간 대신 확인된 주변 안전시설 수만 보여 준다(점수·등급 없음).
+  const infraPlaces=safety.infra?.result?.places,safetyStatus=safety.infra?.status==='loading'?'확인 중…':infraPlaces?(infraPlaces.length?`${infraPlaces.length}곳 확인`:'조회 결과 없음'):safety.infra?.status==='error'?'확인 실패':'눌러서 확인';
   return <section className="win sec s03" aria-labelledby="s03-title">
     <WinBar title={<span id="s03-title">📦 동네정보.zip</span>} sub=" 월세와 생활환경"/>
     <div className="win-body">
@@ -131,7 +134,7 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
         <StatCard id="card-rent" file="월세.zip" emoji="💰" label={`${housingTypes[rent.conditions.type]} 월세`} value={rentValue} line={rentLine} onClick={()=>onOpen('rent')}/>
         <StatCard id="card-noise" file="소음.zip" emoji="🔊" label="측정 소음" value={noiseValue} line={noiseLine} onClick={()=>onOpen('noise')}/>
         <StatCard id="card-life" file="생활편의.zip" emoji="🛒" label="생활 편의" value={lifeValue} line={lifeLine} onClick={()=>onOpen('life')}/>
-        <StatCard id="card-safety" file="치안.zip" emoji="🗺" label="범죄주의구간 지도" value={!ready?'–':safetyStatus} line={!ready?none:'생활안전지도 · 1km · 개별 사건 아님'} onClick={()=>onOpen('safety')}/>
+        <StatCard id="card-safety" file="치안.zip" emoji="🗺" label="주변 안전시설" value={!ready?'–':safetyStatus} line={!ready?none:'경찰서·지구대·파출소 · 2km · 안전 점수 아님'} onClick={()=>onOpen('safety')}/>
       </div>
       <div className="near-rows">{(['bus','subway'] as const).map(kind=>{const station=transit.nearby?.data?.stations.find(s=>s.kind===kind);const label=kind==='bus'?'가까운 버스정류장':'가까운 지하철역';
         return <button key={kind} type="button" className="near-row" data-kind={kind} onClick={()=>onOpen('transit')}><span className="near-icon"><img src={stationIcon[kind]} alt=""/></span><span className="near-text"><strong>{label}</strong><span>{!ready?none:!transit.nearby||transit.nearby.status==='loading'?'조회 중…':station?station.name:'자료 없음'}</span></span>{station&&<span className="near-time"><WalkTime destination={station.coordinates} compact/></span>}</button>;})}</div>
@@ -174,6 +177,10 @@ function Detail({view,onView,onClose}:{view:DetailView|null;onView:(v:DetailView
     </div>
   </aside>;
 }
+/** 치안 지도 버튼: 안전시설은 기본 표시, 범죄주의구간은 '주의구간 보기'를 켰을 때만 참고로 겹친다. */
+function SafetyMapSubs(){const safety=useSafety(),available=safety.state?.result?.status==='available'&&!safety.layerError;
+  return <div className="map-subs" role="group" aria-label="치안 지도 표시">{safetyInfraKinds.map(([kind,label,emoji])=><span key={kind} className="map-sub map-sub-legend" data-safety-kind={kind}><span className="map-sub-icon"><span className="map-icon-text">{emoji}</span></span>{label}</span>)}
+    <button type="button" className="map-sub" aria-pressed={safety.visible&&available} disabled={!available} title="공식 범죄 밀도분석 참고 지도 · 실제 사건 위치나 집의 위험도가 아닙니다" onClick={()=>safety.setVisible(!safety.visible)}>주의구간 보기</button></div>;}
 /** 생활 편의 타일: 종류별 가장 가까운 곳 (직선거리) */
 function LifeTiles(){
   const {places,enabled,categories,focus,focusId}=useFacilities();const {data,selected}=useApp();
