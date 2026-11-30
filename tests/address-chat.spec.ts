@@ -78,7 +78,7 @@ async function mockRecommend(page:Page){
 test('PC: recommendation starts from the guide card, survives tab changes, shows the zone in the workspace map and ends back to address Q&A',async({page})=>{
   const sent:Sent[]=[];await setup(page,sent);const log=await mockRecommend(page);await page.setViewportSize({width:1440,height:900});
   await page.goto('/explore');const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'});
-  await expect(page.locator('#ai-recommend-card')).toHaveCount(0);await expect(chat.locator('.chat-recommend-start')).toContainText('나에게 맞는 동네를 찾고 있나요?');
+  await expect(page.locator('#ai-recommend-card')).toHaveCount(0);await expect(chat.locator('.chat-recommend-start')).toContainText('나에게 맞는 동네 찾기');
   await startRec(page);await expect(chat).toContainText('AI 동네 추천 중');
   await chat.getByLabel('동네 조건 입력').fill('연세대학교까지 30분, 편의점·세탁소 도보 5분');await chat.getByRole('button',{name:'보내기'}).click();
   await expect(chat).toContainText('대중교통 30분도 괜찮으신가요?');expect(log.candidates).toBe(0);

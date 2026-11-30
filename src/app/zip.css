@@ -1928,3 +1928,8 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .ui-details{font-size:12px;line-height:1.5;margin-block:8px}
 .ui-details>summary{cursor:pointer}
 .ui-details p{margin-block:6px}
+
+/* The AI column now contains only the shared chat. */
+.col-ai>.chat-dock{margin-bottom:0}
+
+@media(max-width:1099px){#content .col-ai.ai-open .chat-dock{flex:1;min-height:0;height:auto}}

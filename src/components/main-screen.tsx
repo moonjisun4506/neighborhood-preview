@@ -44,8 +44,8 @@ function WinBar({title,sub,children}:{title:ReactNode;sub?:ReactNode;children?:R
 /** 메인 한 화면: 로고·메모장 | 지도 | 동네정보·주요장소 (+ 상세 창, 탭으로 전환) — my-area 배치 */
 export function MainScreen({initialView=null,focusSummary=false}:{initialView?:DetailView|null;focusSummary?:boolean}){
   const [view,setView]=useState<DetailView|null>(initialView);const [memoOpen,setMemoOpen]=useState(false);const ai=useAi();
-  // Former AI 요약 tab and links (/summary) open the AI 요약 card in the AI area.
-  useEffect(()=>{if(focusSummary)ai.openSummary();
+  // Legacy summary links open the unified chat.
+  useEffect(()=>{if(focusSummary)ai.setOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
   // 챗봇 추천의 [지도에서 보기]: 좁은 화면에서는 아래 상세 시트를 닫아 추천 동네 지도를 가리지 않게 한다.
