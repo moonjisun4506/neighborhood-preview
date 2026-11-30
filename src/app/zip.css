@@ -1869,3 +1869,8 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .safety-infra-missing { margin: 8px 0 4px; padding-left: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
 .safety-infra-missing li + li { margin-top: 4px; }
 .safety-zone-meaning { font-size: 12.5px; }
+/* 치안: 서울시 안심귀갓길(초록 선) 목록·팝업 */
+.safe-route-toggle { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; font-size: 13px; }
+.safe-route-group .walking-label[data-walking="straight"] { color: #0b6b35; }
+.safe-route-popup p { margin: 4px 0 0; font-size: 12.5px; }
+.map-sub-route[aria-pressed="true"] { border-color: #1f9d55; }

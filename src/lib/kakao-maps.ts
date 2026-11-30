@@ -16,8 +16,9 @@ export interface KakaoMaps {
   CustomOverlay:new(options:{position:LatLng;content:HTMLElement;xAnchor?:number;yAnchor?:number;zIndex?:number;map?:KakaoMap})=>Overlay;
   AbstractOverlay:new()=>AbstractOverlay;
   Polygon?:new(options:{path:LatLng[];strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle?:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
+  Polyline?:new(options:{path:LatLng[];strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle?:string;zIndex?:number;map?:KakaoMap})=>Overlay&{setOptions(options:{strokeWeight?:number;strokeColor?:string;strokeOpacity?:number;zIndex?:number}):void};
   Circle:new(options:{center:LatLng;radius:number;strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
-  event:{addListener(target:KakaoMap,event:string,listener:()=>void):void;removeListener(target:KakaoMap,event:string,listener:()=>void):void;};
+  event:{addListener(target:KakaoMap|Overlay,event:string,listener:()=>void):void;removeListener(target:KakaoMap|Overlay,event:string,listener:()=>void):void;};
 }
 declare global {interface Window {kakao?:{maps:KakaoMaps};}}
 let pending:Promise<KakaoMaps>|undefined;

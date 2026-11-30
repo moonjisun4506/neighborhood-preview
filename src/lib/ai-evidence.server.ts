@@ -14,6 +14,8 @@ import {safetyData} from './safety.server';
 import {safetyEvidenceText,safetyEvidenceSource} from './safety';
 import {safetyInfra} from './safety-infra.server';
 import {safetyInfraCaution,safetyInfraKinds,safetyInfraSummary,safetyInfraUnavailable} from './safety-infra';
+import {nearbySafeRoutes} from './safe-routes.server';
+import {isSeoulAddress,safeRouteCaution,safeRouteSourceText,safeRouteSummary} from './safe-routes';
 import {nearbyNoise} from './noise.server';
 import {practicalEvidence} from './practical-evidence.server';
 import {kakaoRoutes} from './kakao-route.server';
@@ -92,10 +94,13 @@ export async function collectEvidence(input:SummaryRequest){
     // 주변 안전 인프라: 실제 위치가 확인된 경찰서·지구대·파출소만, 직선거리와(캐시에 있으면) 확인된 도보 시간. 점수·등급·안전 판단 없음.
     if(input.addresses.length===1){
       const infra=await safetyInfra(address.coordinates!).catch(()=>null);
-      add('safety',safetyInfraSummary(infra),'주소 카드 · 카카오 장소 검색(경찰서·지구대·파출소)');
+      // 서울시 안심귀갓길(공식 정적 자료): 직선 최단거리만. 도보 시간·현재 운영 여부·안전 판단은 말하지 않는다.
+      const seoul=isSeoulAddress(address.address),routes=seoul?nearbySafeRoutes(address.coordinates!,input.radius):null;
+      add('safety',safetyInfraSummary(infra,''),'주소 카드 · 카카오 장소 검색(경찰서·지구대·파출소)');
+      add('safety',safeRouteSummary({supported:seoul,result:routes,radius:input.radius})+(routes?.routes[0]?` 가장 가까운 경로는 ${routes.routes[0].name}${routes.routes[0].detail?`(${routes.routes[0].detail})`:''}입니다. ${safeRouteCaution}`:''),seoul&&routes?'주소 카드 · '+safeRouteSourceText(routes.source):'주소 카드 · 안심귀갓길 데이터 미지원 지역');
       if(infra?.status==='ok')for(const [kind,label] of safetyInfraKinds){const place=infra.places.find(p=>p.kind===kind);if(!place)continue;const walk=await cachedWalk(address.coordinates!,place.coordinates);
         add('safety',`가장 가까운 ${label}은 ${place.name}이며, ${walk?walkPhrase(walk):`직선 약 ${Math.round(place.distanceMeters)}m(직선거리 · 도보 시간 미확인)`}입니다.`,'주소 카드 · 카카오 장소 검색'+(walk?` · ${walk.provider==='tmap'?'TMAP':'카카오'} 확인된 도보 경로`:''));}
-      add('safety',safetyInfraUnavailable[1].text+' '+safetyInfraCaution,'주소 카드 · 안전시설 자료 한계');
+      add('safety',safetyInfraUnavailable[0].text+' '+safetyInfraCaution,'주소 카드 · 안전시설 자료 한계');
     }
   }
   if(input.addresses.length>1){add('overview','선택한 주소들의 같은 조건에서 조회된 시설·교통·월세 정보를 비교했습니다. 주소의 순위나 거주 적합성은 판단하지 않습니다.','공통 비교 조건');

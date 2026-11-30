@@ -1,0 +1,18 @@
+{
+  "datasetId": "OA-21695",
+  "title": "서울시 안심귀갓길 경로",
+  "provider": "서울특별시 디지털도시국 공간정보과",
+  "pageUrl": "https://data.seoul.go.kr/dataList/OA-21695/S/1/datasetView.do",
+  "file": "안심귀갓길 경로 데이터_SHP.zip (포털 파일 수정일 2023-07-03)",
+  "download": "공개 파일 다운로드(로그인 없음): POST https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do infId=OA-21695 infSeq=3 seq=7",
+  "downloadedAt": "2026-11-30",
+  "zipSha256": "1575027f613a2386c0728471b803c0136124bb0599f2c9e13603725f4f7d0ddf",
+  "shpSha256": "aa553c8574b05d30d0129b4ad674cd2c4ce09b74e70bb4a13ca18d6128630650",
+  "dbfSha256": "dd46aa167c7d0cb4ec7abe9d6dc032582409794c1077b0d009f5d75d52f5ab7c",
+  "portalDataUpdated": "2023-04-21",
+  "updateCycle": "비정기(자료변경시)",
+  "license": "이용허락범위 제한 없음 (서울 열린데이터광장 표기) · 출처: 서울특별시 표시",
+  "crs": "GCS_WGS_1984 (경도·위도)",
+  "encoding": "EUC-KR",
+  "geometry": "Polyline (SHP type 3)"
+}

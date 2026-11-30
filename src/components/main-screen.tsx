@@ -56,9 +56,9 @@ export function MainScreen({initialView=null,focusSummary=false}:{initialView?:D
   useWalkingData([...facilitiesState.places.map(p=>p.coordinates),...transitState.stations.map(s=>s.coordinates)],[...(nearestPlace?[nearestPlace.coordinates]:[]),...nearestStations.map(s=>s.coordinates)]);
   const open=(next:DetailView)=>{setView(next);const s=segForView[next];if(s)setSeg(s);if(next==='safety')safety.activate();if(next==='noise')noise.setVisible(true);};
   // Map ↔ 생활편의/정류장 sync (PC): choosing a marker opens the matching list with that place selected. On phones the map card shows it.
-  useEffect(()=>{if(!window.matchMedia('(min-width: 1100px)').matches)return;if(facilitiesState.focusId&&view!=='life')setView('life');else if(transitState.focusStationId&&view!=='transit')setView('transit');else if(safety.infraFocusId&&view!=='safety')setView('safety');
+  useEffect(()=>{if(!window.matchMedia('(min-width: 1100px)').matches)return;if(facilitiesState.focusId&&view!=='life')setView('life');else if(transitState.focusStationId&&view!=='transit')setView('transit');else if((safety.infraFocusId||safety.routeFocusId)&&view!=='safety')setView('safety');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[facilitiesState.focusId,transitState.focusStationId,safety.infraFocusId]);
+  },[facilitiesState.focusId,transitState.focusStationId,safety.infraFocusId,safety.routeFocusId]);
   useEffect(()=>{if(initialView==='safety')safety.activate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
@@ -180,6 +180,7 @@ function Detail({view,onView,onClose}:{view:DetailView|null;onView:(v:DetailView
 /** 치안 지도 버튼: 안전시설은 기본 표시, 범죄주의구간은 '주의구간 보기'를 켰을 때만 참고로 겹친다. */
 function SafetyMapSubs(){const safety=useSafety(),available=safety.state?.result?.status==='available'&&!safety.layerError;
   return <div className="map-subs" role="group" aria-label="치안 지도 표시">{safetyInfraKinds.map(([kind,label,emoji])=><span key={kind} className="map-sub map-sub-legend" data-safety-kind={kind}><span className="map-sub-icon"><span className="map-icon-text">{emoji}</span></span>{label}</span>)}
+    {safety.routesSupported&&<button type="button" className="map-sub map-sub-route" aria-pressed={safety.showRoutes} title="서울시 공식 안심귀갓길 경로(과거 현장조사 자료)" onClick={()=>safety.setShowRoutes(!safety.showRoutes)}><span className="map-sub-icon"><span className="map-icon-text">🛡️</span></span>안심귀갓길 보기</button>}
     <button type="button" className="map-sub" aria-pressed={safety.visible&&available} disabled={!available} title="공식 범죄 밀도분석 참고 지도 · 실제 사건 위치나 집의 위험도가 아닙니다" onClick={()=>safety.setVisible(!safety.visible)}>주의구간 보기</button></div>;}
 /** 생활 편의 타일: 종류별 가장 가까운 곳 (직선거리) */
 function LifeTiles(){

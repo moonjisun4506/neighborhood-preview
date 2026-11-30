@@ -35,8 +35,8 @@ for(const width of [1440,390])test(`MOCK 치안 tab: safety infrastructure list 
   await page.goto('/');await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});expect(infraCalls).toBe(0);// not queried until 치안 is opened
   await openDetail(page,'치안');
   const panel=page.getByRole('region',{name:'주변 안전 인프라'});
-  await expect(panel.locator('.safety-infra-summary')).toHaveText('집에서 2km 안에 경찰서 1곳, 지구대·파출소 1곳이 확인됩니다. 안심귀갓길 정보는 현재 확인되지 않았습니다.');
-  await expect(panel.locator('[data-infra-missing="safe-route"]')).toContainText('지도에 노선을 표시하지 않습니다');await expect(panel.locator('[data-infra-missing="safe-house"]')).toContainText('주소만 제공');
+  await expect(panel.locator('.safety-infra-summary')).toHaveText('집에서 2km 안에 경찰서 1곳, 지구대·파출소 1곳이 확인됩니다. 서울 외 지역은 안심귀갓길 공식 데이터를 연동하지 않아 확인하지 않았습니다(데이터 미지원).');// fixture address is not in Seoul
+  await expect(panel.locator('[data-infra-missing="safe-house"]')).toContainText('주소만 제공');
   const row=panel.locator('.facility-result[data-infra-id="patrol-1"]');await expect(row).toContainText('지구대·파출소 · 직선 334m · 출처: 카카오 장소 검색');await expect(row.locator('.walking-label')).toHaveText('선택 시 확인');
   // Crime-zone overlay: off by default, only shown when '주의구간 보기' is turned on.
   await expect(page.locator('.safety-overlay')).toHaveCount(0);await expect(page.locator('.safety-infra-marker')).toHaveCount(2);
