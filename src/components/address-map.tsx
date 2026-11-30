@@ -11,8 +11,7 @@ import {NoisePointDetails} from './noise-panel';
 import {noiseDisclaimer} from '@/lib/noise';
 import {useSafety} from './safety-provider';
 import {inspectSafetyRaster} from '@/lib/safety-raster';
-import {PlaceWalkingDetails,walkShortText} from './facility-walking';
-import {subscribeRoutes,walkingStatus} from '@/lib/route-client';
+import {PlaceWalkingDetails} from './facility-walking';
 import {BusRouteBadges} from './bus-route-badges';
 import {facilityIcon,facilityShort,homeIcon,iconNode,noiseIcon,stationIcon} from '@/lib/zip-icons';
 const fitNearMeters=1000,fitFarMeters=2000,fitMaxLevel=7;
@@ -80,25 +79,18 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
   const expanded=useRef<{keys:Set<string>;level:number|null;pending:boolean}>({keys:new Set(),level:null,pending:false});const [expandTick,setExpandTick]=useState(0);
   useEffect(()=>{expanded.current={keys:new Set(),level:null,pending:false};},[selected?.id]);
   const selectedKey=focusId?'f:'+focusId:focusStationId?'s:'+focusStationId:null;
-  // 아이콘 아래 '도보 N분': 이 탭의 도보 캐시(카카오·TMAP)만 읽는다. 표시만을 위해 API를 부르지 않고, 캐시가 바뀌면 글자만 고친다.
-  const walkLabels=useRef(new Map<HTMLElement,Coordinates>());
-  const paintWalks=()=>{const origin=coordinate;for(const [label,destination] of walkLabels.current){const status=origin?walkingStatus(origin,destination):{state:'idle' as const};label.textContent=walkShortText(status);label.dataset.walking=status.state;}};
-  useEffect(()=>{paintWalks();return subscribeRoutes(paintWalks);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[coordinate?.lat,coordinate?.lng]);
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current,box=container.current;if(!loaded||!api||!activeMap||!box)return;
     const projection=activeMap.getProjection(),zoom=activeMap.getLevel(),ex=expanded.current,gap=46;
     if(!ex.pending&&ex.level!==null&&zoom>ex.level)expanded.current={keys:new Set(),level:null,pending:false};   // 다시 축소하면 원래대로 묶기
     const cluster=(items:Pin[])=>{const groups:{x:number;y:number;items:Pin[]}[]=[];for(const it of items){const p=projection.containerPointFromCoords(new api.LatLng(it.lat,it.lng));const hit=groups.find(g=>(g.x-p.x)**2+(g.y-p.y)**2<gap*gap);const item={...it,px:p.x,py:p.y};if(hit)hit.items.push(item);else groups.push({x:p.x,y:p.y,items:[item]});}return groups;};
-    const overlays:Overlay[]=[];walkLabels.current.clear();
+    const overlays:Overlay[]=[];
     const icon=(it:Pin)=>it.kind==='facility'?iconNode(facilityIcon(it.category!),facilityShort(it.category!)):iconNode(stationIcon[it.stationKind!],it.stationKind==='bus'?'버스':'역');
     const single=(it:Pin)=>{
       const button=document.createElement('button');button.type='button';const on=it.key===selectedKey;
       if(it.kind==='facility'){button.className='facility-map-marker map-pin';Object.assign(button.dataset,{category:it.category!,placeId:it.id,placeIds:it.id,count:'1',lat:String(it.lat),lng:String(it.lng),distance:String(it.distance)});button.setAttribute('aria-label','시설: '+it.name);}
       else{button.className='transit-map-marker facility-station-marker map-pin';Object.assign(button.dataset,{kind:it.stationKind!,stationId:it.id});button.setAttribute('aria-label',`${it.stationKind==='bus'?'버스정류장':'지하철역'}: ${it.name}`);}
       button.title=it.name;button.appendChild(icon(it));
-      if(it.kind==='facility'){const walk=document.createElement('span');walk.className='map-pin-label map-walk';walkLabels.current.set(walk,{lat:it.lat,lng:it.lng});button.appendChild(walk);}
       button.classList.toggle('is-selected',on);button.setAttribute('aria-pressed',String(on));
       button.onclick=event=>{event.stopPropagation();if(it.kind==='facility')focus(it.id);else focusStation(it.id);};
       overlays.push(new api.CustomOverlay({map:activeMap,position:new api.LatLng(it.shown?.lat??it.lat,it.shown?.lng??it.lng),content:button,yAnchor:.5,zIndex:on?40:it.kind==='facility'?15:6}));
@@ -129,7 +121,6 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     const keys=expanded.current.keys;
     cluster(pins.filter(it=>!keys.has(it.key)&&it.key!==selectedKey)).forEach(g=>g.items.length>1?group(g):single(g.items[0]));
     cluster(pins.filter(it=>keys.has(it.key)||it.key===selectedKey)).forEach(g=>{if(g.items.length>1)spread(g);g.items.forEach(single);});
-    paintWalks();
     return()=>overlays.forEach(o=>o.setMap(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[loaded,pins,idleTick,expandTick,selectedKey,focus,focusStation]);

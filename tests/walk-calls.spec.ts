@@ -27,7 +27,8 @@ test('MOCK page entry: cache peek first, at most 3 walking lookups, same values 
   expect(walks.length-before).toBeLessThanOrEqual(1);// only the never-resolved subway may be tried again; resolved routes come from cache
 });
 
-test('MOCK map icon, 생활편의 list and popup show the same cached walking time; uncached places say 선택 시 확인',async({page})=>{
+for(const width of [1440,390])test(`MOCK map shows icons only; popup and 생활편의 list show the same cached walking time at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});
   const home={id:'walk-home-2',label:'집',address:'집',source:'kakao',coordinates:{lat:37.55,lng:126.91}},iso=(ms:number)=>new Date(Date.now()+ms).toISOString();
   const walks:unknown[]=[];
   await page.addInitScript(a=>{if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[a],selectedId:a.id,saved:[],compare:[],notes:{},layers:['convenience','medical'],facilityLayerVersion:1,radius:500}));},home);
@@ -42,8 +43,9 @@ test('MOCK map icon, 생활편의 list and popup show the same cached walking ti
   await expect(okRow.locator('.walking-label')).toHaveText('도보 3분 · 210m');expect(walks).toHaveLength(1);
   const id=(await okRow.getAttribute('data-place-id'))!;
   await expect(page.locator('.facility-result .walking-label[data-walking=idle]').first()).toHaveText('선택 시 확인');
-  const marker=await selectMarker(page,id);await expect(marker.locator('.map-pin-label')).toHaveText('도보 3분');
+  const marker=await selectMarker(page,id);await expect(marker).toHaveClass(/is-selected/);if(width>=1100)await expect(okRow).toHaveAttribute('aria-pressed','true');// map ↔ list sync (PC; phones close the sheet to show the map)
   await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 3분 · 210m');expect(walks).toHaveLength(1);// cached: no new call
-  const labels=await page.locator('.facility-map-marker .map-pin-label').allTextContents();
-  for(const text of labels)expect(['도보 3분','선택 시 확인','도보 확인 중']).toContain(text);// never a guessed time
+  // The map shows the facility icon only: no walking text under any marker (PC and mobile alike).
+  await expect(page.locator('.map-pin-label')).toHaveCount(0);await expect(marker).not.toContainText('도보');await expect(marker).not.toContainText('선택 시 확인');
+  await expect(marker.locator('.map-icon img, .map-icon .map-icon-text')).toHaveCount(1);
 });
