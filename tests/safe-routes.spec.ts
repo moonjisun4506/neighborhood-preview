@@ -58,7 +58,8 @@ for(const width of [1440,390])test(`MOCK 치안: official Seoul safe routes draw
   const group=page.locator('.safe-route-group');const row=group.locator(`.facility-result[data-route-id="${r.id}"]`);
   await expect(row).toContainText('종로안심04');await expect(row).toContainText('필운대로5길');await expect(row).toContainText('조사일 2022-11-09');await expect(row.locator('.walking-label')).toHaveText(/^직선 최단 \d+m$/);
   await expect(group).toContainText('서울특별시 서울시 안심귀갓길 경로(OA-21695) · 현장조사 2022-07-27~2022-12-03 · 포털 갱신 2023-04-21');await expect(group).toContainText('도보 시간은 확인하지 않았습니다');
-  await expect(page.locator('.safety-infra-summary')).toContainText('지구대·파출소 1곳이 확인됩니다. 집에서 직선거리 약');
+  // The summary covers police offices only; route details (straight-line distance) live in the 안심귀갓길 rows.
+  await expect(page.locator('.safety-infra-summary')).toHaveText('집에서 2km 안에 지구대·파출소 1곳이 확인됩니다.');await expect(group).toContainText('직선 최단거리');
   const state=page.getByTestId('safe-routes');await expect(state).not.toHaveAttribute('data-count','0');
   const count=Number(await state.getAttribute('data-count'));expect(count).toBe(await group.locator('.facility-result[data-route-id]').count());
   await expect(page.locator('.safety-infra-marker')).toHaveCount(1);await expect(page.locator('.safety-overlay')).toHaveCount(0);// police kept, crime zones hidden

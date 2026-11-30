@@ -35,12 +35,17 @@ for(const width of [1440,390])test(`MOCK 치안 tab: safety infrastructure list 
   await page.goto('/');await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});expect(infraCalls).toBe(0);// not queried until 치안 is opened
   await openDetail(page,'치안');
   const panel=page.getByRole('region',{name:'주변 안전 인프라'});
-  await expect(panel.locator('.safety-infra-summary')).toHaveText('집에서 2km 안에 경찰서 1곳, 지구대·파출소 1곳이 확인됩니다. 서울 외 지역은 안심귀갓길 공식 데이터를 연동하지 않아 확인하지 않았습니다(데이터 미지원).');// fixture address is not in Seoul
-  await expect(panel.locator('[data-infra-missing="safe-house"]')).toContainText('주소만 제공');
-  const row=panel.locator('.facility-result[data-infra-id="patrol-1"]');await expect(row).toContainText('지구대·파출소 · 직선 334m · 출처: 카카오 장소 검색');await expect(row.locator('.walking-label')).toHaveText('선택 시 확인');
+  await expect(panel.locator('.safety-infra-summary')).toHaveText('집에서 2km 안에 경찰서 1곳, 지구대·파출소 1곳이 확인됩니다.');
+  // Fixture address is not in Seoul: the 안심귀갓길 section says the data is not supported (never claims there is none).
+  await expect(panel.locator('.safe-route-group [data-route-status="unsupported"]')).toHaveText('서울 외 지역은 안심귀갓길 공식 데이터를 연동하지 않아 확인하지 않았습니다(데이터 미지원).');
+  await expect(panel.locator('[data-infra-missing="safe-house"]')).toHaveText('💡 안심지킴이집 등 공식 안심시설: 위치 자료 미지원');await expect(panel.locator('.ui-details')).toContainText('공개 자료가 주소만 제공해 실제 위치를 확인할 수 없어 표시하지 않습니다');// reason kept in ⓘ 상세 정보
+  const row=panel.locator('.facility-result[data-infra-id="patrol-1"]');await expect(row).toContainText('검증지구대');await expect(row).toContainText('직선 334m');// name and straight-line distance in the row
+  await expect(panel.locator('[data-safety-kind="patrol"] h4')).toContainText('지구대·파출소');await expect(panel.locator('[data-safety-kind="patrol"]').locator('[data-infra-id="patrol-1"]')).toHaveCount(1);// type = its group
+  await expect(panel.locator('.ui-details').first()).toContainText('카카오 장소 검색');// source kept in ⓘ 상세 정보
+  await expect(row.locator('.walking-label')).toHaveText('선택 시 확인');
   // Crime-zone overlay: off by default, only shown when '주의구간 보기' is turned on.
   await expect(page.locator('.safety-overlay')).toHaveCount(0);await expect(page.locator('.safety-infra-marker')).toHaveCount(2);
-  await expect(page.getByRole('region',{name:'주변 치안 정보'})).toContainText('실제 사건 위치나 건수, 이 집의 위험도를 뜻하지 않으며');
+  await expect(page.getByRole('region',{name:'주변 치안 정보'})).toContainText('공식 참고 지도이며, 실제 사건 위치·건수나 이 집의 위험도를 뜻하지 않습니다.');
   expect(walks).toHaveLength(0);// nothing is walked automatically for safety facilities
   await row.click();await expect(row).toHaveAttribute('aria-pressed','true');
   if(width<1100)await page.getByRole('button',{name:'닫고 메인으로'}).click();
