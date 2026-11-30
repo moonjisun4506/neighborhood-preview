@@ -47,6 +47,11 @@ async function query<T extends Value>(kind:'transit'|'walk',origin:Coordinates,d
 }
 export const fetchRoutes=(origin:Coordinates,destination:Coordinates,signal?:AbortSignal)=>query<TransitRoutes&{expiresAt:string}>('transit',origin,destination,signal);
 export const fetchWalking=(origin:Coordinates,destination:Coordinates,signal?:AbortSignal)=>query<WalkingRoute>('walk',origin,destination,signal);
+/** A chat question uses the same tab/server caches and deduplicated walking endpoint as list selections. */
+export async function fetchChatWalking(origin:Coordinates,destination:Coordinates,signal?:AbortSignal){
+  signal?.throwIfAborted();await peekWalking(origin,[destination]);signal?.throwIfAborted();
+  return fetchWalking(origin,destination,signal);
+}
 /** Copies already-saved walking routes (server DB cache) into this tab in one request. Never calls Kakao or TMAP. */
 export async function peekWalking(origin:Coordinates,destinations:Coordinates[]){
   const wanted=destinations.filter(d=>{const id=key('walk',origin,d);return !peeked.has(id)&&!pending.has(id)&&!read(id);}).slice(0,60);

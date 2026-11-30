@@ -51,6 +51,7 @@ export function MainScreen({initialView=null,focusSummary=false}:{initialView?:D
   // 챗봇 추천의 [지도에서 보기]: 좁은 화면에서는 아래 상세 시트를 닫아 추천 동네 지도를 가리지 않게 한다.
   const recommend=useRecommend();useEffect(()=>{if(recommend.mapOpen&&window.matchMedia('(max-width: 959px)').matches)setView(null);},[recommend.mapOpen,recommend.selected]);const [seg,setSeg]=useState<Seg>(initialView&&segForView[initialView]?segForView[initialView]!:'life');
   const safety=useSafety();const noise=useNoise();const facilitiesState=useFacilities();const transitState=useTransit();
+  useEffect(()=>{if(!ai.mapPlace)return;setSeg(ai.mapPlace.kind?'transit':'life');setView(window.matchMedia('(min-width: 1100px)').matches?(ai.mapPlace.kind?'transit':'life'):null);},[ai.mapPlace]);
   // 화면에 보이는 시설·정류장은 저장된 도보 캐시만 확인하고, 새로 조회하는 곳은 가장 가까운 시설·버스정류장·지하철역 1곳씩(최대 3건)뿐이다.
   const nearestPlace=[...facilitiesState.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestStations=(['bus','subway'] as const).map(kind=>transitState.nearby?.data?.stations.find(s=>s.kind===kind)).filter(s=>!!s);
   useWalkingData([...facilitiesState.places.map(p=>p.coordinates),...transitState.stations.map(s=>s.coordinates)],[...(nearestPlace?[nearestPlace.coordinates]:[]),...nearestStations.map(s=>s.coordinates)]);
