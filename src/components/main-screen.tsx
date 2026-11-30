@@ -33,9 +33,10 @@ const views:{id:DetailView;label:string;title:string}[]=[
   {id:'rent',label:'월세',title:'💰 월세.zip'},{id:'commute',label:'주요 장소',title:'📍 주요장소.zip'}
 ];
 const radii=[300,500,1000] as const;const radiusText=(r:number)=>r>=1000?`${r/1000}km`:`${r}m`;
-type Seg='all'|'life'|'transit'|'noise'|'safety';
-const segs:{id:Seg;label:string}[]=[{id:'all',label:'전체'},{id:'life',label:'생활'},{id:'transit',label:'교통'},{id:'noise',label:'소음'},{id:'safety',label:'치안'}];
-const layersFor:Record<Seg,MapLayers>={all:{facilities:true,stations:true,noise:false,safety:false},life:{facilities:true,stations:false,noise:false,safety:false},transit:{facilities:false,stations:true,noise:false,safety:false},noise:{facilities:false,stations:false,noise:true,safety:false},safety:{facilities:false,stations:false,noise:false,safety:true}};
+// '전체'는 '생활'(시설)과 '교통'(정류장)을 합친 것과 같아 '생활'로 통합했다: '생활'에서 시설과 정류장을 함께 보고 두 필터를 모두 쓴다.
+type Seg='life'|'transit'|'noise'|'safety';
+const segs:{id:Seg;label:string}[]=[{id:'life',label:'생활'},{id:'transit',label:'교통'},{id:'noise',label:'소음'},{id:'safety',label:'치안'}];
+const layersFor:Record<Seg,MapLayers>={life:{facilities:true,stations:true,noise:false,safety:false},transit:{facilities:false,stations:true,noise:false,safety:false},noise:{facilities:false,stations:false,noise:true,safety:false},safety:{facilities:false,stations:false,noise:false,safety:true}};
 const segForView:Partial<Record<DetailView,Seg>>={life:'life',transit:'transit',noise:'noise',safety:'safety'};
 const meters=(m:number)=>m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m';
 function WinBar({title,sub,children}:{title:ReactNode;sub?:ReactNode;children?:ReactNode}){return <div className="win-bar"><span className="win-dots" aria-hidden="true"><i/><i/><i/></span><h2 className="win-title">{title}{sub&&<span className="win-sub">{sub}</span>}</h2>{children}</div>;}
@@ -47,7 +48,7 @@ export function MainScreen({initialView=null,focusSummary=false}:{initialView?:D
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
   // 챗봇 추천의 [지도에서 보기]: 좁은 화면에서는 아래 상세 시트를 닫아 추천 동네 지도를 가리지 않게 한다.
-  const recommend=useRecommend();useEffect(()=>{if(recommend.mapOpen&&window.matchMedia('(max-width: 959px)').matches)setView(null);},[recommend.mapOpen,recommend.selected]);const [seg,setSeg]=useState<Seg>(initialView&&segForView[initialView]?segForView[initialView]!:'all');
+  const recommend=useRecommend();useEffect(()=>{if(recommend.mapOpen&&window.matchMedia('(max-width: 959px)').matches)setView(null);},[recommend.mapOpen,recommend.selected]);const [seg,setSeg]=useState<Seg>(initialView&&segForView[initialView]?segForView[initialView]!:'life');
   const safety=useSafety();const noise=useNoise();const facilitiesState=useFacilities();const transitState=useTransit();
   // 화면에 보이는 시설·정류장은 저장된 도보 캐시만 확인하고, 새로 조회하는 곳은 가장 가까운 시설·버스정류장·지하철역 1곳씩(최대 3건)뿐이다.
   const nearestPlace=[...facilitiesState.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestStations=(['bus','subway'] as const).map(kind=>transitState.nearby?.data?.stations.find(s=>s.kind===kind)).filter(s=>!!s);
@@ -90,10 +91,10 @@ function MapWindow({seg,setSeg,memoOpen,onMemo,onOpen}:{onOpen:(v:DetailView)=>v
       <div className="map-filters" role="group" aria-label="지도에 보일 종류">
         <div className="map-top-row"><div className="map-seg">{segs.map(s=><button key={s.id} type="button" className="map-seg-btn" aria-pressed={seg===s.id} onClick={()=>setSeg(s.id)}>{s.label}</button>)}</div>
         <div className="map-radius" role="group" aria-label="검색 반경" title="선택한 집에서 직선거리 기준 · 도보 시간과 다릅니다">{radii.map(r=><button key={r} type="button" className="map-radius-btn" aria-pressed={data.radius===r} onClick={()=>update({radius:r})}>{radiusText(r)}</button>)}</div></div>
-        {(seg==='all'||seg==='life')&&<div className="map-subs" aria-label="생활시설 종류">
+        {seg==='life'&&<div className="map-subs" aria-label="생활시설 종류">
           {facilityCategories.map(([id,label])=>{const on=data.layers.includes(id),icon=facilityIcon(id);return <button key={id} type="button" className="map-sub" data-category={id} aria-pressed={on} aria-label={label+(on?' 숨기기':' 보이기')} onClick={()=>update({layers:on?data.layers.filter(x=>x!==id):[...data.layers,id]})}><span className="map-sub-icon">{icon?<img src={icon} alt=""/>:<span className="map-icon-text">{facilityShort(id)}</span>}</span>{label}</button>;})}
         </div>}
-        {(seg==='all'||seg==='transit')&&<div className="map-subs" aria-label="정류장 종류">
+        {(seg==='life'||seg==='transit')&&<div className="map-subs" aria-label="정류장 종류">
           {(['bus','subway'] as const).map(kind=>{const on=kind==='bus'?transit.showBus:transit.showSubway;return <button key={kind} type="button" className="map-sub" aria-pressed={on} onClick={()=>(kind==='bus'?transit.setShowBus:transit.setShowSubway)(!on)}><span className="map-sub-icon"><img src={stationIcon[kind]} alt=""/></span>{kind==='bus'?'버스정류장':'지하철역'}</button>;})}
         </div>}
       </div>

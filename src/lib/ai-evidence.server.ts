@@ -1,6 +1,11 @@
 import {GET as facilitiesGet} from '@/app/api/facilities/route';
 import {GET as rentGet} from '@/app/api/rent/route';
-import {allowedRadii,facilityCategories,radiusLabel,straightLineDistance,type FacilityResponse} from './facilities';
+import {allowedRadii,facilityCategories,nearestFacilities,radiusLabel,straightLineDistance,type FacilityResponse} from './facilities';
+import {walkingRoute} from './walk-route.server';
+import type {WalkingRoute} from './kakao-route';
+// 시설 거리 안내: 지도·생활편의와 같은 도보 캐시(카카오→TMAP)에서 확인된 도보 시간을 먼저 쓰고, 없으면 직선거리임을 밝힌다. 외부 API는 부르지 않는다.
+const cachedWalk=async(origin:{lat:number;lng:number},destination:{lat:number;lng:number}):Promise<WalkingRoute|null>=>{try{const walk=await walkingRoute(origin,destination,{cacheOnly:true});return walk?.status==='ok'&&walk.seconds!==null?walk:null;}catch{return null;}};
+const walkPhrase=(walk:WalkingRoute)=>`확인된 도보 경로로 약 ${Math.max(1,Math.ceil(walk.seconds!/60))}분${walk.distanceMeters===null?'':`(${Math.round(walk.distanceMeters)}m)`}`;
 import {monthlyTransportCost,validCoordinates,type TransitNearby,type TransitRoutes} from './transit';
 import {rentMonths,housingTypes,type RentResult} from './rent';
 import {validAddress} from './saved.server';
@@ -53,8 +58,10 @@ export async function collectEvidence(input:SummaryRequest){
     add('overview',`${prefix}선택 주소 반경 ${radiusLabel(input.radius)}에서 ${available.length?available.map(f=>f.label).join('·')+'의 조회 결과를 확인했습니다.':'확인 가능한 생활시설 결과가 부족합니다.'} 미조회 정보는 추가 확인이 필요합니다.`,'카카오 조회 결과·선택 조건');
     add('facilities',`${prefix}기준 주소는 ${address.address}이며, 시설 검색 반경은 ${radiusLabel(input.radius)}이며 종류별로 가장 가까운 곳을 봅니다. 지도 화면 중심과 별개입니다.`,'선택 주소·검색 조건');
     for(const f of data.facilities){if(!f.data){add('facilities',`${prefix}${f.label} 정보 없음 · 조회에 실패해 개수와 거리를 알 수 없습니다.`,'카카오 조회 실패');continue;}
-      const nearest=f.data.places[0];add('facilities',`${prefix}${f.label} 조회 ${f.data.places.length}곳${f.data.limited||f.data.warning?'(일부 결과)':''}.${nearest?` 가장 가까운 조회 장소는 ${nearest.name}, 직선 약 ${Math.round(nearest.distanceMeters)}m입니다.`:' 검색 반경 내 반환된 장소가 없습니다.'} 전체 시설 수·도보 거리·영업 여부를 보장하지 않습니다.`,'카카오 실제 시설 조회');
-      if(nearest)add('benefits',`${prefix}조회된 ${f.label} 위치(${nearest.name}, 직선 약 ${Math.round(nearest.distanceMeters)}m)는 일상 동선을 확인할 때 참고할 수 있습니다. 실제 보행 경로와 운영시간은 별도 확인이 필요합니다.`,'카카오 실제 시설 조회·확인 안내');
+      const nearest=nearestFacilities(address.coordinates!,f.data.places,f.data.category,input.radius)[0]??f.data.places[0],walk=nearest?await cachedWalk(address.coordinates!,nearest.coordinates):null;
+      const distance=nearest?(walk?walkPhrase(walk):`직선 약 ${Math.round(nearest.distanceMeters)}m(직선거리 · 도보 시간 미확인)`):'';
+      add('facilities',`${prefix}${f.label} 조회 ${f.data.places.length}곳${f.data.limited||f.data.warning?'(일부 결과)':''}.${nearest?` 가장 가까운 조회 장소는 ${nearest.name}, ${distance}입니다.`:' 검색 반경 내 반환된 장소가 없습니다.'} 전체 시설 수·영업 여부를 보장하지 않습니다.`,walk?`카카오 실제 시설 조회 · ${walk.provider==='tmap'?'TMAP':'카카오'} 확인된 도보 경로`:'카카오 실제 시설 조회');
+      if(nearest)add('benefits',`${prefix}조회된 ${f.label} 위치(${nearest.name}, ${distance})는 일상 동선을 확인할 때 참고할 수 있습니다. 실제 보행 경로와 운영시간은 별도 확인이 필요합니다.`,'카카오 실제 시설 조회·확인 안내');
     }
     const submitted=input.transit.find(t=>t?.addressId===address.id),nearby=submitted?.nearby?.provider==='public'&&same(submitted.nearby.origin,address.coordinates!)&&submitted.nearby.radius===input.radius?await nearbyStations(address.coordinates!,input.radius):cleanNearby(submitted?.nearby??null,address.coordinates!,input.radius),routes=submitted?.routes?.provider==='kakao'&&input.destination?.coordinates?await kakaoRoutes(address.coordinates!,input.destination.coordinates).catch(()=>null):cleanRoutes(submitted?.routes??null,address.coordinates!,input.destination);
     if(nearby)for(const kind of ['bus','subway'] as const){const fact=nearbyKindFact(nearby,kind);add('transit',prefix+fact.text,fact.source);}else add('transit',`${prefix}주변 버스정류장·지하철역 정보 없음. 조회 실패·미조회 또는 오래된 자료이므로 추가 확인이 필요합니다.`,'교통 자료 미확인');

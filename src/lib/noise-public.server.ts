@@ -3,7 +3,7 @@ import proj4 from 'proj4';
 import csv from '@/data/noise-csv-2025.json';
 import type {Coordinates} from './demo-data';
 import {straightLineDistance} from './facilities';
-import {noiseDb,type NoisePoint,type NoiseSourceStatus} from './noise';
+import {noiseDb,type NoiseComparison,type NoisePoint,type NoiseSourceStatus} from './noise';
 const urls={rail_api:'https://www.data.go.kr/data/15164190/openapi.do',assessment_api:'https://www.data.go.kr/data/15142831/openapi.do',environment_csv:'https://www.data.go.kr/data/15065396/fileData.do'};
 const utm='+proj=utm +zone=52 +datum=WGS84 +units=m +no_defs';
 const xml=new XMLParser({ignoreAttributes:false,removeNSPrefix:true,parseTagValue:false});
@@ -38,7 +38,19 @@ export function railPoints(rows:Row[],spots:OfficialRailSpot[],origin:Coordinate
   const metrics=[];for(const [field,label]of [['grondDdtmAvgNvl','지면 위 주간 평균'],['grond22pmMsrmtNvl','지면 위 야간 22시'],['hnefDdtmAvgNvl','최고소음도 예상층 주간 평균'],['hnef22pmMsrmtNvl','최고소음도 예상층 야간 22시']]){const db=noiseDb(row[field]);if(db!==null)metrics.push({label,db});}if(!metrics.length)continue;
   points.push({id:`RAILAPI-${spot.spotCode}-${year}-${half}`,canonicalId:'R-'+spot.spotCode,periodSort:Number(year+(half==='상반기'?'0630':'1231')),kind:'rail',network:'manual',name:spot.spotName,address:String(row.msrmtAddr??spot.divName),coordinates,distanceMeters,metrics,measuredPeriod:`${year}년 ${half} (개별 측정일 미제공 · 과거 측정값)`,source:'한국환경공단 철도소음 측정정보 API',sourceUrl:urls.rail_api});
  }return {points,unmatched};}
-export function csvPoints(origin:Coordinates,radius:number):NoisePoint[]{return csv.records.flatMap(row=>{const distanceMeters=straightLineDistance(origin,row.coordinates);if(distanceMeters>radius)return [];const metrics=[];for(const [value,label]of [[row.day,'주간 평균'],[row.night,'야간 평균']]){const db=noiseDb(value);if(db!==null)metrics.push({label,db});}if(!metrics.length)return [];return [{id:`CSV-${row.spotCode}-${row.year}-${row.quarter}`,canonicalId:'EM-'+row.spotCode,periodSort:Number(row.year+String(Number(row.quarter)*3).padStart(2,'0')+'00'),kind:'environment',network:'manual',name:row.name,address:row.address,coordinates:row.coordinates,distanceMeters,metrics,measuredPeriod:`${row.year}년 ${row.quarter}분기 (CSV 과거 측정값 · 개별 측정일 미제공)`,source:'한국환경공단 환경소음 측정망 CSV',sourceUrl:urls.environment_csv} satisfies NoisePoint];}).sort((a,b)=>a.distanceMeters-b.distanceMeters).slice(0,8);}
+type CsvRecord=(typeof csv.records)[number]&{area?:string;city?:string};
+/** Compares one CSV point with the same quarter's official points of the same 지역 type: same city when it has 10+ points, else nationwide. */
+export function csvComparison(row:CsvRecord):NoiseComparison|undefined{
+  if(row.area!=='일반'&&row.area!=='도로')return undefined;
+  const same=(csv.records as CsvRecord[]).filter(r=>r.area===row.area&&r.year===row.year&&r.quarter===row.quarter);
+  const city=same.filter(r=>r.city===row.city),peers=city.length>=10?city:same,scope=city.length>=10?row.city!:'전국';
+  const rank=(key:'day'|'night')=>{const value=noiseDb(row[key]);const values=peers.map(r=>noiseDb(r[key])).filter((v):v is number=>v!==null);if(value===null||values.length<10)return undefined;
+    const below=values.filter(v=>v<value).length,equal=values.filter(v=>v===value).length,percent=Math.round((below+equal/2)/values.length*100);
+    return {level:percent<=25?'low' as const:percent>=75?'high' as const:'mid' as const,percent};};
+  const day=rank('day'),night=rank('night');if(!day&&!night)return undefined;
+  return {area:row.area,scope,peers:peers.length,period:`${row.year}년 ${row.quarter}분기`,...(day?{day}:{}),...(night?{night}:{})};
+}
+export function csvPoints(origin:Coordinates,radius:number):NoisePoint[]{return csv.records.flatMap(row=>{const distanceMeters=straightLineDistance(origin,row.coordinates);if(distanceMeters>radius)return [];const metrics=[];for(const [value,label]of [[row.day,'주간 평균'],[row.night,'야간 평균']]){const db=noiseDb(value);if(db!==null)metrics.push({label,db});}if(!metrics.length)return [];const comparison=csvComparison(row);return [{id:`CSV-${row.spotCode}-${row.year}-${row.quarter}`,canonicalId:'EM-'+row.spotCode,periodSort:Number(row.year+String(Number(row.quarter)*3).padStart(2,'0')+'00'),kind:'environment',network:'manual',name:row.name,address:row.address,coordinates:row.coordinates,distanceMeters,metrics,measuredPeriod:`${row.year}년 ${row.quarter}분기 (CSV 과거 측정값 · 개별 측정일 미제공)`,source:'한국환경공단 환경소음 측정망 CSV',sourceUrl:urls.environment_csv,...(comparison?{comparison}:{})} satisfies NoisePoint];}).sort((a,b)=>a.distanceMeters-b.distanceMeters).slice(0,8);}
 export function eiaBounds(origin:Coordinates,radius:number){const [x,y]=proj4('EPSG:4326',utm,[origin.lng,origin.lat]),pad=radius*1.02;return [x-pad,y-pad,x+pad,y+pad].join(',');}
 export function eiaFeatures(root:Row,origin:Coordinates,radius:number){const collection=object(root.FeatureCollection);if(!Object.hasOwn(collection,'@_numberOfFeatures'))throw new PublicNoiseError('unavailable');const members=object(collection.featureMembers);const records=list(members.NOISEVIBRATION_POINT);const points=records.flatMap(row=>{if(row.USE_YN!=='Y')return [];const point=object(object(row.the_geom).Point);if(!String(point['@_srsName']).endsWith('#32652'))return [];const position=String(point.pos).trim().split(/\s+/).map(Number);if(position.length!==2||position.some(n=>!Number.isFinite(n)))return [];const [lng,lat]=proj4(utm,'EPSG:4326',position),coordinates={lat,lng},distanceMeters=straightLineDistance(origin,coordinates);if(lat<33||lat>39||lng<124||lng>132||distanceMeters>radius)return [];return [{project:String(row.MGTNO),group:String(row.IVSTG_GB),name:String(row.IVSTG_SPOT),coordinates,distanceMeters}];});return {points,limited:Number(collection['@_numberOfFeatures'])>=100};}
 async function assessment(origin:Coordinates,radius:number){return cached('eia:'+origin.lat+','+origin.lng+','+radius,async()=>{

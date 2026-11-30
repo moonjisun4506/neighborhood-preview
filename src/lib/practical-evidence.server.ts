@@ -5,7 +5,7 @@ import type {TransitNearby,TransitRoutes} from './transit';
 import {monthlyTransportCost} from './transit';
 import {walkFresh,type WalkingRoute} from './kakao-route';
 import {walkingRoute} from './walk-route.server';
-import {noisePointsWithinRadius,type NoiseResult} from './noise';
+import {noiseComparisonText,noisePointsWithinRadius,type NoiseResult} from './noise';
 import type {RentResult} from './rent';
 
 export function verifiedWalkingGroups(groups:{label:string;walks:(WalkingRoute|null)[]}[]){
@@ -58,7 +58,7 @@ export async function practicalEvidence(input:SummaryRequest,address:AddressReco
     else add('commute','월 교통비는 실제 왕복 요금과 사용자가 계산한 이용 일수가 확인되어야 표시합니다.','월 교통비 미확인');
   }else add('commute','등록한 주요 장소까지의 경로는 미확인입니다. 교통 탭에서 직접 경로를 조회해 주세요.','목적지 경로 미확인');
   const point=noisePointsWithinRadius(origin,noise?.points??[])[0];
-  if(point)add('noise',`반경 1km 이내 가장 가까운 ${point.kind==='rail'?'철도소음':'환경소음'} 측정지점 ${point.name}(직선 약 ${Math.round(point.distanceMeters)}m)의 ${point.measuredPeriod} 자료는 ${point.metrics.map(m=>`${m.label} ${m.db} dB(A)`).join(', ')}입니다. ${point.source}의 측정지점 참고값이며 집 내부나 현재 소음이 아닙니다.`,'공식 소음 측정자료 · '+point.sourceUrl);
+  if(point)add('noise',`반경 1km 이내 가장 가까운 ${point.kind==='rail'?'철도소음':'환경소음'} 측정지점 ${point.name}(직선 약 ${Math.round(point.distanceMeters)}m)의 ${point.measuredPeriod} 자료는 ${point.metrics.map(m=>`${m.label} ${m.db} dB(A)`).join(', ')}입니다. ${point.source}의 측정지점 참고값이며 집 내부나 현재 소음이 아닙니다. ${noiseComparisonText(point)}`,'공식 소음 측정자료 · '+point.sourceUrl);
   else add('noise','선택한 주소 반경 1km 이내에 확인 가능한 공식 소음 측정자료가 없습니다.','소음 미확인');
   add('checks','생활할 시간대에 방문해 소음을 직접 확인하고, 계약 전 월세·관리비 조건을 확인해 주세요.','계약 전 추가 확인');
   return facts;

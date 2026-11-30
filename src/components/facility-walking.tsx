@@ -34,17 +34,19 @@ export function useWalkingData(visible:Coordinates[],auto:Coordinates[]=[]){
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[origin?.lat,origin?.lng,signature]);
 }
+/** One short label for every place that shows walking time (map icon, tiles, 생활편의 list): only cached/verified routes become minutes. */
+export function walkShortText(status:WalkingStatus){return status.state==='ok'?`도보 ${minutes(status.route.seconds)}분`:status.state==='loading'?'도보 확인 중':status.state==='unavailable'?'도보 확인 불가':'선택 시 확인';}
 const unavailableText=(status:WalkingStatus)=>'도보 확인 불가'+(status.state==='unavailable'&&status.reason?` · ${status.reason}`:'');
 /** 실제 도보 시간만 보여 준다. 직선거리를 시간으로 바꾸지 않는다. */
 export function WalkTime({destination,compact=false,stacked=false}:{destination:Coordinates;compact?:boolean;stacked?:boolean}){
   const status=useWalkingStatus(destination);
   if(status.state==='ok')return <span className="walk-time" data-walking="ok">도보 {minutes(status.route.seconds)}분{compact?'':<small>{stacked?'걷는 길 ':' · '}{Math.round(status.route.distanceMeters).toLocaleString('ko-KR')}m</small>}</span>;
-  return <span className="walk-time walk-pending" data-walking={status.state}>{status.state==='unavailable'?'도보 확인 불가':status.state==='loading'?'도보 확인 중':'선택 시 확인'}</span>;
+  return <span className="walk-time walk-pending" data-walking={status.state}>{walkShortText(status)}</span>;
 }
 /** List label: actual walking time and distance only; straight-line distance is never converted. */
 export function WalkingLabel({destination}:{destination:Coordinates}){
   const status=useWalkingStatus(destination);
-  return <span className="walking-label" data-walking={status.state}>{status.state==='ok'?`도보 ${minutes(status.route.seconds)}분 · ${Math.round(status.route.distanceMeters)}m`:status.state==='loading'?'도보 확인 중':status.state==='unavailable'?'도보 확인 불가':'선택 시 도보 확인'}</span>;
+  return <span className="walking-label" data-walking={status.state}>{walkShortText(status)}{status.state==='ok'?` · ${Math.round(status.route.distanceMeters)}m`:''}</span>;
 }
 /** Desktop side panel only: bring a selected row into view without moving the page on mobile. */
 export function revealInPanel(element:HTMLElement|null){

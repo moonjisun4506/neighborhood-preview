@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openDetail,selectMarker} from './helpers/zip-ui';
 // MOCK only: every /api request is fulfilled here, so no real Kakao/TMAP/DB call is made.
 test('MOCK page entry: cache peek first, at most 3 walking lookups, same values on reload, unavailable without guessing',async({page})=>{
   const home={id:'walk-home',label:'집',address:'집',source:'kakao',coordinates:{lat:37.55,lng:126.91}};
@@ -24,4 +25,25 @@ test('MOCK page entry: cache peek first, at most 3 walking lookups, same values 
   const before=walks.length;await page.reload();
   await expect(page.locator('.near-row[data-kind="bus"] .walk-time')).toHaveText('도보 2분');await page.waitForTimeout(1500);
   expect(walks.length-before).toBeLessThanOrEqual(1);// only the never-resolved subway may be tried again; resolved routes come from cache
+});
+
+test('MOCK map icon, 생활편의 list and popup show the same cached walking time; uncached places say 선택 시 확인',async({page})=>{
+  const home={id:'walk-home-2',label:'집',address:'집',source:'kakao',coordinates:{lat:37.55,lng:126.91}},iso=(ms:number)=>new Date(Date.now()+ms).toISOString();
+  const walks:unknown[]=[];
+  await page.addInitScript(a=>{if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[a],selectedId:a.id,saved:[],compare:[],notes:{},layers:['convenience','medical'],facilityLayerVersion:1,radius:500}));},home);
+  await page.route('**/api/**',r=>r.fulfill({status:503,json:{error:'mocked off'}}));
+  await page.route('**/api/facilities?**',r=>{const p=new URL(r.request().url()).searchParams,category=p.get('category')!,o={lat:Number(p.get('lat')),lng:Number(p.get('lng'))},sign=category==='medical'?-1:1;
+    return r.fulfill({json:{source:'kakao',origin:o,radius:500,category,places:[1,2].map(i=>({id:category+'-'+i,name:category+' '+i,category,coordinates:{lat:o.lat+sign*.002*i,lng:o.lng+.002*i},distanceMeters:300*i}))}});});
+  await page.route('**/api/transit/nearby?**',r=>r.fulfill({json:{provider:'public',origin:home.coordinates,radius:2000,fetchedAt:iso(0),stations:[]}}));
+  await page.route('**/api/routes/walk/cached',r=>r.fulfill({json:{results:r.request().postDataJSON().destinations.map(()=>null)}}));
+  await page.route('**/api/routes/walk',r=>{walks.push(r.request().postDataJSON().destination);return r.fulfill({json:{provider:'tmap',status:'ok',distanceMeters:210,seconds:170,fetchedAt:iso(0),expiresAt:iso(86_000_000)}});});
+  await page.goto('/explore');await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});await openDetail(page,'생활편의');
+  const okRow=page.locator('.facility-result:has(.walking-label[data-walking=ok])');await expect(okRow).toHaveCount(1);// only the nearest place was looked up
+  await expect(okRow.locator('.walking-label')).toHaveText('도보 3분 · 210m');expect(walks).toHaveLength(1);
+  const id=(await okRow.getAttribute('data-place-id'))!;
+  await expect(page.locator('.facility-result .walking-label[data-walking=idle]').first()).toHaveText('선택 시 확인');
+  const marker=await selectMarker(page,id);await expect(marker.locator('.map-pin-label')).toHaveText('도보 3분');
+  await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 3분 · 210m');expect(walks).toHaveLength(1);// cached: no new call
+  const labels=await page.locator('.facility-map-marker .map-pin-label').allTextContents();
+  for(const text of labels)expect(['도보 3분','선택 시 확인','도보 확인 중']).toContain(text);// never a guessed time
 });

@@ -16,6 +16,9 @@ test('MOCK noise uses nearest coordinates within 1km and never relabels 22h rail
   const noise:NoiseResult={origin:address.coordinates,radius:1000,points:[{...point,id:'far',name:'범위 밖 모의 지점',coordinates:{lat:37.52,lng:127},distanceMeters:1},point],warnings:[],fetchedAt:new Date().toISOString(),period:'2025년',limited:false};
   const facts=await practicalEvidence(input,address,[],null,null,noise),text=facts.find(f=>f.section==='noise')!.text;
   expect(text).toContain(point.name);expect(text).toContain(point.measuredPeriod);expect(text).toContain('22시 측정값 60 dB(A)');expect(text).not.toContain('야간 평균');expect(text).not.toContain('범위 밖');
+  expect(text).toContain('높고 낮음을 판단하지 않습니다');expect(text).not.toMatch(/높은 편|낮은 편/);// rail: no comparable data
+  const compared=await practicalEvidence(input,address,[],null,null,{...noise,points:[{...point,kind:'environment',comparison:{area:'일반',scope:'서울특별시',peers:90,period:'2025년 4분기',day:{level:'high',percent:80}}}]});
+  expect(compared.find(f=>f.section==='noise')!.text).toContain('일반지역 공식 측정지점 90곳과 비교하면 주간은 높은 편(낮은 쪽부터 80% 위치)입니다. 측정지점끼리의 상대 비교이며 이 집의 실제 소음 수준이 아닙니다.');
   noise.points.shift();noise.points[0].coordinates={lat:37.52,lng:127};
   expect((await practicalEvidence(input,address,[],null,null,noise)).find(f=>f.section==='noise')!.text).toContain('측정자료가 없습니다');
 });
