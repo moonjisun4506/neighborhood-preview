@@ -45,6 +45,21 @@ export function WalkingLabel({destination}:{destination:Coordinates}){
   const status=useWalkingStatus(destination);
   return <span className="walking-label" data-walking={status.state}>{status.state==='ok'?`도보 약 ${minutes(status.route.seconds)}분 · ${Math.round(status.route.distanceMeters)}m`:status.state==='loading'?'도보 조회 중…':status.state==='unavailable'?'도보 정보 확인 불가':'도보 확인 대기'}</span>;
 }
+const walkDistance=(meters:number)=>meters<1000?`${Math.round(meters)}m`:`${(meters/1000).toFixed(1)}km`;
+const walkDuration=(seconds:number)=>{const total=minutes(seconds),h=Math.floor(total/60),m=total%60;return h?`${h}시간${m?` ${m}분`:''}`:`${m}분`;};
+/** 주요 장소까지 걸어서: 상세를 열면 카카오 도보 경로를 한 번 조회한다. 직선거리를 시간으로 바꾸지 않는다. */
+export function DestinationWalking({destination}:{destination:Coordinates}){
+  const origin=useOrigin();const status=useWalkingStatus(destination);
+  useEffect(()=>{
+    if(!origin||walkingStatus(origin,destination).state==='ok')return;
+    fetchWalking(origin,destination).catch(()=>{});
+  },[origin?.lat,origin?.lng,destination.lat,destination.lng]);
+  const busy=status.state==='loading'||(status.state==='idle'&&!!origin);
+  return <div className="journey-walk" data-walking={status.state} aria-label="주요 장소까지 도보" aria-live="polite"><span className="journey-walk-label">도보</span>
+    {status.state==='ok'?<><strong>약 {walkDuration(status.route.seconds)} · {walkDistance(status.route.distanceMeters)}</strong><small>카카오 도보 경로 기준 · 걷는 길 거리</small></>
+      :busy?<span>경로 조회 중…</span>:<span>{status.state==='unavailable'&&status.message?status.message:'정보 확인 불가'}</span>}
+  </div>;
+}
 /** Desktop side panel only: bring a selected row into view without moving the page on mobile. */
 export function revealInPanel(element:HTMLElement|null){
   if(!element)return;const disclosure=element.closest('details');if(disclosure&&!disclosure.open)disclosure.open=true;

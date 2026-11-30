@@ -29,11 +29,11 @@ async function query<T extends Value>(kind:'transit'|'walk',origin:Coordinates,d
 }
 export const fetchRoutes=(origin:Coordinates,destination:Coordinates,signal?:AbortSignal)=>query<TransitRoutes&{expiresAt:string}>('transit',origin,destination,signal);
 export const fetchWalking=(origin:Coordinates,destination:Coordinates,signal?:AbortSignal)=>query<WalkingRoute>('walk',origin,destination,signal);
-export type WalkingStatus={state:'idle'|'loading'|'unavailable'}|{state:'ok';route:WalkingRoute&{distanceMeters:number;seconds:number}};
+export type WalkingStatus={state:'idle'|'loading'}|{state:'unavailable';message?:string}|{state:'ok';route:WalkingRoute&{distanceMeters:number;seconds:number}};
 export function subscribeRoutes(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};}
 /** Reads this tab's walking results without calling Kakao. "idle" means it was never looked up. */
 export function walkingStatus(origin:Coordinates,destination:Coordinates):WalkingStatus{
   const id=key('walk',origin,destination),hit=read(id) as WalkingRoute|undefined;
-  if(hit)return hit.status==='ok'&&hit.distanceMeters!==null&&hit.seconds!==null?{state:'ok',route:hit as WalkingRoute&{distanceMeters:number;seconds:number}}:{state:'unavailable'};
+  if(hit)return hit.status==='ok'&&hit.distanceMeters!==null&&hit.seconds!==null?{state:'ok',route:hit as WalkingRoute&{distanceMeters:number;seconds:number}}:{state:'unavailable',message:hit.message};
   return pending.has(id)?{state:'loading'}:failures.has(id)?{state:'unavailable'}:{state:'idle'};
 }

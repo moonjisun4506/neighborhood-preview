@@ -1862,3 +1862,9 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 /* 겹친 아이콘 묶음 (my-area 방식) */
 .map-pin.map-cluster { padding: 0; background: none; border: 0; }
 .map-pin.map-cluster .map-icon { width: 40px; height: 40px; }
+
+/* 주요 장소까지 도보 (카카오 도보 경로) */
+.journey-walk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0; padding: 8px 10px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 10px; }
+.journey-walk-label { padding: 1px 8px; background: var(--ink); color: var(--surface); border-radius: 999px; font-size: 11px; font-weight: 800; }
+.journey-walk strong { font-weight: 800; }
+.journey-walk small { flex-basis: 100%; color: var(--muted); font-size: 11px; }
