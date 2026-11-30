@@ -5,7 +5,7 @@ export type TransitNearby={provider:'odsay'|'public';origin:Coordinates;radius:n
 export type TransitLeg={mode:'bus'|'subway'|'walk';minutes:number|null;lines:string[];startName:string|null;endName:string|null;direction?:string|null;wayCode?:1|2|null;distanceMeters?:number|null;stationCount?:number|null;startExit?:string|null;endExit?:string|null;transferDoor?:string|null};
 export type TransitPath={id:string;minutes:number|null;fare:number|null;transfers:number|null;legs:TransitLeg[];walkMinutes?:number|null};
 export type TransitDirection={status:'ok'|'no_route'|'error';paths:TransitPath[];message?:string;code?:string;landingUrl?:string};
-export type TransitRoutes={provider:'odsay'|'kakao';origin:Coordinates;destination:Coordinates;outbound:TransitDirection;inbound:TransitDirection;fetchedAt:string;expiresAt?:string};
+export type TransitRoutes={provider:'odsay'|'kakao';inboundProvider?:'odsay'|'kakao';origin:Coordinates;destination:Coordinates;outbound:TransitDirection;inbound:TransitDirection;fetchedAt:string;expiresAt?:string};
 export function validCoordinates(value:unknown):value is Coordinates{
   if(!value||typeof value!=='object')return false;const point=value as Coordinates;
   return typeof point.lat==='number'&&typeof point.lng==='number'&&Number.isFinite(point.lat)&&Number.isFinite(point.lng)&&Math.abs(point.lat)<=90&&Math.abs(point.lng)<=180;

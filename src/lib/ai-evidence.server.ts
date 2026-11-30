@@ -18,7 +18,7 @@ import {nearbySafeRoutes} from './safe-routes.server';
 import {isSeoulAddress,safeRouteCaution,safeRouteSourceText,safeRouteSummary} from './safe-routes';
 import {nearbyNoise} from './noise.server';
 import {practicalEvidence} from './practical-evidence.server';
-import {kakaoRoutes} from './kakao-route.server';
+import {transitRoutes} from './transit-route.server';
 import {nearbyStations} from './nearby-stations.server';
 import {nearbyKindFact} from './nearby-stations';
 import {validWishes} from './wishes';
@@ -68,7 +68,7 @@ export async function collectEvidence(input:SummaryRequest){
       add('facilities',`${prefix}${f.label} 조회 ${f.data.places.length}곳${f.data.limited||f.data.warning?'(일부 결과)':''}.${nearest?` 가장 가까운 조회 장소는 ${nearest.name}, ${distance}입니다.`:' 검색 반경 내 반환된 장소가 없습니다.'} 전체 시설 수·영업 여부를 보장하지 않습니다.`,walk?`카카오 실제 시설 조회 · ${walk.provider==='tmap'?'TMAP':'카카오'} 확인된 도보 경로`:'카카오 실제 시설 조회');
       if(nearest)add('benefits',`${prefix}조회된 ${f.label} 위치(${nearest.name}, ${distance})는 일상 동선을 확인할 때 참고할 수 있습니다. 실제 보행 경로와 운영시간은 별도 확인이 필요합니다.`,'카카오 실제 시설 조회·확인 안내');
     }
-    const submitted=input.transit.find(t=>t?.addressId===address.id),nearby=submitted?.nearby?.provider==='public'&&same(submitted.nearby.origin,address.coordinates!)&&submitted.nearby.radius===input.radius?await nearbyStations(address.coordinates!,input.radius):cleanNearby(submitted?.nearby??null,address.coordinates!,input.radius),routes=submitted?.routes?.provider==='kakao'&&input.destination?.coordinates?await kakaoRoutes(address.coordinates!,input.destination.coordinates).catch(()=>null):cleanRoutes(submitted?.routes??null,address.coordinates!,input.destination);
+    const submitted=input.transit.find(t=>t?.addressId===address.id),nearby=submitted?.nearby?.provider==='public'&&same(submitted.nearby.origin,address.coordinates!)&&submitted.nearby.radius===input.radius?await nearbyStations(address.coordinates!,input.radius):cleanNearby(submitted?.nearby??null,address.coordinates!,input.radius),routes=submitted?.routes&&input.destination?.coordinates?(await transitRoutes(address.coordinates!,input.destination.coordinates).catch(()=>null))??cleanRoutes(submitted.routes,address.coordinates!,input.destination):cleanRoutes(submitted?.routes??null,address.coordinates!,input.destination);// 패널과 같은 조회(캐시→카카오→ODsay); 서버에서 못 쓰면 검증한 화면 결과(브라우저 ODsay)만 사용
     if(nearby)for(const kind of ['bus','subway'] as const){const fact=nearbyKindFact(nearby,kind);add('transit',prefix+fact.text,fact.source);}else add('transit',`${prefix}주변 버스정류장·지하철역 정보 없음. 조회 실패·미조회 또는 오래된 자료이므로 추가 확인이 필요합니다.`,'교통 자료 미확인');
     const fastest=(paths:TransitRoutes['outbound']['paths'])=>[...paths].filter(p=>p.minutes!==null).sort((a,b)=>a.minutes!-b.minutes!)[0],out=fastest(routes?.outbound.paths??[]);
     if(out){add('transit',`${prefix}등록한 주요 장소 ${input.destination!.address}까지 제공된 가는 편 경로 중 최단 ${out.minutes}분입니다. 실제 운행·대기 시간은 달라질 수 있습니다.`,`${routes?.provider==='kakao'?'카카오':'ODsay'} 경로 응답·조회 자료`);const cost=monthlyFor(input,address.id,routes)?.cost??null;add('transit',`${prefix}월 ${input.days}일 ${input.roundTrip?'왕복':'편도'} 예상 교통비: ${cost===null?'정보 없음 · 필요한 실제 요금이 제공되지 않았습니다':cost.toLocaleString('ko-KR')+'원(제공된 요금 기준)'}.`,`${routes?.provider==='kakao'?'카카오':'ODsay'} 실제 요금·입력 일수 계산`);}
