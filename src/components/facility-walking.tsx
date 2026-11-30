@@ -55,14 +55,13 @@ export function revealInPanel(element:HTMLElement|null){
   const row=element.getBoundingClientRect(),box=panel.getBoundingClientRect();
   if(row.top<box.top+8)panel.scrollBy({top:row.top-box.top-8,behavior:'smooth'});else if(row.bottom>box.bottom-8)panel.scrollBy({top:row.bottom-box.bottom+8,behavior:'smooth'});
 }
-export function PlaceWalkingDetails({place,onClose,onOpenDetails,children}:{place:WalkingPlace;onClose:()=>void;onOpenDetails?:()=>void;children?:ReactNode}){
+export function PlaceWalkingDetails({place,onClose,children}:{place:WalkingPlace;onClose:()=>void;children?:ReactNode}){
   const {selected}=useApp(),station=!!place.kind;
   const typeLabel=place.kind==='bus'?'버스정류장':place.kind==='subway'?'지하철역':facilityCategories.find(([id])=>id===place.category)?.[1]??'시설';
   const requestKey=JSON.stringify([selected?.id,selected?.coordinates,place.id,place.coordinates]);
   return <div className={'facility-popup'+(station?' transit-popup':'')} role="dialog" aria-label={station?'정류장 상세 정보':'시설 상세 정보'}>
     <button type="button" className="facility-popup-close" aria-label={station?'정류장 상세 닫기':'시설 상세 닫기'} onClick={onClose}>×</button>
     <h3>{place.name}</h3><small className="facility-popup-type">{typeLabel}</small><FacilityWalking key={requestKey} place={place}/>
-    {onOpenDetails&&<button type="button" className="btn btn-soft btn-small facility-popup-details" onClick={onOpenDetails}>상세 정보 열기</button>}
     {place.kind==='subway'&&<small>역 대표 위치 기준 · 실제 출입구까지의 경로와 다를 수 있습니다.</small>}{children}
   </div>;
 }
