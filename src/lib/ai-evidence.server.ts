@@ -26,6 +26,7 @@ import {easyFacts,monthlyFor} from './friendly-summary.server';
 export function validateSummaryRequest(value:unknown):value is SummaryRequest{
   if(!value||typeof value!=='object')return false;const v=value as SummaryRequest;
   const calculation=v.monthlyCalculation;
+  if(v.summaryStyle!==undefined&&(v.summaryStyle!=='oneLine'||!Array.isArray(v.addresses)||v.addresses.length!==1))return false;
   if(calculation!==undefined&&(!calculation||typeof calculation!=='object'||!['addressId','destinationId','outboundId','inboundId'].every(k=>typeof (calculation as Record<string,unknown>)[k]==='string'&&String((calculation as Record<string,unknown>)[k]).length<=200)||!Number.isInteger(calculation.days)||calculation.days!==v.days))return false;
   if(v.wishes!==undefined&&!validWishes(v.wishes))return false;
   return Array.isArray(v.addresses)&&v.addresses.length>=1&&v.addresses.length<=3&&new Set(v.addresses.map(a=>a?.id)).size===v.addresses.length&&v.addresses.every(a=>validAddress(a)&&a.source==='kakao'&&validCoordinates(a.coordinates))&&(allowedRadii as readonly number[]).includes(v.radius)&&(v.destination===null||(validAddress(v.destination)&&v.destination.source==='kakao'&&validCoordinates(v.destination.coordinates)))&&Number.isInteger(v.days)&&v.days>=0&&v.days<=31&&typeof v.roundTrip==='boolean'&&rentMonths().includes(v.month)&&Object.hasOwn(housingTypes,v.type)&&Number.isSafeInteger(v.min)&&v.min>=0&&(v.max===null||(Number.isSafeInteger(v.max)&&v.max>=v.min))&&Array.isArray(v.transit)&&v.transit.length<=3;
@@ -78,7 +79,7 @@ export async function collectEvidence(input:SummaryRequest){
     if(missing)add('checks',`${prefix}생활시설 ${missing}개 종류의 조회에 실패했습니다. 미조회 항목은 다시 확인해 주세요.`,'조회 상태');
     let noisePoint:import('./noise').NoisePoint|undefined,noiseResult:import('./noise').NoiseResult|undefined;
     try{const noise=await nearbyNoise(address.coordinates!);noiseResult=noise;noisePoint=noise.points[0];for(const point of noise.points.slice(0,2))add('checks',`${prefix}반경 1km 이내 공식 소음 측정 지점 ${point.name}(선택 주소에서 직선 약 ${Math.round(point.distanceMeters)}m)의 ${point.measuredPeriod} 자료: ${point.metrics.map(m=>`${m.label} ${m.db} dB(A)`).join(', ')}. 출처: ${point.source} (${point.sourceUrl}). 측정 지점의 과거 참고값으로, 이 집의 실제 소음·위험 등급이 아닙니다.`,'국가소음정보시스템 공식 측정자료');}catch{/* Missing or failed noise observations never become inferred noise values. */}
-    if(input.addresses.length===1)for(const fact of await practicalEvidence(input,address,data.facilities,nearby,routes,noiseResult,data.rent)){add(fact.section,fact.text,fact.source);if(fact.expiresAt)evidence[evidence.length-1].expiresAt=fact.expiresAt;}
+    if(input.addresses.length===1)for(const fact of await practicalEvidence(input,address,data.facilities,nearby,routes,noiseResult,data.rent)){add(fact.section,fact.text,fact.source);if(fact.expiresAt)evidence[evidence.length-1].expiresAt=fact.expiresAt;if(fact.summaryFacts)evidence[evidence.length-1].summaryFacts=fact.summaryFacts;}
     // 쉬운 말투 요약에 쓰는 생활 감각 숫자(조건과의 차이, 1년 환산, 하루 교통비, 소음 크기 예시)도 코드가 계산해 근거로 넘긴다.
     if(input.addresses.length===1)for(const text of easyFacts({wishes:input.wishes,rent:data.rent,noise:noiseResult,origin:address.coordinates!,routes,monthly:monthlyFor(input,address.id,routes)}))add('easy',text,'쉬운 설명 · 코드 계산');
     let safetyConfirmed=false;

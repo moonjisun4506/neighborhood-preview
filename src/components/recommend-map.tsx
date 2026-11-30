@@ -37,6 +37,6 @@ export function RecommendMap({result,destination,onSummary}:{result:ZoneResult|n
     {anchor&&<div className="facility-popup anchor-popup" role="dialog" aria-label="기준점 검증 결과"><button type="button" className="facility-popup-close" aria-label="기준점 결과 닫기" onClick={()=>setAnchorId(null)}>×</button>
       <small>{anchorRoleLabels[anchor.role]} 기준점 · {anchor.source==='residential'?'주거시설 위치':'격자 위치(주거시설 검색 결과 없음)'}</small><h3>{anchor.name}</h3><p>{anchor.address}</p>
       <ul className="anchor-checks">{checks.map(c=><li key={c.key} data-status={c.status}><strong>{categoryLabel(c.key)}{c.required?'':' (선호)'}</strong><span>{c.minutes!==null?`${c.key==='destination'?'':'도보 '}${c.minutes}분`:c.key==='distance'&&c.meters!==null?`직선 ${kmText(c.meters)}`:statusText[c.status]} · 기준 {limitText(c.key,c.limit)}</span>{(c.target||c.detail)&&<small>{[c.target,c.detail].filter(Boolean).join(' · ')}</small>}</li>)}</ul>
-      <Button onClick={()=>onSummary(anchor.id)}>이 위치로 AI 요약 보기</Button></div>}
+      <Button onClick={()=>onSummary(anchor.id)}>이 위치로 AI 한줄 요약 보기</Button></div>}
   </section>;
 }

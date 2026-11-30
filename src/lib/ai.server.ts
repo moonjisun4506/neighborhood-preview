@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {neon} from '@neondatabase/serverless';
 import {friendlySummary} from './friendly-summary.server';
+import {oneLineSummary} from './one-line-summary.server';
 import {OpenAiError} from './openai.server';
 import {renderPlan,renderAddressPlan,addressSummarySections,summarySections,type AiSummary,type Evidence,type SummaryRequest,type SectionKey} from './ai-summary';
 export class AiError extends Error{constructor(message:string,public status=502){super(message);}}
@@ -14,6 +15,7 @@ export async function reserveGeneration(owner:string,addressIds:string[]){
 export async function finishGeneration(owner:string,id:string,result:AiSummary){await sql()`UPDATE np_ai_generations SET result=${JSON.stringify(result)}::jsonb,expires_at=LEAST(expires_at,${result.expiresAt??new Date(Date.now()+24*60*60*1000).toISOString()}::timestamptz) WHERE owner_hash=${owner} AND id=${id}::uuid`;}
 export async function saveGeneration(owner:string,id:string,addressId:string){const rows=await sql()`INSERT INTO np_address_summaries(owner_hash,address_id,generation_id,content) SELECT ${owner},${addressId},g.id,g.result FROM np_ai_generations g JOIN np_saved_addresses a ON a.owner_hash=g.owner_hash AND a.address_id=${addressId} WHERE g.id=${id}::uuid AND g.owner_hash=${owner} AND g.expires_at>now() AND g.result IS NOT NULL AND jsonb_array_length(g.address_ids)=1 AND g.address_ids->>0=${addressId} ON CONFLICT(owner_hash,address_id) DO UPDATE SET generation_id=EXCLUDED.generation_id,content=EXCLUDED.content,updated_at=now() RETURNING content`;return rows[0]?.content as AiSummary|undefined;}
 export async function openAiSummary(id:string,input:SummaryRequest,evidence:Evidence[]):Promise<AiSummary>{
+  if(input.addresses.length===1&&input.summaryStyle==='oneLine'){try{return await oneLineSummary(id,input,evidence);}catch(e){if(e instanceof OpenAiError)throw new AiError(e.message,e.status);throw new AiError('한줄 요약을 만들지 못했습니다. 다시 시도해 주세요.');}}
   // 한 주소 요약은 쉬운 말투 요약으로 만든다. 여러 주소 비교 요약은 기존 방식(근거 번호 고르기)을 그대로 쓴다.
   if(input.addresses.length===1){try{return await friendlySummary(id,input,evidence);}catch(e){if(e instanceof OpenAiError)throw new AiError(e.message,e.status);throw new AiError('AI 요약을 만들지 못했습니다. 다시 시도해 주세요.');}}
   const key=process.env.OPENAI_API_KEY?.trim();if(!key)throw new AiError('OpenAI 서버 인증키 설정이 필요합니다.',503);

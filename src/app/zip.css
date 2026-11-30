@@ -1915,3 +1915,11 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .noise-factor-summary li { display: grid; gap: 1px; font-size: 12px; line-height: 1.5; }
 .noise-overview .noise-easy-note { margin: 6px 0; font-size: 12px; }
 .noise-all-details > summary { cursor: pointer; font-weight: 800; margin-top: 8px; }
+.one-line-panel { padding: 2px; font-size: 13px; }
+.one-line-sentence { margin: 2px 0 8px; line-height: 1.65; overflow-wrap: anywhere; }
+.one-line-content details { font-size: 11px; margin: 6px 0; }
+.one-line-content details small { display: block; color: var(--muted); }
+.one-line-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.one-line-actions .ui-button { min-height: 30px; font-size: 11px; padding: 3px 8px; }
+.chat-recommend-start { display: grid; gap: 4px; width: 100%; margin: 8px 0; text-align: left; white-space: normal; }
+.chat-recommend-start span { font-size: 12px; font-weight: 400; }
