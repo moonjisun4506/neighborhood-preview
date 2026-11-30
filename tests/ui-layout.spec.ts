@@ -6,6 +6,8 @@ const house:AddressRecord={id:'ui-house',label:'레이아웃 집',address:'레�
 const north=(m:number)=>({lat:house.coordinates!.lat+m/111320,lng:house.coordinates!.lng});
 const place=(id:string,name:string,m:number)=>({id,name,address:name+' 주소',jibunAddress:'',category:'convenience',categoryName:'편의점',distanceMeters:m,coordinates:north(m)});
 async function setup(page:Page){
+  // Anything not mocked below never reaches a real API (bus-routes reads only the checked-in Seoul snapshot).
+  await page.route('**/api/**',r=>r.request().url().includes('/api/transit/bus-routes')?r.continue():r.fulfill({status:503,json:{error:'mocked off'}}));
   await page.addInitScript(h=>{localStorage.setItem('neighborhood-preview-memo-intro-v1','seen');if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[h],selectedId:h.id,saved:[],compare:[],notes:{},layers:['convenience'],facilityLayerVersion:1,radius:500,destinationLocation:null,commuteDays:20,commuteRoundTrip:true}));},house);
   await page.route('**/api/routes/**',r=>r.abort());await page.route('**/api/ai/**',r=>r.abort());
   await page.route('**/api/saved',r=>r.request().method()==='GET'?r.fulfill({json:{entries:[]}}):r.abort());
@@ -17,7 +19,7 @@ async function setup(page:Page){
 const rows=(page:Page)=>page.locator('.facility-result[data-place-id]');
 const markers=(page:Page)=>page.locator('.facility-map-marker');
 
-test('mobile selected card stays inside map and opens details; overlapping buses remain selectable',async({page})=>{
+test('mobile selected card stays inside map without a details button; overlapping buses remain selectable',async({page})=>{
   await setup(page);await page.setViewportSize({width:390,height:844});
   await page.route('**/api/transit/nearby?**',r=>r.fulfill({json:{provider:'public',origin:house.coordinates,radius:500,stations:[0,1].map(i=>({id:'overlap-'+i,kind:'bus',name:'겹친 정류장 '+i,coordinates:north(-100),distanceMeters:100,lineName:null,arsId:i?'01002':'01001',source:'서울시'})),fetchedAt:new Date().toISOString()}}));
   await page.route('**/api/transit/bus-routes?**',r=>r.fulfill({json:{routes:[]}}));
@@ -26,9 +28,10 @@ test('mobile selected card stays inside map and opens details; overlapping buses
   const card=page.getByRole('dialog',{name:'시설 상세 정보'});await expect(card).toContainText('가까운 편의점');
   const map=await page.locator('.address-map').boundingBox(),box=await card.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(map!.y);expect(box!.y+box!.height).toBeLessThanOrEqual(map!.y+map!.height);
-  await expect(page.locator('#detail')).toBeHidden();await card.getByRole('button',{name:'상세 정보 열기'}).click();
-  await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail .picked-place')).toContainText('가까운 편의점');
-  await page.getByRole('button',{name:'닫고 메인으로'}).click();await card.getByRole('button',{name:'시설 상세 닫기'}).click();
+  // Facility popup: name, type, walking info and the X button only; no '상세 정보 열기' button, and no empty space below the content.
+  await expect(page.locator('#detail')).toBeHidden();await expect(card.getByRole('button',{name:'상세 정보 열기'})).toHaveCount(0);await expect(card.locator('.facility-popup-type')).toHaveText('편의점');await expect(card.locator('.facility-walking')).toBeVisible();
+  const inner=await card.evaluate(el=>{const s=getComputedStyle(el),last=el.lastElementChild!.getBoundingClientRect(),box=el.getBoundingClientRect();return box.bottom-last.bottom-parseFloat(s.paddingBottom)-parseFloat(s.borderBottomWidth);});expect(inner).toBeLessThanOrEqual(1);
+  await card.getByRole('button',{name:'시설 상세 닫기'}).click();await expect(card).toHaveCount(0);
   await page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'교통',exact:true}).click();
   await expect.poll(()=>representedIds(page,'station','bus')).toEqual(['overlap-0','overlap-1']);await expect(page.locator('.map-cluster[data-count="2"]')).toHaveCount(1);await selectMarker(page,'overlap-1','station');
   const stationCard=page.getByRole('dialog',{name:'정류장 상세 정보'}),chooser=stationCard.getByRole('group',{name:'겹친 버스정류장 선택'});
