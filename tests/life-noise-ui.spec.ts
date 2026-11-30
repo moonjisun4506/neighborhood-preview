@@ -18,14 +18,31 @@ test('MOCK map tabs: 전체 merged into 생활, which keeps facility and station
   await expect(page.locator('.facility-map-marker,.map-cluster').first()).toBeAttached();await expect(page.locator('.transit-map-marker,.map-cluster').first()).toBeAttached();
   await group.getByRole('button',{name:'교통',exact:true}).click();await expect(group.getByLabel('생활시설 종류')).toHaveCount(0);await expect(group.getByLabel('정류장 종류')).toBeVisible();
 });
-test('MOCK 소음 tab explains values: day/night, place, period, source, comparison only when available',async({page})=>{
-  const point=(id:string,extra:object)=>({id,kind:'environment',network:'manual',name:'측정지점 '+id,address:'측정 주소',coordinates:{lat:37.552,lng:126.912},distanceMeters:300,measuredPeriod:'2025년 4분기 (CSV 과거 측정값 · 개별 측정일 미제공)',metrics:[{label:'주간 평균',db:63},{label:'야간 평균',db:49}],source:'한국환경공단 환경소음 측정망 CSV',sourceUrl:'https://www.data.go.kr/data/15065396/fileData.do',...extra});
+for(const width of [1440,390])test(`MOCK 소음 tab: day/night badges and plain explanations reuse the same-quarter comparison; rail has no rating at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const point=(id:string,extra:object)=>({id,kind:'environment',network:'manual',name:'측정지점 '+id,address:'측정 주소 '+id,coordinates:{lat:37.552,lng:126.912},distanceMeters:300,measuredPeriod:'2025년 4분기 (CSV 과거 측정값 · 개별 측정일 미제공)',metrics:[{label:'주간 평균',db:63},{label:'야간 평균',db:49}],source:'한국환경공단 환경소음 측정망 CSV',sourceUrl:'https://www.data.go.kr/data/15065396/fileData.do',...extra});
   await page.route('**/api/noise?**',r=>r.fulfill({json:{origin:home.coordinates,radius:1000,fetchedAt:iso(),period:'2025년 4분기',limited:false,warnings:[],sources:[],points:[
-    point('a',{comparison:{area:'일반',scope:'서울특별시',peers:90,period:'2025년 4분기',day:{level:'high',percent:80},night:{level:'mid',percent:55}}}),point('b',{kind:'rail',metrics:[{label:'지면 위 주간 평균',db:70}]})]}}));
+    point('a',{comparison:{area:'일반',scope:'서울특별시',peers:90,period:'2025년 4분기',day:{level:'high',percent:80},night:{level:'mid',percent:55}}}),
+    point('b',{kind:'rail',name:'철도 측정지점',metrics:[{label:'지면 위 주간 평균',db:70},{label:'지면 위 야간 22시',db:62}],measuredPeriod:'2025년 상반기',source:'한국환경공단 철도소음 측정정보 API'}),
+    point('c',{comparison:{area:'도로',scope:'전국',peers:640,period:'2025년 4분기',day:{level:'low',percent:12}}})]}}));
   await page.goto('/');await openDetail(page,'소음');
-  const cards=page.locator('.noise-measurement');await expect(cards.first()).toContainText('주간 평균');await expect(cards.first()).toContainText('야간 평균');await expect(cards.first()).toContainText('2025년 4분기');
-  await expect(page.locator('.noise-panel')).toContainText('서울특별시의 일반지역 공식 측정지점 90곳과 비교하면 주간은 높은 편(낮은 쪽부터 80% 위치), 야간은 중간 수준(낮은 쪽부터 55% 위치)입니다');
-  await expect(page.locator('.noise-panel')).toContainText('이 집의 실제 소음 수준이 아닙니다');
-  await expect(page.locator('.noise-panel')).toContainText('높고 낮음을 판단하지 않습니다');// rail point: no comparable data
+  const card=page.locator('.noise-measurement[data-noise-id="a"]');
+  // Badges sit right next to the day and night values in the always-visible summary.
+  await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveText('높은 편');await expect(card.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveAttribute('data-level','high');
+  await expect(card.locator('summary [data-metric="야간 평균"] .noise-level')).toHaveText('중간 수준');
+  await expect(card.locator('.noise-level-note[data-level="high"]')).toHaveText('주간 평균 · 높은 편 같은 지역(서울특별시)의 동일 유형(일반지역) 측정 지점과 비교했을 때 주간 값이 상대적으로 높은 편입니다.');
+  await expect(card.locator('.noise-level-note[data-level="mid"]')).toContainText('야간 값이 상대적으로 중간 수준입니다.');
+  await expect(card.locator('.noise-basis')).toHaveText('비교 기준: 2025년 4분기 · 서울특별시 · 일반지역 공식 측정지점 90곳 · 낮은 쪽부터 순위');
+  await expect(card.locator('.noise-facts')).toContainText(/측정 위치측정지점 a · 측정 주소 a \(집에서 직선 약 \d+m\)/);// distance recomputed from coordinatesawait expect(card.locator('.noise-facts')).toContainText('측정 시점2025년 4분기');await expect(card.locator('.noise-facts')).toContainText('출처한국환경공단 환경소음 측정망 CSV');
+  await expect(card).toContainText('이 집의 실제 소음 수준이나 법적 기준 초과 여부가 아닙니다');
+  // Rail (no comparable data): no badge, no rating.
+  const rail=page.locator('.noise-measurement[data-noise-id="b"]');await rail.locator('summary').click();
+  await expect(rail.locator('.noise-level')).toHaveCount(0);await expect(rail.locator('.noise-level-note[data-level="none"]')).toContainText('비교할 수 있는 자료가 부족합니다');await expect(rail).not.toContainText('높은 편');await expect(rail).not.toContainText('낮은 편');await expect(rail.locator('.noise-basis')).toHaveCount(0);
+  // Nationwide fallback: day compared, night not available → only the day badge.
+  const road=page.locator('.noise-measurement[data-noise-id="c"]');await road.locator('summary').click();
+  await expect(road.locator('summary [data-metric="주간 평균"] .noise-level')).toHaveText('낮은 편');await expect(road.locator('summary [data-metric="야간 평균"] .noise-level')).toHaveCount(0);
+  await expect(road.locator('.noise-level-note[data-level="low"]')).toContainText('같은 분기 전국의 동일 유형(도로변지역) 측정 지점과 비교했을 때 주간 값이 상대적으로 낮은 편입니다.');await expect(road.locator('.noise-basis')).toContainText('전국(같은 도시 표본이 10곳 미만) · 도로변지역 공식 측정지점 640곳');
   await expect(page.locator('.noise-standard')).toContainText('기준 초과 여부는 판단하지 않습니다');
+  for(const text of await page.locator('.noise-explain').allTextContents())expect(text).not.toMatch(/초과합니다|기준을 넘|dB\(A\) 이상/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

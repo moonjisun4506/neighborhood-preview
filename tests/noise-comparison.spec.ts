@@ -25,3 +25,13 @@ test('MOCK noise without comparable data is never rated; standard text does not 
   const text=noiseComparisonText(rail);expect(text).toContain('높고 낮음을 판단하지 않습니다');expect(text).not.toMatch(/높은 편|낮은 편/);
   expect(noiseStandardText).toContain('낮 06~22시·밤 22~06시');expect(noiseStandardText).toContain('기준 초과 여부는 판단하지 않습니다');
 });
+test('MOCK 소음 tab badges and the AI/chat sentence come from the same comparison result',async()=>{
+  const {noiseMetricComparison}=await import('../src/lib/noise');
+  const seoul=records.filter(r=>r.city==='서울특별시'&&r.area==='일반'&&r.day!==''&&r.night!=='');
+  for(const row of [seoul[0],seoul[seoul.length-1]]){
+    const point=csvPoints(row.coordinates,1).find(p=>p.name===row.name)!;const ai=noiseComparisonText(point);
+    for(const [label,word] of [['주간 평균','주간'],['야간 평균','야간']] as const){const c=noiseMetricComparison(point,label);if(!c)continue;expect(ai).toContain(`${word}은 ${c.label}(낮은 쪽부터 ${c.percent}% 위치)`);}
+  }
+  const rail={...csvPoints(seoul[0].coordinates,1)[0],kind:'rail' as const,comparison:undefined};
+  expect(noiseMetricComparison(rail,'지면 위 주간 평균')).toBeNull();expect(noiseComparisonText(rail)).toContain('비교할 수 있는 자료가 부족합니다');
+});
