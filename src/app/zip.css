@@ -1628,6 +1628,12 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .detail-body .facility-result { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; padding: 7px 10px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .detail-body .facility-result[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .detail-body .facility-result[aria-pressed="true"] .walking-label, .detail-body .facility-result[aria-pressed="true"] small { color: var(--line); }
+/* 교통 목록: 지도·목록의 공통 선택 상태를 밝은 배경과 진한 글씨로 표시한다. */
+.detail-body .transit-station-list .facility-result:hover { background: #f3f0e9; }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"] { background: #f7ecc4; color: #2a2a28; border-color: var(--pick); box-shadow: inset 4px 0 0 var(--pick); }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"]:hover { background: #f0e2ac; }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"] :is(strong,small,.walking-label) { color: #2a2a28; }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"] .bus-route-badge { background: #fbf9f5; color: #2a2a28; box-shadow: inset 0 0 0 1px var(--bus); }
 .walking-label { flex: none; color: var(--muted); font-size: 12px; font-weight: 700; }
 .nearest-facility-group { margin-top: 8px; padding: 8px; border-radius: 12px; }
 .facility-results-heading { display: flex; justify-content: space-between; align-items: baseline; }
