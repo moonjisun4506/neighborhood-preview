@@ -6,6 +6,7 @@ export type ChatSource={id:string;text:string;source:string};
 
 // Evidence for one address + conditions is reused for a few minutes so each chat turn does not re-query every API.
 const cache=new Map<string,{until:number;evidence:Promise<Evidence[]>}>();
+export function invalidateChatEvidence(input:SummaryRequest){cache.delete(JSON.stringify(input));}
 export function chatEvidence(input:SummaryRequest):Promise<Evidence[]>{
   const key=JSON.stringify(input),hit=cache.get(key);if(hit&&hit.until>Date.now())return hit.evidence;
   const evidence=collectEvidence(input);evidence.catch(()=>cache.delete(key));
@@ -22,6 +23,7 @@ const instructions=[
   'evidence에 없는 수치·시설명·노선·요금·통계를 만들거나 추정·계산하지 않는다. 이미 evidence에 있는 값만 그대로 인용한다.',
   '자료가 없으면 "조회된 자료에 없습니다"라고 말하고, 화면의 어느 탭(주변 시설 / 교통·소음·치안 / AI 요약의 월세 통계)에서 확인하거나 조회할 수 있는지 안내한다.',
   '주변 시설·정류장까지의 거리는 evidence에 "확인된 도보 경로"가 있으면 그 도보 시간을 먼저 안내한다. 없으면 "직선 약 Nm"처럼 직선거리임을 분명히 밝힌다. 직선거리로 도보 시간을 계산·추정하지 않는다.',
+  '최신 evidence에 도보 결과가 있으면 과거 대화의 도보 미확인 문구를 반복하지 않고 "도보 N분 · Nm" 표기를 그대로 쓴다. 질문에 해당하는 장소와 경로 근거만 사용하며 근거 개수를 억지로 채우지 않는다. 조회 실패 시 evidence의 오류 이유를 그대로 안내한다.',
   '소음 수치는 측정지점·측정 시기·주간/야간·출처를 구분해 말하고, 높은 편·낮은 편은 evidence에 같은 지역 측정지점과의 비교가 있을 때만 그대로 쓴다.',
   '치안은 evidence에 있는 확인된 안전시설(경찰서·지구대·파출소)과 범죄주의구간 참고 자료만 말한다. 시설이 있다는 이유로 안전한 동네라고 하지 않고, 조회되지 않은 시설을 없다고 단정하지 않으며, 안전 점수·위험 등급을 만들지 않는다.',
   '소음은 공식 측정지점 값, 치안은 생활안전지도 참고 자료일 뿐이므로 이 집의 실제 소음·안전 수준으로 단정하지 않는다. 위험 점수·등급·순위·거주 추천을 만들지 않는다.',
@@ -30,7 +32,7 @@ const instructions=[
   'evidence_ids에는 답변에 실제로 사용한 근거 ID만 넣는다.',
 ].join('\n');
 
-export async function addressChat(input:SummaryRequest,messages:ChatTurn[],evidence:Evidence[]):Promise<{reply:string;sources:ChatSource[]}>{
+export async function addressChat(input:SummaryRequest,messages:ChatTurn[],evidence:Evidence[],verifiedFallback?:string):Promise<{reply:string;sources:ChatSource[]}>{
   const key=process.env.OPENAI_API_KEY?.trim();if(!key)throw new AiError('OpenAI 서버 인증키 설정이 필요합니다.',503);
   const model=process.env.OPENAI_SUMMARY_MODEL?.trim()||'gpt-4.1-mini',address=input.addresses[0];
   const schema={type:'object',additionalProperties:false,required:['answer','evidence_ids'],properties:{answer:{type:'string'},evidence_ids:{type:'array',maxItems:6,items:{type:'string',enum:evidence.map(e=>e.id)}}}};
@@ -43,6 +45,6 @@ export async function addressChat(input:SummaryRequest,messages:ChatTurn[],evide
   let plan:{answer:string;evidence_ids:string[]};try{plan=JSON.parse(text??'');}catch{throw new AiError('AI 답변 형식을 확인하지 못했습니다.');}
   const reply=typeof plan.answer==='string'?plan.answer.trim().slice(0,1500):'';if(!reply)throw new AiError('AI 답변이 비어 있습니다. 다시 시도해 주세요.');
   const sources=evidence.filter(e=>Array.isArray(plan.evidence_ids)&&plan.evidence_ids.includes(e.id)).map(({id,text,source})=>({id,text,source}));
-  if(ungroundedNumbers(reply,[...evidence.map(e=>e.text),address.address,address.label,...messages.map(m=>m.text)]).length)throw new AiError('조회 자료에서 확인되지 않는 수치가 포함되어 답변을 표시하지 않습니다. 질문을 조금 바꿔 다시 시도해 주세요.',422);
+  if(ungroundedNumbers(reply,[...evidence.map(e=>e.text),address.address,address.label,...messages.map(m=>m.text)]).length){if(verifiedFallback)return {reply:verifiedFallback,sources:evidence.map(({id,text,source})=>({id,text,source}))};throw new AiError('조회 자료에서 확인되지 않는 수치가 포함되어 답변을 표시하지 않습니다. 질문을 조금 바꿔 다시 시도해 주세요.',422);}
   return {reply,sources};
 }

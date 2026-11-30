@@ -1,6 +1,7 @@
 'use client';
 import type {Coordinates} from './demo-data';
 import type {TransitRoutes} from './transit';
+import {validCoordinates} from './transit';
 import {RouteError,routeFresh,walkFresh,type WalkingRoute} from './kakao-route';
 // 대중교통 경로는 이 탭 메모리에만 잠깐(30분) 둔다.
 // 도보 경로: TMAP 결과는 서버 DB 캐시(24시간)와 이 탭의 sessionStorage에 둔다.
@@ -47,6 +48,15 @@ async function query<T extends Value>(kind:'transit'|'walk',origin:Coordinates,d
 }
 export const fetchRoutes=(origin:Coordinates,destination:Coordinates,signal?:AbortSignal)=>query<TransitRoutes&{expiresAt:string}>('transit',origin,destination,signal);
 export const fetchWalking=(origin:Coordinates,destination:Coordinates,signal?:AbortSignal)=>query<WalkingRoute>('walk',origin,destination,signal);
+/** Verified server chat results populate the existing map/list cache without a second walking request. */
+export function rememberChatWalking(origin:Coordinates,results:{destination:Coordinates;route:WalkingRoute}[]){
+  if(!Array.isArray(results))return;
+  for(const {destination,route} of results.slice(0,3)){
+    if(!validCoordinates(destination)||!route||!['kakao','tmap'].includes(route.provider)||!walkFresh(route)||route.status!=='ok'||typeof route.seconds!=='number'||!Number.isFinite(route.seconds)||route.seconds<0||typeof route.distanceMeters!=='number'||!Number.isFinite(route.distanceMeters)||route.distanceMeters<0)continue;
+    const id=key('walk',origin,destination);store(id,route);failures.delete(id);
+  }
+  emit();
+}
 /** A chat question uses the same tab/server caches and deduplicated walking endpoint as list selections. */
 export async function fetchChatWalking(origin:Coordinates,destination:Coordinates,signal?:AbortSignal){
   signal?.throwIfAborted();await peekWalking(origin,[destination]);signal?.throwIfAborted();

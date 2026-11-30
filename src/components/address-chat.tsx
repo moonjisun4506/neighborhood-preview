@@ -9,8 +9,8 @@ import {AiSummaryPanel} from './ai-summary-panel';
 import {rentMonths} from '@/lib/rent';
 import type {SummaryRequest} from '@/lib/ai-summary';
 import {useFacilities} from './facilities-provider';
-import {answerWalkingQuestion,type ChatPlace} from '@/lib/chat-walking';
-import {fetchChatWalking} from '@/lib/route-client';
+import type {ChatPlace} from '@/lib/chat-walking';
+import {rememberChatWalking} from '@/lib/route-client';
 type Source={id:string;text:string;source:string};
 type Message={id:number;role:'user'|'assistant'|'notice'|'error';text:string;addressId:string|null;addressLabel?:string;sources?:Source[];places?:ChatPlace[]};
 const suggestions=['가까운 편의점은 어디야?','주요 장소까지 얼마나 걸려?','이 지역 월세 통계 알려줘','주변 소음 측정값은?'];
@@ -53,13 +53,11 @@ export function AiProvider({children}:{children:ReactNode}){
     const abort=new AbortController();controller.current=abort;
     const request:SummaryRequest={monthlyCalculation:transit.monthlyCalculation,addresses:[house],radius:data.radius,destination:data.destinationLocation,days:data.commuteDays,roundTrip:data.commuteRoundTrip,month:rentMonths()[0],type:'sh',min:0,max:null,transit:[{addressId:house.id,nearby:transit.nearby?.data??null,routes:transit.routes?.data??null}]};
     try{
-      const walking=await answerWalkingQuestion(text,house.coordinates!,facilities.places,transit.allStations,destination=>fetchChatWalking(house.coordinates!,destination,abort.signal),abort.signal);
-      if(abort.signal.aborted)return;
-      if(walking){setMessages(m=>[...m,{id:nextId++,role:'assistant',text:walking.reply,places:walking.places,addressId:house.id,addressLabel:house.address}]);return;}
       const response=await fetch('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({request,messages:history}),signal:abort.signal});
       const body=await response.json();if(abort.signal.aborted)return;
       if(!response.ok)throw new Error(body.error??'답변을 받지 못했습니다.');
-      setMessages(m=>[...m,{id:nextId++,role:'assistant',text:body.reply,sources:body.sources,addressId:house.id,addressLabel:house.address}]);
+      rememberChatWalking(house.coordinates!,body.walkingRoutes??[]);
+      setMessages(m=>[...m,{id:nextId++,role:'assistant',text:body.reply,sources:body.sources,places:body.places,addressId:house.id,addressLabel:house.address}]);
     }catch(e){if(!abort.signal.aborted)setMessages(m=>[...m,{id:nextId++,role:'error',text:e instanceof Error?e.message:'답변을 받지 못했습니다.',addressId:house.id}]);}
     finally{if(!abort.signal.aborted)setBusy(false);}
   }

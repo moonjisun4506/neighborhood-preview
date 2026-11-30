@@ -2,7 +2,8 @@ import type {NextRequest} from 'next/server';
 import {hitLimit,ipKey,json,readJson,sameSiteRequest} from '@/lib/auth.server';
 import {validateSummaryRequest} from '@/lib/ai-evidence.server';
 import {AiError} from '@/lib/ai.server';
-import {addressChat,chatEvidence,type ChatTurn} from '@/lib/address-chat.server';
+import {addressChat,chatEvidence,invalidateChatEvidence,type ChatTurn} from '@/lib/address-chat.server';
+import {walkingChatContext,verifiedWalkingReply} from '@/lib/chat-walking.server';
 export const runtime='nodejs';
 export const maxDuration=120;
 export async function POST(request:NextRequest){
@@ -14,8 +15,10 @@ export async function POST(request:NextRequest){
   if(!messages.length||messages.at(-1)!.role!=='user')return json({error:'질문을 입력해 주세요.'},400);
   try{
     if(!process.env.OPENAI_API_KEY?.trim())throw new AiError('OpenAI 서버 인증키 설정이 필요합니다.',503);
-    const evidence=await chatEvidence(input);if(request.signal.aborted)return json({error:'요청이 취소되었습니다.'},499);
-    const result=await addressChat(input,messages,evidence);
-    return json({...result,addressId:input.addresses[0].id});
+    const walking=await walkingChatContext(input,messages.at(-1)!.text,request.signal);
+    if(walking?.walkingRoutes.length)invalidateChatEvidence(input);
+    const evidence=walking?.evidence??await chatEvidence(input);if(request.signal.aborted)return json({error:'요청이 취소되었습니다.'},499);
+    const result=await addressChat(input,messages,evidence,walking?.reply);
+    return json({...result,...(walking?{reply:verifiedWalkingReply(result.reply,walking),sources:walking.sources.length?walking.sources:walking.evidence,places:walking.places,walkingRoutes:walking.walkingRoutes,walkingErrors:walking.errors}:{}),addressId:input.addresses[0].id});
   }catch(e){return json({error:e instanceof AiError?e.message:'답변을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'},e instanceof AiError?e.status:503);}
 }

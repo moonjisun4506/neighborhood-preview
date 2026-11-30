@@ -3,6 +3,7 @@ import {answerWalkingQuestion,walkingIntent} from '../src/lib/chat-walking';
 import {fetchChatWalking,walkingStatus} from '../src/lib/route-client';
 import type {FacilityPlace} from '../src/lib/facilities';
 import type {WalkingRoute} from '../src/lib/kakao-route';
+import {RouteError} from '../src/lib/kakao-route';
 const origin={lat:37.55,lng:126.91};
 const place=(id:string,step:number):FacilityPlace=>({id,name:'편의점 '+id,category:'convenience',categoryName:'편의점',address:'주소',jibunAddress:'주소',coordinates:{lat:origin.lat+step,lng:origin.lng},distanceMeters:999});
 const route=(seconds=240):WalkingRoute=>({provider:'tmap',status:'ok',seconds,distanceMeters:260,fetchedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString()});
@@ -50,4 +51,12 @@ test('MOCK chat walking endpoint failure reports straight distance without guess
     const answer=await answerWalkingQuestion('가장 가까운 편의점은?',origin,[place('failure',.0003)],[],d=>fetchChatWalking(origin,d));
     expect(calls).toBe(1);expect(answer?.reply).toContain('📍 직선거리 약');expect(answer?.reply).toContain('현재 도보 시간은 확인할 수 없어요');expect(answer?.reply).not.toContain('🚶');
   }finally{globalThis.fetch=real;}
+});
+test('MOCK chat walking distinguishes authentication, configuration, quota, network and upstream failures',async()=>{
+  for(const code of ['AUTH','CONFIG','QUOTA','NETWORK','UPSTREAM','BUSY']){
+    const answer=await answerWalkingQuestion('가장 가까운 편의점은?',origin,[place('failure-'+code,.001)],[],async()=>{throw new RouteError(code,503,'mock failure');});
+    expect(answer?.errors).toEqual([{placeId:'failure-'+code,code}]);expect(answer?.reply).toContain('직선거리 약');expect(answer?.reply).not.toContain('🚶');expect(answer?.sources).toHaveLength(1);
+  }
+  const noRoute=await answerWalkingQuestion('가장 가까운 편의점은?',origin,[place('no-route',.001)],[],async()=>({...route(),status:'no_route',seconds:null,distanceMeters:null}));
+  expect(noRoute?.errors[0].code).toBe('NO_ROUTE');expect(noRoute?.reply).toContain('제공사가 보행 경로를 찾지 못함');
 });
