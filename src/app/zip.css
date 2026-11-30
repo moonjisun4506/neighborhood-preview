@@ -1569,7 +1569,10 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .transit-map-marker .map-icon { width: 30px; height: 30px; }
 .transit-map-marker .map-icon img { width: 22px; height: 22px; }
 .map-pin.is-selected .map-icon { outline: 3px solid var(--ink); outline-offset: 2px; transform: scale(1.12); }
-.noise-map-marker .map-icon { background: var(--band-bg); }
+/* 소음 측정 지점: 원형 받침 없이 아이콘만. 흰 테두리와 옅은 그림자로 지도 위에서 구분한다. */
+.noise-map-marker .map-icon { width: 40px; height: 40px; background: none; border: 0; box-shadow: none; }
+.map-pin.noise-map-marker:focus-visible { outline: none; }  /* 키보드 초점은 아이콘 둘레 원 하나만 */
+.noise-map-marker .map-icon img { width: 40px; height: 40px; filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 2px 2px rgba(42, 42, 40, .35)); }
 .map-badge.facility-marker-count { position: absolute; }
 .facility-popup { position: absolute; left: 12px; top: 12px; bottom: auto; height: auto; z-index: 6; width: min(260px, calc(100% - 64px)); max-height: calc(100% - 56px); overflow: auto; padding: 10px; background: var(--surface); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); font-size: 13px; }
 .facility-popup h3 { margin: 0 40px 2px 0; padding: 0; font-size: 14px; line-height: 1.45; font-weight: 900; }
