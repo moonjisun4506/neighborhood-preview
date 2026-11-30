@@ -62,7 +62,7 @@ export function PlaceWalkingDetails({place,onClose,children}:{place:WalkingPlace
   return <div className={'facility-popup'+(station?' transit-popup':'')} role="dialog" aria-label={station?'정류장 상세 정보':'시설 상세 정보'}>
     <button type="button" className="facility-popup-close" aria-label={station?'정류장 상세 닫기':'시설 상세 닫기'} onClick={onClose}>×</button>
     <h3>{place.name}</h3><small className="facility-popup-type">{typeLabel}</small><FacilityWalking key={requestKey} place={place}/>
-    {place.kind==='subway'&&<small>역 대표 위치 기준 · 실제 출입구까지의 경로와 다를 수 있습니다.</small>}{children}
+    {place.kind==='subway'&&<small>역 대표 위치 기준 · 실제 출입구와 다를 수 있습니다.</small>}{children}
   </div>;
 }
 export function FacilityWalking({place}:{place:Pick<WalkingPlace,'coordinates'>}){

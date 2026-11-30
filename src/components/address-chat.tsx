@@ -84,12 +84,12 @@ export function AiArea(){
           <RecommendConversation inputId="chat-recommend-input" compact/><RecommendResultCards onShowMap={()=>setOpen(false)}/>
         </div>:<>
         <div className="chat-mode-bar"><strong>{"집 주변 질문"}</strong><button type="button" className="ui-button" onClick={ai.startRecommend}>{"동네 추천"}</button></div><div className="chat-log" ref={log} aria-live="polite">
-          {!messages.length&&<div className="chat-empty"><p>현재 선택한 집 주소의 <b>실제 조회 자료</b>로만 답해요.</p><button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네를 찾고 있나요?"}</strong><span>{"학교·직장과의 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button><div className="chat-suggestions">{suggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div></div>}
+          {!messages.length&&<div className="chat-empty"><button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네를 찾고 있나요?"}</strong><span>{"학교·직장과의 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button><div className="chat-suggestions">{suggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div></div>}
           {messages.map(m=>m.role==='notice'?<p key={m.id} className="chat-notice" role="status">{m.text}</p>:<div key={m.id} className={'chat-bubble chat-'+m.role}>{m.role==='assistant'&&m.addressLabel&&<small className="chat-address">{m.addressLabel} 기준</small>}<p>{m.text}</p>{m.places?.map(place=><button type="button" className="ui-button" key={place.id} disabled={m.addressId!==selected?.id} onClick={()=>ai.showPlace(place)}>{place.name} {"· 지도에서 보기"}</button>)}{!!m.sources?.length&&<details className="chat-sources"><summary>근거 {m.sources.length}개</summary><ul>{m.sources.map(s=><li key={s.id}>{s.text}<small>{s.source}</small></li>)}</ul></details>}</div>)}
           {busy&&<div className="chat-bubble chat-assistant chat-typing" role="status"><p>조회 자료를 확인하는 중…</p></div>}
         </div>
         <form className="chat-input" onSubmit={e=>{e.preventDefault();void send(draft);}}><textarea aria-label="AI 챗봇 질문 입력" rows={2} maxLength={1000} value={draft} placeholder={usable?'이 동네에 대해 물어보세요':'집 주소를 선택한 뒤 질문하세요'} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void send(draft);}}}/><button type="submit" className="btn btn-primary btn-small" aria-label="질문 보내기" disabled={busy||!draft.trim()}><Icon name="send"/></button></form>
-        <p className="chat-foot">조회되지 않은 수치는 만들지 않아요 · 소음·치안은 참고 정보예요.</p>
+        <p className="chat-foot">소음·치안은 집 내부 소음·위험도를 뜻하지 않습니다.</p>
         </>}
       </aside>
       <Fold id="ai-summary-card" title="✨ AI 한줄 요약" open={ai.summaryOpen} onToggle={()=>ai.setSummaryOpen(!ai.summaryOpen)}>

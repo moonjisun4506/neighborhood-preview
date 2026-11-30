@@ -1923,3 +1923,8 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .one-line-actions .ui-button { min-height: 30px; font-size: 11px; padding: 3px 8px; }
 .chat-recommend-start { display: grid; gap: 4px; width: 100%; margin: 8px 0; text-align: left; white-space: normal; }
 .chat-recommend-start span { font-size: 12px; font-weight: 400; }
+
+/* Shared, compact disclosures for source and measurement metadata. */
+.ui-details{font-size:12px;line-height:1.5;margin-block:8px}
+.ui-details>summary{cursor:pointer}
+.ui-details p{margin-block:6px}
