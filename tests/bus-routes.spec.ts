@@ -39,7 +39,9 @@ test('route badges appear only for the selected stop, on the map card and in the
   await page.getByRole('tab',{name:'교통',exact:true}).click();
   const row=page.locator('.facility-result[data-station-id="seoul-bus-100000001"]');await expect(row).toHaveAttribute('aria-pressed','true');await expect(row.locator('.bus-route-badge',{hasText:'741'})).toBeVisible();
   expect(requests).toEqual(['01001']);// shared by the map card and the list row
-  await expect(page.locator('.address-map .bus-routes-note')).toContainText(/공식 데이터 기준일 \d{4}\.\d{2}\.\d{2}/);
+  // Source/date/real-time notes are not repeated on cards; they appear once in the 교통 tab's 상세 정보.
+  await expect(page.locator('.address-map .bus-routes-note')).toHaveCount(0);await expect(page.locator('.address-map .bus-routes[data-as-of]')).toHaveAttribute('data-as-of',/^\d{8}$/);
+  const details=page.locator('.nearby-details');await details.locator('summary').click();await expect(details.locator('.bus-routes-note')).toContainText(/공식 데이터 기준일 \d{4}\.\d{2}\.\d{2}/);await expect(details).toContainText('실시간 도착 정보는 제공하지 않습니다');
   await expect(page.locator('.facility-result[data-station-id="seoul-bus-none"] .bus-routes')).toHaveCount(0);
   await page.locator('.facility-result[data-station-id="seoul-bus-none"]').click();
   await expect(page.locator('.facility-result[data-station-id="seoul-bus-none"] .bus-routes')).toHaveText('노선 정보 확인 불가');

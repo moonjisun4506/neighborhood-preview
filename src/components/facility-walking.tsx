@@ -5,7 +5,7 @@ import {useApp} from './app-provider';
 import type {Coordinates} from '@/lib/demo-data';
 import {fetchWalking,peekWalking,subscribeRoutes,walkingStatus,type WalkingStatus} from '@/lib/route-client';
 import {facilityCategories,type FacilityCategory} from '@/lib/facilities';
-type WalkingPlace={id:string;name:string;coordinates:Coordinates;kind?:'bus'|'subway';category?:FacilityCategory;typeLabel?:string};
+type WalkingPlace={id:string;name:string;coordinates:Coordinates;kind?:'bus'|'subway';category?:FacilityCategory;typeLabel?:string;lineName?:string|null};
 function useOrigin(){const {selected}=useApp();return selected?.source==='kakao'?selected.coordinates??null:null;}
 /** Live view of this tab's Kakao walking results for the selected house → destination. */
 export function useWalkingStatus(destination:Coordinates):WalkingStatus{
@@ -61,8 +61,8 @@ export function PlaceWalkingDetails({place,onClose,children}:{place:WalkingPlace
   const requestKey=JSON.stringify([selected?.id,selected?.coordinates,place.id,place.coordinates]);
   return <div className={'facility-popup'+(station?' transit-popup':'')} role="dialog" aria-label={station?'정류장 상세 정보':'시설 상세 정보'}>
     <button type="button" className="facility-popup-close" aria-label={station?'정류장 상세 닫기':'시설 상세 닫기'} onClick={onClose}>×</button>
-    <h3>{place.name}</h3><small className="facility-popup-type">{typeLabel}</small><FacilityWalking key={requestKey} place={place}/>
-    {place.kind==='subway'&&<small>역 대표 위치 기준 · 실제 출입구와 다를 수 있습니다.</small>}{children}
+    <h3>{place.name}</h3><small className="facility-popup-type">{typeLabel}</small>{place.lineName&&<small className="facility-popup-line">{place.lineName}</small>}<FacilityWalking key={requestKey} place={place}/>
+    {place.kind==='subway'&&<small className="facility-popup-basis">역 대표 위치 기준</small>}{children}
   </div>;
 }
 export function FacilityWalking({place}:{place:Pick<WalkingPlace,'coordinates'>}){

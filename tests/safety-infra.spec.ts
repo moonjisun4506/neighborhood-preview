@@ -45,7 +45,7 @@ for(const width of [1440,390])test(`MOCK 치안 tab: safety infrastructure list 
   await expect(row.locator('.walking-label')).toHaveText('선택 시 확인');
   // Crime-zone overlay: off by default, only shown when '주의구간 보기' is turned on.
   await expect(page.locator('.safety-overlay')).toHaveCount(0);await expect(page.locator('.safety-infra-marker')).toHaveCount(2);
-  await expect(page.getByRole('region',{name:'주변 치안 정보'})).toContainText('공식 참고 지도이며, 실제 사건 위치·건수나 이 집의 위험도를 뜻하지 않습니다.');
+  await expect(page.getByRole('region',{name:'주변 치안 정보'})).toContainText('실제 사건 위치나 이 집의 위험 등급이 아닌 공식 참고 지도입니다.');
   expect(walks).toHaveLength(0);// nothing is walked automatically for safety facilities
   await row.click();await expect(row).toHaveAttribute('aria-pressed','true');
   if(width<1100)await page.getByRole('button',{name:'닫고 메인으로'}).click();

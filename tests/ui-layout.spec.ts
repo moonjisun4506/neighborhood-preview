@@ -36,7 +36,7 @@ test('mobile facility and station cards stay inside the map without a details bu
   await page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'교통',exact:true}).click();
   await expect.poll(()=>representedIds(page,'station','bus')).toEqual(['overlap-0','overlap-1']);await expect(page.locator('.map-cluster[data-count="2"]')).toHaveCount(1);await selectMarker(page,'overlap-1','station');
   const stationCard=page.getByRole('dialog',{name:'정류장 상세 정보'}),chooser=stationCard.getByRole('group',{name:'겹친 버스정류장 선택'});
-  await chooser.getByRole('button',{name:'겹친 정류장 0 · 01001',exact:true}).click();await expect(stationCard.locator('h3')).toHaveText('겹친 정류장 0');
+  await chooser.getByRole('button',{name:'겹친 정류장 0',exact:true}).click();await expect(stationCard.locator('h3')).toHaveText('겹친 정류장 0');
   await expect(page.locator('.transit-map-marker[data-station-id="overlap-0"]')).toHaveClass(/is-selected/);
   // Station popup: walking info, stop chooser and X only; no '상세 정보 열기' button; ends right after its content.
   await expect(stationCard.getByRole('button',{name:'상세 정보 열기'})).toHaveCount(0);await expect(stationCard.locator('.facility-popup-type')).toHaveText('버스정류장');await expect(stationCard.locator('.facility-walking')).toBeVisible();
