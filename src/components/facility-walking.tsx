@@ -3,15 +3,15 @@ import {RouteError} from '@/lib/kakao-route';
 import {useEffect,useReducer,useRef,useState,type ReactNode,type RefObject} from 'react';
 import {useApp} from './app-provider';
 import type {Coordinates} from '@/lib/demo-data';
-import {fetchWalking,peekWalking,subscribeRoutes,walkingStatus,type WalkingStatus} from '@/lib/route-client';
+import {fetchWalking,peekWalking,subscribeRoutes,walkDisplay,walkingStatus,type WalkingStatus} from '@/lib/route-client';
 import {facilityCategories,type FacilityCategory} from '@/lib/facilities';
 type WalkingPlace={id:string;name:string;coordinates:Coordinates;kind?:'bus'|'subway';category?:FacilityCategory;typeLabel?:string;lineName?:string|null};
 function useOrigin(){const {selected}=useApp();return selected?.source==='kakao'?selected.coordinates??null:null;}
 /** Live view of this tab's Kakao walking results for the selected house → destination. */
-export function useWalkingStatus(destination:Coordinates):WalkingStatus{
+export function useWalkingStatus(destination:Coordinates|null|undefined):WalkingStatus{
   const origin=useOrigin();const [mounted,setMounted]=useState(false);const [,refresh]=useReducer((v:number)=>v+1,0);
   useEffect(()=>{setMounted(true);return subscribeRoutes(refresh);},[]);
-  const status:WalkingStatus=mounted&&origin?walkingStatus(origin,destination):{state:'idle'};
+  const status:WalkingStatus=mounted&&origin&&destination?walkingStatus(origin,destination):{state:'idle'};
   const expiresAt=status.state==='ok'?status.route.expiresAt:null;
   useEffect(()=>{if(!expiresAt)return;const timer=setTimeout(refresh,Math.max(0,Date.parse(expiresAt)-Date.now())+50);return()=>clearTimeout(timer);},[expiresAt]);
   return status;
@@ -68,6 +68,19 @@ export function WalkTime({destination,compact=false,stacked=false,auto=false,str
   if(status.state==='unavailable'&&straight!==undefined)return <span ref={ref} className="walk-time walk-pending" data-walking="straight">직선 {meterText(straight)}</span>;
   if(status.state==='ok')return <span ref={ref} className="walk-time" data-walking="ok">도보 {minutes(status.route.seconds)}분{compact?'':<small>{stacked?'걷는 길 ':' · '}{Math.round(status.route.distanceMeters).toLocaleString('ko-KR')}m</small>}</span>;
   return <span ref={ref} className="walk-time walk-pending" data-walking={status.state}>{walkShortText(status)}</span>;
+}
+const noTarget={lat:0,lng:0};
+/**
+ * 생활편의 카드·동네정보.zip 요약(대표 시설·가까운 버스정류장·지하철역) 공통 표시(walkDisplay 규칙).
+ * auto면 화면에 보일 때 useAutoWalk로 이 목적지 1곳만 조회한다(캐시·진행 중 요청·동시 2건·한도는 route-client).
+ * '도보 확인 중' 자리는 항상 비워 두어 조회 전후 크기가 같다. detail이면 확인된 실제 걷는 거리도 보여 준다.
+ */
+export function WalkOrStraight({destination,straight,auto=false,inline=false,detail=false,className=''}:{destination:Coordinates|null|undefined;straight?:number|null;auto?:boolean;inline?:boolean;detail?:boolean;className?:string}){
+  const status=useWalkingStatus(destination);const ref=useRef<HTMLSpanElement>(null);useAutoWalk(ref,destination??noTarget,auto&&!!destination);
+  const view=walkDisplay(status,straight,!!destination);
+  const route=detail&&status.state==='ok'?Math.round(status.route.distanceMeters).toLocaleString('ko-KR')+'m':null;
+  const note=view.checking?'도보 확인 중':route&&!inline?'걷는 길 '+route:' ';
+  return <span ref={ref} className={'walk-dist'+(inline?' walk-dist-inline':'')+(className?' '+className:'')} data-walking={status.state} data-display={view.state}><span className="walk-main">{view.text}{route&&inline?` · ${route}`:''}</span><small className="walk-note" aria-hidden={!view.checking}>{note}</small></span>;
 }
 /** List label: actual walking time and distance only; straight-line distance is never converted. */
 export function WalkingLabel({destination,auto=false}:{destination:Coordinates;auto?:boolean}){

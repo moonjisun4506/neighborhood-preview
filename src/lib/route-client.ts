@@ -74,6 +74,17 @@ export async function peekWalking(origin:Coordinates,destinations:Coordinates[])
 }
 export type WalkingStatus={state:'idle'|'loading'}|{state:'unavailable';reason?:string}|{state:'ok';route:WalkingRoute&{distanceMeters:number;seconds:number}};
 export function subscribeRoutes(listener:()=>void){listeners.add(listener);return()=>{listeners.delete(listener);};}
+const straightText=(m:number)=>m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m';
+export type WalkDisplay={state:'walk'|'pending'|'straight'|'none';text:string;checking:boolean};
+/** 생활편의 카드·동네정보 요약·가까운 정류장 공통 표시 규칙.
+ *  실제 조회된 도보 시간만 '도보 N분'으로 쓰고, 캐시 없음·조회 중이면 '직선 Nm'+'도보 확인 중', 실패·한도 초과면 '직선 Nm'만 둔다.
+ *  직선거리를 도보 시간으로 바꾸지 않는다. */
+export function walkDisplay(status:WalkingStatus,straightMeters:number|null|undefined,hasTarget=true):WalkDisplay{
+  if(!hasTarget)return {state:'none',text:'정보 없음',checking:false};
+  if(status.state==='ok')return {state:'walk',text:`도보 ${Math.max(1,Math.ceil(status.route.seconds/60))}분`,checking:false};
+  const text=typeof straightMeters==='number'&&Number.isFinite(straightMeters)&&straightMeters>=0?'직선 '+straightText(straightMeters):'정보 없음';
+  return status.state==='unavailable'?{state:'straight',text,checking:false}:{state:'pending',text,checking:true};
+}
 const reasons:Record<string,string>={QUOTA:'호출 한도 초과',CONFIG:'호출 한도 초과',NETWORK:'일시적 연결 오류',BUSY:'조회 중복'};
 /** Reads this tab's walking results without calling any API. "idle" means it was never looked up. */
 export function walkingStatus(origin:Coordinates,destination:Coordinates):WalkingStatus{

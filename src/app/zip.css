@@ -2142,3 +2142,15 @@ button.map-sub-legend { cursor: pointer; }
 .map-pin:is(.is-selected, .is-open) .map-icon:has(img) { background: #fff; border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink); outline: none; }
 .map-pin:is(.is-selected, .is-open) .map-icon:has(img) > img { width: 74%; height: 74%; filter: none; }
 .map-pin:focus-visible { outline: none; }  /* 키보드 초점은 아이콘 둘레 원 하나만 */
+
+/* 도보 시간 ↔ 직선거리 공통 표시(WalkOrStraight): '도보 확인 중' 자리를 항상 비워 두어 조회 전후 크기가 같다. */
+.walk-dist { display: inline-flex; flex-direction: column; align-items: flex-end; vertical-align: top; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.walk-dist .walk-main { min-width: 4.6em; text-align: right; white-space: nowrap; }
+.walk-dist .walk-note { min-width: 6.4em; text-align: right; font-size: 10.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.walk-dist:not([data-display="walk"]) .walk-main { color: var(--muted); }
+.walk-dist-inline { flex-direction: row; align-items: baseline; gap: 4px; }
+.walk-dist-inline .walk-main, .walk-dist-inline .walk-note { text-align: left; }
+.card.stat .card-value .walk-dist { font-size: .78em; }
+.tile-time .walk-dist { align-items: flex-start; }
+.tile-time .walk-dist :is(.walk-main, .walk-note) { text-align: left; }
+.tile-time .walk-dist .walk-note { font-size: 11px; }

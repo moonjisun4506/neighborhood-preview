@@ -32,7 +32,7 @@ test('PRODUCTION list/marker selection sync, real walking labels, noise and safe
   await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});await expect(page.locator('.facility-result[data-place-id]').first()).toBeAttached({timeout:40000});
   await page.waitForTimeout(1500);expect(walks).toHaveLength(0);
   await page.locator('.facility-list-disclosure>summary').click();const row=page.locator('.facility-result[data-place-id]').first(),id=(await row.getAttribute('data-place-id'))!;
-  await expect(row).not.toContainText('직선');await row.click();const marker=page.locator(`.facility-map-marker[data-place-ids~="${id}"]`);await expect(marker).toHaveClass(/is-selected/);await expect(row).toHaveAttribute('aria-pressed','true');
+  await expect(row.locator('.walking-label')).toHaveText(/^(도보 \d+분 · [\d,]+m|직선 [\d.]+k?m(도보 확인 중)?)$/);await row.click();const marker=page.locator(`.facility-map-marker[data-place-ids~="${id}"]`);await expect(marker).toHaveClass(/is-selected/);await expect(row).toHaveAttribute('aria-pressed','true');
   const label=row.locator('.walking-label');await expect(label).toHaveAttribute('data-walking',/ok|unavailable/,{timeout:60000});const listText=(await label.textContent())!,popup=page.getByRole('dialog',{name:'시설 상세 정보'});
   const match=listText.match(/도보 약 (\d+)분 · (\d+)m/);if(match)await expect(popup).toContainText(`도보 ${match[2]}m`);
   const second=page.locator('.facility-result[data-place-id]').nth(1),secondId=(await second.getAttribute('data-place-id'))!;await page.locator(`.facility-map-marker[data-place-ids~="${secondId}"]`).click();

@@ -29,7 +29,7 @@ for(const width of [1440,390])test(`MOCK shared selectedPlaceId between list and
  await expect.poll(()=>representedIds(page)).toEqual(['convenience-1','convenience-2','medical-1','medical-2']);
  await openDetail(page,'생활편의');
  const row=(id:string)=>page.locator('.facility-result[data-place-id="'+id+'"]'),marker=(id:string)=>page.locator('.facility-map-marker[data-place-id="'+id+'"]');
- await expect(row('convenience-1')).toContainText('도보 2분 · 130m');await expect(page.locator('.facility-result-list')).not.toContainText('직선');
+ await expect(row('convenience-1')).toContainText('도보 2분 · 130m');await expect(row('convenience-1')).not.toContainText('직선');// verified route: walking time only, no straight line
  const cachedCount=count(a.coordinates.lat+.0012,a.coordinates.lng+.0006);expect(cachedCount).toBe(1);
  await row('convenience-1').click();await expect(marker('convenience-1')).toHaveClass(/is-selected/);await expect(row('convenience-1')).toHaveAttribute('aria-pressed','true');
  await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 2분 · 130m');expect(count(a.coordinates.lat+.0012,a.coordinates.lng+.0006)).toBe(cachedCount);
@@ -38,7 +38,7 @@ for(const width of [1440,390])test(`MOCK shared selectedPlaceId between list and
  await expect(page.locator('.facility-map-marker.is-selected[data-place-id="convenience-1"]')).toHaveCount(0);await expect(row('convenience-1')).toHaveAttribute('aria-pressed','false');await expect(marker('medical-1')).toHaveClass(/is-selected/);
  expect(count(a.coordinates.lat-.0012,a.coordinates.lng+.0006)).toBe(1);
  release();await expect(row('medical-1')).toContainText('도보 4분 · 290m');await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 4분 · 290m');
- await row('convenience-2').click();await expect(row('convenience-2')).toContainText('도보 확인 불가');await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 확인 불가');
+ await row('convenience-2').click();await expect(row('convenience-2').locator('.walking-label')).toHaveAttribute('data-display','straight');await expect(row('convenience-2').locator('.walking-label')).toHaveText('직선 1m');// failed lookup: straight line kept, never a guessed timeawait expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 확인 불가');
  await openDetail(page,'정류장');await selectMarker(page,'seoul-bus-1','station');
  const bus=page.locator('.transit-station-list [data-station-id="seoul-bus-1"]');
  await openDetail(page,'정류장');await expect(bus).toHaveAttribute('aria-pressed','true');await expect(bus).toContainText('도보 6분 · 410m');
@@ -73,7 +73,7 @@ test('LIVE selection: real Kakao places, real TMAP walking values in list/popup,
     const label=row.locator('.walking-label');await expect(label).not.toHaveAttribute('data-walking','loading',{timeout:60000});await expect(label).not.toHaveAttribute('data-walking','idle');
     const text=(await label.textContent())!,popup=(await page.getByRole('dialog').textContent())!;observations.push({name,id,list:text,popup});
     const match=text.match(/도보 (\d+)분 · (\d+)m/);if(match){const hit=walks.find(w=>Math.round(w.body.distanceMeters)===Number(match[2]));if(hit){expect(Number(match[1])).toBe(Math.max(1,Math.ceil(hit.body.seconds/60)));expect(popup).toContain(`도보 ${match[1]}분 · ${match[2]}m`);}}
-    else expect(text).toBe('도보 확인 불가');
+    else expect(text.trim()).toMatch(/^(도보 확인 불가|직선 [\d.]+k?m)$/);// stations: unavailable; 생활편의 rows: straight line only
   }
   expect(walks.length).toBeLessThanOrEqual(4);
   // New tab (empty sessionStorage): values come back from the server cache without a new TMAP request.

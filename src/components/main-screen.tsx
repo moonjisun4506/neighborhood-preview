@@ -11,7 +11,7 @@ import {useRent} from './rent-provider';
 import {FacilityResults} from './facility-results';
 import {TransitJourney,TransitNearbyPanel} from './transit-panel';
 import {DestinationSearch} from './destination-search';
-import {useWalkingData,useWalkingStatus,WalkTime} from './facility-walking';
+import {useWalkingData,WalkOrStraight} from './facility-walking';
 import {NoisePanel} from './noise-panel';
 import {noiseAvailability} from '@/lib/noise';
 import {SafetyPanel} from './safety-panel';
@@ -53,9 +53,10 @@ export function MainScreen({initialView=null,focusSummary=false}:{initialView?:D
   const recommend=useRecommend();useEffect(()=>{if(recommend.mapOpen&&window.matchMedia('(max-width: 959px)').matches)setView(null);},[recommend.mapOpen,recommend.selected]);const [seg,setSeg]=useState<Seg>(initialView&&segForView[initialView]?segForView[initialView]!:'life');
   const safety=useSafety();const noise=useNoise();const facilitiesState=useFacilities();const transitState=useTransit();
   useEffect(()=>{if(!ai.mapPlace)return;setSeg(ai.mapPlace.kind?'transit':'life');setView(window.matchMedia('(min-width: 1100px)').matches?(ai.mapPlace.kind?'transit':'life'):null);},[ai.mapPlace]);
-  // 화면에 보이는 시설·정류장은 저장된 도보 캐시만 확인하고, 새로 조회하는 곳은 가장 가까운 시설·버스정류장·지하철역 1곳씩(최대 3건)뿐이다.
-  const nearestPlace=[...facilitiesState.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestStations=(['bus','subway'] as const).map(kind=>transitState.nearby?.data?.stations.find(s=>s.kind===kind)).filter(s=>!!s);
-  useWalkingData([...facilitiesState.places.map(p=>p.coordinates),...transitState.stations.map(s=>s.coordinates)],[...(nearestPlace?[nearestPlace.coordinates]:[]),...nearestStations.map(s=>s.coordinates)]);
+  // 화면에 있는 시설·정류장은 저장된 도보 캐시만 한 번에 확인한다(외부 API 호출 없음).
+  // 새 조회는 화면에 보이는 WalkOrStraight가 1곳씩 한다: 동네정보.zip은 대표 시설·버스정류장·지하철역 1곳씩(최대 3곳), 생활편의 탭은 보이는 카드부터.
+  const nearestStations=(['bus','subway'] as const).map(kind=>transitState.nearby?.data?.stations.find(s=>s.kind===kind)).filter(s=>!!s);
+  useWalkingData([...nearestStations.map(s=>s.coordinates),...facilitiesState.places.map(p=>p.coordinates),...transitState.stations.map(s=>s.coordinates)]);
   const open=(next:DetailView)=>{setView(next);const s=segForView[next];if(s)setSeg(s);if(next==='safety')safety.activate();if(next==='noise')noise.setVisible(true);};
   // Map ↔ 생활편의/정류장 sync (PC): choosing a marker opens the matching list with that place selected. On phones the map card shows it.
   useEffect(()=>{if(!window.matchMedia('(min-width: 1100px)').matches)return;if(facilitiesState.focusId&&view!=='life')setView('life');else if(transitState.focusStationId&&view!=='transit')setView('transit');else if((safety.infraFocusId||safety.routeFocusId)&&view!=='safety')setView('safety');
@@ -116,10 +117,6 @@ function MapWindow({seg,setSeg,memoOpen,onMemo,onOpen}:{onOpen:(v:DetailView)=>v
 function StatCard({file,emoji,label,value,sub,line,onClick,id}:{file:string;emoji:string;label:string;value:ReactNode;sub?:ReactNode;line:ReactNode;onClick:()=>void;id:string}){
   return <button type="button" className="card stat" data-file={file} id={id} onClick={onClick}><span className="card-label"><span className="card-emoji" aria-hidden="true">{emoji}</span>{label}</span><span className="card-value">{value}</span><span className="card-sub">{sub}</span><span className="card-line">{line}</span></button>;
 }
-/** 확인된 도보 경로가 있을 때만 '도보 N분', 없으면 직선거리임을 밝힌다(직선거리를 시간으로 바꾸지 않는다). */
-function WalkOrStraight({destination,distance}:{destination:{lat:number;lng:number};distance:number}){
-  return useWalkingStatus(destination).state==='ok'?<WalkTime destination={destination} compact/>:<span className="walk-straight">직선 {meters(distance)}</span>;
-}
 function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const {selected}=useApp();const rent=useRent();const noise=useNoise();const facilities=useFacilities();const transit=useTransit();const safety=useSafety();
   const ready=selected?.source==='kakao';const none='집을 먼저 골라 주세요';
@@ -135,7 +132,7 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const noiseLine=!ready?none:metric?`측정지점까지 직선 ${meters(point!.distanceMeters)}`:'반경 1km';
   const nearest=[...facilities.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestLabel=nearest?facilityCategories.find(c=>c[0]===nearest.category)?.[1]:null;
   // 생활편의: 가장 가까운 시설 종류 + 도보 시간(없으면 직선거리) → 시설명 → 반경 기준.
-  const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?<>{nearestLabel} <WalkOrStraight destination={nearest.coordinates} distance={nearest.distanceMeters}/></>:'자료 없음';
+  const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?<>{nearestLabel} <WalkOrStraight destination={nearest.coordinates} straight={nearest.distanceMeters} auto inline/></>:'자료 없음';
   const lifeSub=!ready?'':nearest?.name??'';
   const lifeLine=!ready?none:`반경 ${radiusText(searchRadius)} 기준`;
   // 치안시설 카드: 반경 안에서 확인된 경찰서·지구대·파출소 수만 보여 준다(안전도·위험도 해석 없음).
@@ -150,7 +147,7 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
         <StatCard id="card-safety" file="치안.zip" emoji="🗺" label="치안시설" value={!ready?'–':safetyStatus} sub={!ready?'':'경찰서·지구대·파출소'} line={!ready?none:`반경 ${radiusText(safetyInfraRadius)} 검색`} onClick={()=>onOpen('safety')}/>
       </div>
       <div className="near-rows">{(['bus','subway'] as const).map(kind=>{const station=transit.nearby?.data?.stations.find(s=>s.kind===kind);const label=kind==='bus'?'가까운 버스정류장':'가까운 지하철역';
-        return <button key={kind} type="button" className="near-row" data-kind={kind} onClick={()=>onOpen('transit')}><span className="near-icon"><img src={stationIcon[kind]} alt=""/></span><span className="near-text"><span className="near-kind">{label}</span><strong title={station?.name}>{!ready?none:!transit.nearby||transit.nearby.status==='loading'?'조회 중…':station?station.name:'자료 없음'}</strong></span>{station&&<span className="near-time"><WalkOrStraight destination={station.coordinates} distance={station.distanceMeters}/></span>}</button>;})}</div>
+        return <button key={kind} type="button" className="near-row" data-kind={kind} onClick={()=>onOpen('transit')}><span className="near-icon"><img src={stationIcon[kind]} alt=""/></span><span className="near-text"><span className="near-kind">{label}</span><strong title={station?.name}>{!ready?none:!transit.nearby||transit.nearby.status==='loading'?'조회 중…':station?station.name:'자료 없음'}</strong></span>{ready&&transit.nearby?.status==='success'&&<span className="near-time"><WalkOrStraight destination={station?.coordinates} straight={station?.distanceMeters} auto/></span>}</button>;})}</div>
     </div>
   </section>;
 }
@@ -202,7 +199,7 @@ function LifeTiles(){
   // 종류별 상태 문구는 예전 시설 필터와 같다: 조회 중 / 조회 실패 / 결과 없음 / 일부 결과
   return <><div className="tiles life-tiles">{facilityCategories.filter(([id])=>enabled.includes(id)).map(([id,label])=>{const list=places.filter(p=>p.category===id);const picked=list.find(p=>p.id===focusId);const first=picked??list[0];const icon=facilityIcon(id);const state=categories[id];
     const status=!state||state.status==='loading'?'조회 중…':state.status==='error'?'조회 실패 · 다시 조회 가능':!list.length?'검색 결과 없음':`가까운 ${list.length}곳 표시${state.response?.warning?' · 일부 실패':''}`;
-    return <div key={id} className={'tile'+(picked?' is-selected':'')} data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?<WalkTime destination={first.coordinates} stacked auto straight={first.distanceMeters}/>:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" aria-pressed={first.id===focusId} title={first.name} onClick={()=>focus(first.id===focusId?null:first.id)}>{first.name}</button>}{picked&&<FullInfoPopover label={picked.name}><strong>{picked.name}</strong></FullInfoPopover>}<span className="tile-detail">{status}</span></div>;})}</div>
+    return <div key={id} className={'tile'+(picked?' is-selected':'')} data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?<WalkOrStraight destination={first.coordinates} straight={first.distanceMeters} auto detail/>:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" aria-pressed={first.id===focusId} title={first.name} onClick={()=>focus(first.id===focusId?null:first.id)}>{first.name}</button>}{picked&&<FullInfoPopover label={picked.name}><strong>{picked.name}</strong></FullInfoPopover>}<span className="tile-detail">{status}</span></div>;})}</div>
     {facilityCategories.some(([id])=>!enabled.includes(id))&&<p className="hint">숨긴 종류: {facilityCategories.filter(([id])=>!enabled.includes(id)).map(c=>c[1]).join(', ')} · 지도 위 종류 버튼으로 다시 켤 수 있어요.</p>}
     <details className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><summary>ⓘ 상세 정보 · 반경 {radiusText(searchRadius)}</summary><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 직선거리 기준이며 도보 시간과 달라요.</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p><b>표시 기준</b> 생활시설·버스정류장·지하철역 모두 집에서 직선거리 {radiusText(searchRadius)} 안, 종류별 가장 가까운 2곳이에요.</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요.</p></details></>;
 }
