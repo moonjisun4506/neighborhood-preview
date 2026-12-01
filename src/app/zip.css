@@ -2154,3 +2154,9 @@ button.map-sub-legend { cursor: pointer; }
 .tile-time .walk-dist { align-items: flex-start; }
 .tile-time .walk-dist :is(.walk-main, .walk-note) { text-align: left; }
 .tile-time .walk-dist .walk-note { font-size: 11px; }
+
+/* 지도 아이콘: 새로 나타날 때만 살짝 커지며 서서히 나타난다(조회 결과가 종류별로 따로 와도 툭툭 끊겨 보이지 않게).
+   backwards: 애니메이션이 끝나면 선택 표시 등 원래 크기 규칙을 그대로 따른다. */
+.map-pin-enter { animation: map-pin-in .34s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes map-pin-in { from { opacity: 0; transform: translateY(6px) scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .map-pin-enter { animation: none; } }
