@@ -1969,3 +1969,24 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .facility-popup .facility-popup-line, .facility-popup .facility-popup-basis { display: block; font-size: 11.5px; color: var(--muted); }
 .nearby-details p, .safety-zone-details p { margin: 4px 0; font-size: 12px; line-height: 1.6; }
 .nearby-details .bus-routes-note { display: block; margin: 4px 0; font-size: 12px; color: inherit; }
+/* 주요장소.zip: compact place card → route card → monthly cost */
+.detail-body .registered-destination { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 8px 10px; }
+.registered-destination .registered-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.registered-destination .registered-type { padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11px; font-weight: 800; }
+.registered-destination .registered-address { grid-column: 1; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.registered-destination .registered-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+.detail-body .registered-destination .registered-actions button { text-decoration: underline; font-size: 12px; white-space: nowrap; }
+.journey-panel .route-card { display: grid; gap: 6px; }
+.journey-panel .route-card h3 { margin: 0; }
+.journey-panel .route-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+.journey-panel .route-sum select { max-width: 100%; min-width: 0; font-size: 13px; }
+.journey-panel .route-legs-line { flex-basis: 100%; font-size: 12.5px; overflow-wrap: anywhere; }
+.journey-panel .return-route > summary { cursor: pointer; font-size: 13px; }
+.journey-panel .route-card details .direction-paths > h4 { display: none; }
+.journey-panel .monthly-cost { display: grid; gap: 2px; margin-top: 8px; }
+.journey-panel .monthly-cost strong { margin-top: 0; }
+.journey-panel .monthly-cost small { font-size: 12px; overflow-wrap: anywhere; }
+.journey-panel .monthly-settings { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 4px; font-size: 12px; }
+.journey-panel .monthly-settings input[type="number"] { width: 64px; margin-left: 4px; }
+.journey-panel .monthly-settings-toggle { justify-self: start; font-size: 12px; text-decoration: underline; }
+@media (max-width: 1099px) { .detail-body .journey-panel { padding-bottom: 110px; } }
