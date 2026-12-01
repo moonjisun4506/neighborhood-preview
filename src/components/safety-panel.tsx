@@ -4,14 +4,13 @@ import {safetyNoData,safetySourceUrl,safetyCatalog} from '@/lib/safety';
 import {safetyInfraCaution,safetyInfraKinds,safetyInfraSummary,safetyInfraUnavailable} from '@/lib/safety-infra';
 import {WalkingLabel,useWalkingData,revealInPanel,safetyAutoWalkIds} from './facility-walking';
 import {useEffect,useRef} from 'react';
-import {useApp} from './app-provider';
-import {mapRadius,radiusLabel} from '@/lib/facilities';
-import {safeRouteCaution,safeRouteSourceText,safeRouteSummary} from '@/lib/safe-routes';
+import {radiusLabel} from '@/lib/facilities';
+import {safeRouteCaution,safeRouteSourceText,safeRouteSummary,safeRouteRadius} from '@/lib/safe-routes';
 const meters=(m:number)=>m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m';
 /** 🛡️ 서울시 안심귀갓길(공식 정적 자료): 경찰서 조회 성공 여부와 상관없이 표시한다. 거리는 직선 최단거리만. */
 function SafeRouteGroup({routeSentence}:{routeSentence:string}){
   const {routes,routesSupported,routeFocusId,focusRoute,showRoutes,setShowRoutes}=useSafety();
-  return <section className="nearest-facility-group safe-route-group" data-safety-kind="safe-route"><h4>🛡️ 안심귀갓길 · {radiusLabel(mapRadius)}</h4>
+  return <section className="nearest-facility-group safe-route-group" data-safety-kind="safe-route"><h4>🛡️ 안심귀갓길 · {radiusLabel(safeRouteRadius)}</h4>
           {!routesSupported?<p data-route-status="unsupported">{routeSentence}</p>:routes?.status==='error'?<p role="alert" data-route-status="error">{routeSentence}</p>:routes?.status!=='done'?<p role="status">안심귀갓길 확인 중…</p>:<>
             <label className="safe-route-toggle"><input type="checkbox" checked={showRoutes} onChange={e=>setShowRoutes(e.target.checked)}/> 안심귀갓길 보기 (지도 초록 선)</label>
             {routes.result!.routes.map(route=><button type="button" key={route.id} className="facility-result" data-route-id={route.id} aria-pressed={route.id===routeFocusId} onClick={()=>{setShowRoutes(true);focusRoute(route.id);}}><span><strong>{route.name}</strong><small>{route.district.replace(/^서울특별시\s*/,'')} {route.dong}{route.detail?` · ${route.detail}`:''} · 조사일 {route.surveyDate??'미표기'}</small></span><span className="walking-label" data-walking="straight">직선 최단 {route.distanceMeters.toLocaleString('ko-KR')}m</span></button>)}
@@ -22,17 +21,17 @@ function SafeRouteGroup({routeSentence}:{routeSentence:string}){
 }
 /** 주변 안전 인프라: 실제 위치가 확인된 경찰서·지구대·파출소만. 도보 시간은 기존 도보 캐시만 읽고, 선택할 때 팝업에서 조회한다. */
 function SafetyInfraList(){
-  const {infra,infraFocusId,focusInfra,retry,routes,routesSupported,routeFocusId,infraKinds}=useSafety(),{data}=useApp(),result=infra?.result,list=useRef<HTMLElement>(null);
+  const {infra,infraFocusId,focusInfra,retry,routes,routesSupported,routeFocusId,infraKinds}=useSafety(),result=infra?.result,list=useRef<HTMLElement>(null);
   // 켜 둔 종류의 가까운 2곳만 화면에 보일 때 자동 조회한다(꺼 둔 종류·안심귀갓길·범죄주의구간은 도보 API를 부르지 않는다). 나머지는 선택할 때 조회.
-  const routeSentence=routesSupported&&routes?.status!=='done'&&routes?.status!=='error'?'안심귀갓길 확인 중…':safeRouteSummary({supported:routesSupported,result:routes?.result??null,radius:data.radius});
-  const shown=safetyInfraKinds.flatMap(([kind])=>(result?.places??[]).filter(p=>p.kind===kind).slice(0,3));
+  const routeSentence=routesSupported&&routes?.status!=='done'&&routes?.status!=='error'?'안심귀갓길 확인 중…':safeRouteSummary({supported:routesSupported,result:routes?.result??null,radius:safeRouteRadius});
+  const shown=safetyInfraKinds.flatMap(([kind])=>(result?.places??[]).filter(p=>p.kind===kind));
   useWalkingData(shown.map(p=>p.coordinates));const autoIds=safetyAutoWalkIds(result?.places??[],infraKinds);
   useEffect(()=>{if(routeFocusId)revealInPanel(list.current?.querySelector<HTMLElement>(`[data-route-id="${CSS.escape(routeFocusId)}"]`)??null);},[routeFocusId]);
   useEffect(()=>{if(infraFocusId)revealInPanel(list.current?.querySelector<HTMLElement>(`[data-infra-id="${CSS.escape(infraFocusId)}"]`)??null);},[infraFocusId]);
   return <section className="safety-infra" aria-label="주변 안전 인프라" ref={list}><h3>경찰시설</h3>
     {!infra?<p>실제 집 주소를 검색·선택해 주세요.</p>:infra.status==='loading'?<p role="status">주변 안전시설 확인 중…</p>:infra.status==='error'||!result?<div role="alert"><p>{safetyInfraSummary(null)}</p><button type="button" className="ui-button" onClick={retry}>다시 확인</button></div>:<>
       <p className="safety-infra-summary">{safetyInfraSummary(result,'')}</p>
-      <div className="facility-result-list safety-infra-list">{safetyInfraKinds.map(([kind,label,emoji])=>{const places=result.places.filter(p=>p.kind===kind).slice(0,3);return <section key={kind} className="nearest-facility-group" data-safety-kind={kind}><h4>{emoji} {label}</h4>
+      <div className="facility-result-list safety-infra-list">{safetyInfraKinds.map(([kind,label,emoji])=>{const places=result.places.filter(p=>p.kind===kind);return <section key={kind} className="nearest-facility-group" data-safety-kind={kind}><h4>{emoji} {label}</h4>
         {places.map(place=><button type="button" key={place.id} className="facility-result" data-infra-id={place.id} aria-pressed={place.id===infraFocusId} onClick={()=>focusInfra(place.id)}><span><strong>{place.name}</strong><small>직선 {meters(place.distanceMeters)}</small></span><WalkingLabel destination={place.coordinates} auto={autoIds.has(place.id)}/></button>)}
         {!places.length&&<p>{result.radius/1000}km 안에서 조회되지 않았습니다(실제로 없다는 뜻은 아님).</p>}</section>;})}
 </div>
@@ -40,7 +39,7 @@ function SafetyInfraList(){
     </>}
     <div className="facility-result-list safety-infra-list">{infra&&<SafeRouteGroup routeSentence={routeSentence}/>}</div>
     <ul className="safety-infra-missing">{safetyInfraUnavailable.map(item=><li key={item.id} data-infra-missing={item.id}>{item.emoji} {item.label}: 위치 자료 미지원</li>)}</ul>
-    <p className="field-help">시설 유무로 안전·위험을 판단하지 않습니다. 직선거리와 실제 도보 경로는 다릅니다.</p><details className="ui-details"><summary>ⓘ 상세 정보</summary><p>카카오 장소 검색 · 종류별 가까운 최대 3곳</p>{safetyInfraUnavailable.map(item=><p key={item.id}>{item.text}</p>)}<p>{safetyInfraCaution} 도보 시간은 실제 경로가 확인된 경우에만 표시합니다.</p></details>
+    <p className="field-help">시설 유무로 안전·위험을 판단하지 않습니다. 직선거리와 실제 도보 경로는 다릅니다.</p><details className="ui-details"><summary>ⓘ 상세 정보</summary><p><b>표시 기준</b> 경찰서·지구대·파출소 모두 집에서 직선거리 2km 안. 지도에는 종류별 가장 가까운 2곳(선택한 곳은 추가로 표시), 이 목록에는 2km 안 전부를 가까운 순으로 보여 줘요. 안심귀갓길도 집에서 2km 안 경로를 모두 보여 줘요. 범죄주의구간 지도는 공식 자료 범위인 1km예요.</p><p>카카오 장소 검색(경찰서·지구대·파출소)</p>{safetyInfraUnavailable.map(item=><p key={item.id}>{item.text}</p>)}<p>{safetyInfraCaution} 도보 시간은 실제 경로가 확인된 경우에만 표시합니다.</p></details>
   </section>;
 }
 /** 범죄주의구간: 기본 화면은 핵심 결과·토글·범위·공식 범례만. 출처·WMS·사각 영상 범위·통계 미지원은 하나의 상세 정보에 둔다. 지도·범위·데이터는 그대로. */

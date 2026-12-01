@@ -5,6 +5,8 @@ export type SafeRoute={id:string;name:string;district:string;dong:string;detail:
 export type SafeRouteSource={datasetId:string;title:string;provider:string;pageUrl:string;portalDataUpdated:string;surveyRange:[string,string];license:string};
 export type SafeRouteResult={status:'ok';origin:Coordinates;radius:number;routes:SafeRoute[];source:SafeRouteSource};
 export const safeRouteRadii=[300,500,1000,2000] as const;
+/** 안심귀갓길은 생활시설·정류장·경찰시설과 같이 집에서 2km 안을 본다(예전 숨은 반경 설정을 쓰지 않는다). */
+export const safeRouteRadius=2000 as const;
 /** 안심귀갓길 자료는 서울만 지원한다(주소 문자열 기준). */
 export const isSeoulAddress=(address:string|undefined|null)=>/^\s*서울/.test(address??'');
 export const safeRouteColor='#1f9d55',safeRouteFocusColor='#0b6b35';

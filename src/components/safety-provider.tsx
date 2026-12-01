@@ -6,7 +6,7 @@ import {isWorkspacePath} from '@/lib/workspace';
 import type {SafetyResult} from '@/lib/safety';
 import type {SafetyRaster} from '@/lib/safety-raster';
 import type {SafetyInfraKind,SafetyInfraResult} from '@/lib/safety-infra';
-import {isSeoulAddress,type SafeRouteResult} from '@/lib/safe-routes';
+import {isSeoulAddress,type SafeRouteResult,safeRouteRadius} from '@/lib/safe-routes';
 type InfraState={key:string;status:'loading'|'done'|'error';result?:SafetyInfraResult};
 type RouteState={key:string;status:'loading'|'done'|'error';result?:SafeRouteResult};
 const routeCache=new Map<string,SafeRouteResult>();
@@ -21,13 +21,12 @@ function query(key:string,lat:number,lng:number){const hit=cache.get(key);if(hit
 const Context=createContext<{routes:RouteState|null;routesSupported:boolean;routeFocusId:string|null;focusRoute:(id:string|null)=>void;showRoutes:boolean;setShowRoutes:(value:boolean)=>void;infra:InfraState|null;infraFocusId:string|null;focusInfra:(id:string|null)=>void;infraKinds:SafetyInfraKind[];toggleInfraKind:(kind:SafetyInfraKind)=>void;state:State|null;visible:boolean;setVisible:(value:boolean)=>void;layerError:boolean;setLayerError:(value:boolean)=>void;raster:SafetyRaster|null;setRaster:(value:SafetyRaster|null)=>void;activate:()=>void;retry:()=>void}>(null!);
 export function SafetyProvider({children}:{children:ReactNode}){
   const {selected,ready,data}=useApp(),path=usePathname();const origin=selected?.source==='kakao'?selected.coordinates:null,key=origin?`${selected!.id}|${origin.lat}|${origin.lng}|1000`:'';
-  const routesSupported=isSeoulAddress(selected?.address),routeKey=key&&routesSupported?`${key}|${data.radius}`:'';
+  const routesSupported=isSeoulAddress(selected?.address),routeKey=key&&routesSupported?`${key}|${safeRouteRadius}`:'';
   const [routes,setRoutes]=useState<RouteState|null>(null),[routeFocusId,focusRoute]=useState<string|null>(null),[showRoutes,setShowRoutes]=useState(true);
   const [infra,setInfra]=useState<InfraState|null>(null),[infraFocusId,focusInfra]=useState<string|null>(null),[infraKinds,setInfraKinds]=useState<SafetyInfraKind[]>(['police','patrol']);
   const [state,setState]=useState<State|null>(null),[visible,setVisible]=useState(false),[layerError,setLayerError]=useState(false),[raster,setRaster]=useState<SafetyRaster|null>(null),[requested,setRequested]=useState(false),[attempt,setAttempt]=useState(0);const active=isWorkspacePath(path);
   useEffect(()=>{setVisible(false);setLayerError(false);setRaster(null);focusInfra(null);focusRoute(null);},[key]);
-  useEffect(()=>{focusRoute(null);},[data.radius]);
-  useEffect(()=>{if(!ready||!origin||!active||!requested||!routeKey)return;let live=true;setRoutes({key:routeKey,status:'loading'});queryRoutes(routeKey,origin.lat,origin.lng,data.radius).then(result=>{if(live)setRoutes({key:routeKey,status:'done',result});}).catch(()=>{if(live)setRoutes({key:routeKey,status:'error'});});return()=>{live=false;};},[ready,routeKey,active,requested,attempt]);
+  useEffect(()=>{if(!ready||!origin||!active||!requested||!routeKey)return;let live=true;setRoutes({key:routeKey,status:'loading'});queryRoutes(routeKey,origin.lat,origin.lng,safeRouteRadius).then(result=>{if(live)setRoutes({key:routeKey,status:'done',result});}).catch(()=>{if(live)setRoutes({key:routeKey,status:'error'});});return()=>{live=false;};},[ready,routeKey,active,requested,attempt]);
   useEffect(()=>{if(!ready||!origin||!active||!requested)return;let live=true;setInfra({key,status:'loading'});queryInfra(key,origin.lat,origin.lng).then(result=>{if(live)setInfra({key,status:'done',result});}).catch(()=>{if(live)setInfra({key,status:'error'});});return()=>{live=false;};},[ready,key,active,requested,attempt]);
   useEffect(()=>{if(!ready||!origin||!active||!requested)return;let live=true;setState({key,status:'loading'});query(key,origin.lat,origin.lng).then(result=>{if(live)setState({key,status:'done',result});}).catch(()=>{if(live)setState({key,status:'error'});});return()=>{live=false;};},[ready,key,active,requested,attempt]);
   const current=useMemo(()=>key&&state?.key===key?state:null,[key,state]),currentInfra=useMemo(()=>key&&infra?.key===key?infra:null,[key,infra]),currentRoutes=useMemo(()=>routeKey&&routes?.key===routeKey?routes:null,[routeKey,routes]);
