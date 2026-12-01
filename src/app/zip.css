@@ -2161,4 +2161,7 @@ button.map-sub-legend { cursor: pointer; }
 @keyframes map-pin-in { from { opacity: 0; transform: translateY(6px) scale(.6); } }
 .map-pin-regroup { animation: map-pin-regroup .22s ease-out backwards; }
 @keyframes map-pin-regroup { from { opacity: 0; transform: scale(.85); } }
-@media (prefers-reduced-motion: reduce) { .map-pin-enter, .map-pin-regroup { animation: none; } }
+/* 범죄주의구간 지도 그림은 켜질 때 서서히 나타난다 */
+.safety-overlay { animation: map-layer-in .45s ease-out backwards; }
+@keyframes map-layer-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .map-pin-enter, .map-pin-regroup, .safety-overlay { animation: none; } }
