@@ -1960,3 +1960,6 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
   #content .page3>.col-ai.ai-open{bottom:calc(8px + var(--kb-inset,0px));overflow:hidden}
   .chat-dock .chat-input textarea{font-size:16px}
 }
+.noise-overview .noise-point-meta { margin: 6px 0 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.noise-factor-summary h4 small, .noise-factor-missing { color: var(--muted); font-weight: 400; }
+.noise-factor-missing { margin: 4px 0; font-size: 12px; line-height: 1.5; }

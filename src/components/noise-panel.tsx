@@ -3,23 +3,26 @@ import {useNoise} from './noise-provider';
 import {useApp} from './app-provider';
 import {useFacilities} from './facilities-provider';
 import {noiseFactors} from '@/lib/noise-factors';
-import {noiseComparisonBasis,noiseMetricComparison,noiseNoComparison,noiseDisclaimer,noiseSourceUrl,noiseEmptyMessage,noiseStandardText,noiseVisitChecks,noiseReferenceText,type NoisePoint,type NoiseSourceStatus} from '@/lib/noise';
+import {noiseComparisonBasis,noiseMetricComparison,noiseNoComparison,noiseDisclaimer,noiseSourceUrl,noiseEmptyMessage,noiseStandardText,noiseVisitChecks,noiseReferenceText,noiseAvailability,noiseAvailabilityLabel,noiseErrorMessage,noiseUnsupportedMessage,noiseComparisonFor,noiseComparisonSummary,type NoisePoint,type NoiseSourceStatus} from '@/lib/noise';
 const sourceLabels:Record<NoiseSourceStatus['status'],string>={ok:'조회 성공',empty:'반경 내 자료 없음',auth_error:'인증·이용 권한 확인 필요',config:'서버 설정 확인 필요',rate_limited:'호출 제한',unavailable:'위치·수치 구분 자료 미제공',error:'조회 오류',partial:'일부 자료만 확인'};
 const kindLabel=(point:NoisePoint)=>point.kind==='rail'?'철도소음':point.network==='manual'?'환경소음 수동측정':'환경소음 자동측정';
 export function NoisePanel(){
   const {selected,data}=useApp(),{places}=useFacilities(),{state,visible,setVisible,focus,retry}=useNoise();
   const result=state?.status==='success'?state.result:null,origin=selected?.source==='kakao'?selected.coordinates:null;
-  const point=result?.points[0];
+  const point=result?.points[0],availability=result?noiseAvailability(result):null;
   const day=point?.metrics.find(m=>/주간/.test(m.label)),night=point?.metrics.find(m=>/야간/.test(m.label));
-  const easyNote=point?.metrics.some(m=>noiseMetricComparison(point,m.label))?'같은 분기·지역 유형의 측정지점을 주·야간별로 비교한 값입니다.':'비교 자료가 부족해 높고 낮음을 판단하지 않습니다.';
+  const same=point?noiseComparisonFor(result,point):null;
   const factors=origin?noiseFactors(origin,result,places,data.radius):[];
-  const failures=result?.sources?.filter(source=>!['ok','empty'].includes(source.status))??[];
+  const foundFactors=factors.filter(f=>f.evidence.length),missingFactors=factors.filter(f=>!f.evidence.length);
+  const failures=result?.sources?.filter(source=>!['ok','empty'].includes(source.status)&&!(availability==='error'&&source.id==='noise_network'))??[];
   return <section className="noise-panel" aria-label="공식 소음 측정자료">
     <h3 className="sr-only">주변 소음 정보</h3>
-    <section className="noise-factor-summary" aria-label="주변 소음 발생 가능 요인"><h4>주변 소음 요인</h4>{factors.length?<ul>{factors.map(f=><li key={f.id}><b>{f.icon} {f.title}</b><span>{f.evidence.length?f.text:'확인 자료 부족 · 인접 여부 미확인'}</span></li>)}</ul>:<p>집 주소를 선택하면 주변 환경 정보를 확인할 수 있어요.</p>}</section>
-    {!state?<p>실제 주소를 검색·선택해 주세요.</p>:state.status==='loading'?<p role="status">공식 소음 자료 조회 중…</p>:state.status==='error'?<div role="alert"><p>{state.error}</p><button type="button" className="ui-button" onClick={retry}>소음 자료 다시 조회</button></div>:<>
-      {point?<div className="noise-overview"><h4>측정 참고값</h4><div className="noise-metric-grid">{[['주간',day],['야간',night]].map(([label,metric])=>{const m=typeof metric==='object'?metric:undefined;return <span key={String(label)} data-metric={m?.label??String(label)}><small>{m?.label??String(label)}</small> {m?<><b>{m.db}</b> <small>dB(A)</small><LevelBadge point={point} label={m.label}/>{!noiseMetricComparison(point,m.label)&&<small className="noise-level-note">비교 자료 부족 · 높고 낮음을 판단하지 않아요.</small>}</>:<span>측정값 미제공</span>}</span>;})}</div>{!day&&!night&&point.metrics[0]&&<p>{point.metrics[0].label}: <b>{point.metrics[0].db} dB(A)</b> · 주·야간 평균과 달라요.</p>}<p className="noise-easy-note">{easyNote}</p></div>:<p>{noiseEmptyMessage}</p>}
-    </>}
+    {!state?<p>실제 주소를 검색·선택해 주세요.</p>:state.status==='loading'?<p role="status">공식 소음 자료 조회 중…</p>:state.status==='error'?<div role="alert" className="noise-overview" data-noise-availability="error"><h4>공식 측정값 · {noiseAvailabilityLabel.error}</h4><p>{state.error}</p><button type="button" className="ui-button" onClick={retry}>소음 자료 다시 조회</button></div>:
+      point?<div className="noise-overview" data-noise-availability="measured"><h4>공식 측정값</h4><div className="noise-metric-grid">{[['주간',day],['야간',night]].map(([label,metric])=>{const m=typeof metric==='object'?metric:undefined;return <span key={String(label)} data-metric={m?.label??String(label)}><small>{m?.label??String(label)}</small> {m?<><b>{m.db}</b> <small>dB(A)</small><LevelBadge point={point} label={m.label}/></>:<span>측정값 미제공</span>}</span>;})}</div>{!day&&!night&&point.metrics[0]&&<p>{point.metrics[0].label}: <b>{point.metrics[0].db} dB(A)</b> · 주·야간 평균과 달라요.</p>}
+        <p className="noise-point-meta">{kindLabel(point)} · {point.name} · 선택 주소에서 직선 약 {Math.round(point.distanceMeters)}m<br/>측정 시기 {point.measuredPeriod}<br/>출처 <a href={point.sourceUrl} target="_blank" rel="noreferrer">{point.source}</a></p>
+        <p className="noise-easy-note">{!same?'같은 조건의 비교 자료가 없어 높고 낮음을 판단하지 않습니다.':same.source===point?'같은 분기·지역 유형의 측정지점을 주·야간별로 비교한 값입니다.':`동일 조건 비교(같은 지점 ${same.comparison.period} 환경소음 CSV 값 기준, ${same.comparison.scope} ${same.comparison.area==='도로'?'도로변':'일반'}지역 ${same.comparison.peers}곳): ${noiseComparisonSummary(same.comparison)}. 위 최신 측정값의 순위가 아닙니다.`}</p></div>
+      :<div className="noise-overview" data-noise-availability={availability??'none'}><h4>공식 측정값 · {noiseAvailabilityLabel[availability==='measured'||!availability?'none':availability]}</h4>{availability==='error'?<><p>{noiseErrorMessage}</p><button type="button" className="ui-button" onClick={retry}>소음 자료 다시 조회</button></>:availability==='unsupported'?<p>{noiseUnsupportedMessage}</p>:<p>{noiseEmptyMessage}</p>}</div>}
+    <section className="noise-factor-summary" aria-label="주변 소음 발생 가능 요인"><h4>주변 소음 가능 요인 <small>(측정값 아님)</small></h4>{factors.length?<>{!!foundFactors.length&&<ul>{foundFactors.map(f=><li key={f.id}><b>{f.icon} {f.title}</b><span>{f.text}</span></li>)}</ul>}{!!missingFactors.length&&<p className="noise-factor-missing">{foundFactors.length?'그 외 ':''}{missingFactors.map(f=>f.title).join(' · ')}: 위치 자료가 없어 인접 여부를 확인할 수 없습니다.</p>}</>:<p>집 주소를 선택하면 주변 환경 정보를 확인할 수 있어요.</p>}</section>
     <p className="field-help">측정지점·시설의 참고 정보이며, 집 내부 소음이나 현재 들리는 소리가 아닙니다.</p>
       {!!failures.length&&<p role="status">일부 출처는 {failures.map(s=>s.name+': '+sourceLabels[s.status]).join(' · ')} 상태입니다. 자료 없음과 다릅니다.</p>}
     <details className="noise-all-details"><summary>ⓘ 상세 정보</summary>
