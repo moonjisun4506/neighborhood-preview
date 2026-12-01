@@ -1958,7 +1958,8 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 /* 대화가 길어져도 '나에게 맞는 동네 찾기'·말풍선이 눌리지 않게: 항목은 줄이지 않고 대화 영역만 스크롤한다. */
 .chat-dock>.chat-log>*,.chat-dock>.chat-recommend>*{flex-shrink:0}
 /* '나에게 맞는 동네 찾기'는 대화 영역 맨 위에 고정하고, 그 아래 메시지만 스크롤한다. */
-.chat-dock>.chat-log>.chat-top{position:sticky;top:0;z-index:2;margin-top:-14px;padding:14px 0 8px;background:var(--surface)}
+/* top:-14px: 대화 목록의 위쪽 여백(14px)만큼 올려 붙여야 그 틈으로 지나가는 답변이 비쳐 보이지 않는다 */
+.chat-dock>.chat-log>.chat-top{position:sticky;top:-14px;z-index:2;margin-top:-14px;padding:14px 0 8px;background:var(--surface)}
 .chat-top>.chat-recommend-start{margin:0;width:100%}
 /* 추천 질문 · 첫 질문 전: 기존처럼 세로로 3개(버튼 모양·간격 그대로, 가로 스크롤 없음). */
 .chat-dock .chat-top .chat-suggestions.is-initial{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:10px 0 0}
