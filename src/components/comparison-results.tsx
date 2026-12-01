@@ -8,7 +8,7 @@ import {fetchWalking,peekWalking,subscribeRoutes,walkingStatus} from '@/lib/rout
 import {monthlyFormula} from '@/lib/transit';
 import {noiseAvailability,noiseMetricComparison,noiseComparisonBasis,type NoiseResult} from '@/lib/noise';
 import {useApp} from './app-provider';
-import {ComparisonAi} from './ai-summary-panel';
+import {costFact,houseFacts,compareSummary} from '@/lib/compare-summary';
 export function useComparison(items:AddressRecord[]){
   const {data,update}=useApp();const [type,setType]=useState('sh'),[month,setMonth]=useState(()=>rentMonths()[0]),[min,setMin]=useState('0'),[max,setMax]=useState('');
   const [results,setResults]=useState<Record<string,ComparisonData>>({}),[loading,setLoading]=useState(false),[queried,setQueried]=useState(''),[revision,setRevision]=useState(0);const abort=useRef<AbortController|null>(null);
@@ -27,11 +27,12 @@ export function useComparison(items:AddressRecord[]){
     const journey=compareJourney(result.routes,data.commuteDays,data.commuteRoundTrip);
     if(key==='route')return <RouteCell origin={origin} destination={data.destinationLocation?.source==='kakao'?data.destinationLocation.coordinates:null} journey={journey} error={result.routeError??result.routes?.outbound.message}/>;
     // 도보 대체 결과는 요금이 아니다: 대중교통 경로가 있을 때만 요금으로 계산한다.
-    if(key==='cost')return journey.outbound?(journey.outbound.fare==null?<strong className="cmp-key">요금 확인 불가</strong>:journey.monthly===null?<><strong className="cmp-key">정보 없음</strong><small>월 이용 일수 확인 필요</small></>:<><strong className="cmp-key">월 {journey.monthly.toLocaleString()}원</strong><small>편도 {monthlyFormula(journey.outbound.fare,data.commuteDays,data.commuteRoundTrip)}</small></>):<><strong className="cmp-key">정보 없음</strong><small>대중교통 경로·요금 없음</small></>;
+    if(key==='cost'){const cost=costFact(journey,data.commuteDays,data.commuteRoundTrip);return cost.status==='ok'?<><strong className="cmp-key">월 {cost.won.toLocaleString()}원</strong><small>편도 {cost.formula}</small></>:cost.status==='nofare'?<strong className="cmp-key">요금 확인 불가</strong>:cost.status==='days'?<><strong className="cmp-key">정보 없음</strong><small>월 이용 일수 확인 필요</small></>:<><strong className="cmp-key">정보 없음</strong><small>대중교통 경로·요금 없음</small></>;}
     if(key==='rent'){const rent=result.rent;return rent?<><strong className="cmp-key">{rent.statistics.medianRent===null?'정보 없음':`월세 중위값 ${rent.statistics.medianRent.toLocaleString()}만원`}</strong><small>{rent.region.name} · {housingTypes[rent.type]} · 지역 통계</small><details className="cmp-more"><summary>자세히 보기</summary><p>{rent.month.slice(0,4)}년 {rent.month.slice(4)}월 · 거래 {rent.statistics.count}건 · 보증금 중위값 {rent.statistics.medianDeposit===null?'정보 없음':`${rent.statistics.medianDeposit.toLocaleString()}만원`}</p>{rent.statistics.smallSample&&<p>표본 부족 · 5건 미만</p>}<p>개별 집의 계약 월세가 아닌 시·군·구 참고 통계입니다.</p></details></>:<p>정보 없음 · {result.rentError}</p>;}
     return <strong>정보 없음</strong>;
   }
-  const ai=<ComparisonAi key={signature+'|'+revision} signature={signature+'|'+revision} available={queried===signature&&!loading&&items.length>=2&&items.every(a=>Boolean(results[a.id])&&!results[a.id].unavailable)} input={{addresses:items,radius:searchRadius,destination:data.destinationLocation,days:data.commuteDays,roundTrip:data.commuteRoundTrip,month,type,min:Number(min),max:max===''?null:Number(max),transit:items.map(a=>({addressId:a.id,nearby:results[a.id]?.nearby??null,routes:results[a.id]?.routes??null}))}}/>;
+  const done=queried===signature&&!loading&&items.length>=2&&items.every(a=>Boolean(results[a.id])&&!results[a.id].unavailable);
+  const ai=done?<CompareSummaryPanel houses={items.map((a,i)=>({name:'집 '+'ABC'[i],result:results[a.id],origin:a.coordinates??null}))} destination={data.destinationLocation?.source==='kakao'?data.destinationLocation.coordinates:null} destinationName={data.destination||data.destinationLocation?.label||null} days={data.commuteDays} roundTrip={data.commuteRoundTrip}/>:<section className="white-panel ai-panel cmp-summary"><h2>✨ AI 집 비교 요약</h2><p>{loading?'비교 조회가 끝나면 요약이 표시돼요.':'같은 조건으로 비교 조회를 완료하면 요약이 표시돼요.'}</p></section>;
   return {controls,cell,ai};
 }
 
@@ -80,4 +81,17 @@ function NoiseCell({noise}:{noise:NoiseResult}){
   const metrics=[point.metrics.find(m=>/주간/.test(m.label)),point.metrics.find(m=>/야간/.test(m.label))].filter(m=>!!m);const shown=metrics.length?metrics:point.metrics.slice(0,1);
   return <div className="cmp-noise">{shown.map(m=>{const c=noiseMetricComparison(point,m.label);return <p key={m.label}><b>{/주간/.test(m.label)?'주간':/야간/.test(m.label)?'야간':m.label} {m.db} dB</b> · {c?c.label:'수준 비교 자료 부족'}</p>;})}<small>측정지점 {Math.round(point.distanceMeters)}m{point.comparison?' · 같은 조건의 측정지점 대비':''}</small>
     <details className="cmp-more"><summary>자세히 보기</summary><p>{point.name} · {point.measuredPeriod}</p><p>{shown.map(m=>m.label+' '+m.db+' dB').join(' · ')}</p>{point.comparison&&<p>{noiseComparisonBasis(point.comparison)}</p>}<p><a href={point.sourceUrl} target="_blank" rel="noreferrer">{point.source}</a></p><p>측정지점 값이며 집 내부 소음이 아닙니다. 집마다 측정 위치·시기가 달라 수치만으로 더 조용한 집을 판단할 수 없습니다.</p></details></div>;
+}
+
+/** 비교표와 같은 조회 결과·계산 함수로 만든 짧은 비교 요약. 도보 캐시가 갱신되면 함께 갱신된다. 새 API 호출 없음. */
+function CompareSummaryPanel({houses,destination,destinationName,days,roundTrip}:{houses:{name:string;result:ComparisonData;origin:Coordinates|null}[];destination:Coordinates|null;destinationName:string|null;days:number;roundTrip:boolean}){
+  useRouteTick();
+  const facts=houses.map(h=>houseFacts(h.name,h.result,h.origin,{destination,days,roundTrip,walk:walkingStatus}));
+  const summary=compareSummary(facts,{destination:destination?destinationName??'주요 장소':null,days,roundTrip});
+  return <section className="white-panel ai-panel cmp-summary" aria-label="AI 집 비교 요약"><h2>✨ AI 집 비교 요약</h2>
+    <h3>한눈에 보는 결론</h3><p className="cmp-summary-conclusion">{summary.conclusion}</p>
+    {summary.sections.map(s=><div key={s.key} className="cmp-summary-item" data-summary-key={s.key}><h3>{s.title}</h3><p>{s.text}</p></div>)}
+    <h3>추가 확인 사항</h3><ul>{summary.checks.map(c=><li key={c}>{c}</li>)}</ul>
+    <details className="ui-details"><summary>ⓘ 요약 근거 보기</summary><ul>{summary.basis.map(b=><li key={b}>{b}</li>)}</ul></details>
+  </section>;
 }

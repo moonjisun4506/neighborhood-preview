@@ -2014,3 +2014,8 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .chat-dock .chat-back + .chat-close { margin-left: 6px; }
 /* 집 비교: 카테고리명만 굵게 */
 .comparison-matrix .cmp-cat { font-weight: 900; margin-right: 4px; white-space: nowrap; }
+/* AI 집 비교 요약: 짧은 항목 카드 */
+.cmp-summary h3 { margin: 10px 0 2px; font-size: 13px; font-weight: 900; }
+.cmp-summary p, .cmp-summary li { margin: 2px 0; font-size: 13px; line-height: 1.6; }
+.cmp-summary ul { margin: 2px 0; padding-left: 18px; }
+.cmp-summary .cmp-summary-conclusion { font-weight: 700; }
