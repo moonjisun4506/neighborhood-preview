@@ -1,6 +1,8 @@
 'use client';
 export interface LatLng {getLat():number;getLng():number;}
 export interface LatLngBounds {extend(position:LatLng):void;}
+/** 지도 마우스 이벤트(click·mousemove 등)는 지도 안 좌표(point)와 위경도(latLng)를 넘겨준다. 다른 이벤트는 인자 없이 부른다. */
+export type MapListener=(event:{point:{x:number;y:number};latLng:LatLng})=>void;
 export interface KakaoMap {getCenter():LatLng;setCenter(position:LatLng):void;panTo(position:LatLng):void;getLevel():number;setLevel(level:number,options?:{anchor?:LatLng;animate?:boolean}):void;setBounds(bounds:LatLngBounds,paddingTop?:number,paddingRight?:number,paddingBottom?:number,paddingLeft?:number):void;relayout():void;getProjection():{pointFromCoords(position:LatLng):{x:number;y:number};containerPointFromCoords(position:LatLng):{x:number;y:number};coordsFromContainerPoint(point:Point):LatLng};}
 export interface Point {x:number;y:number;}
 export interface Overlay {setMap(map:KakaoMap|null):void;setZIndex?(zIndex:number):void;}
@@ -18,7 +20,7 @@ export interface KakaoMaps {
   Polygon?:new(options:{path:LatLng[];strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle?:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
   Polyline?:new(options:{path:LatLng[];strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle?:string;zIndex?:number;map?:KakaoMap})=>Overlay&{setOptions(options:{strokeWeight?:number;strokeColor?:string;strokeOpacity?:number;zIndex?:number}):void};
   Circle:new(options:{center:LatLng;radius:number;strokeWeight:number;strokeColor:string;strokeOpacity:number;strokeStyle:string;fillColor:string;fillOpacity:number;map?:KakaoMap})=>Overlay;
-  event:{addListener(target:KakaoMap|Overlay,event:string,listener:()=>void):void;removeListener(target:KakaoMap|Overlay,event:string,listener:()=>void):void;};
+  event:{addListener(target:KakaoMap|Overlay,event:string,listener:MapListener):void;removeListener(target:KakaoMap|Overlay,event:string,listener:MapListener):void;};
 }
 declare global {interface Window {kakao?:{maps:KakaoMaps};}}
 let pending:Promise<KakaoMaps>|undefined;

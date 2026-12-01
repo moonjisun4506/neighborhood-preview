@@ -19,7 +19,7 @@ import {facilityIcon,facilityShort,homeIcon,iconNode,noiseIcon,stationIcon} from
 const fitNearMeters=1000,fitFarMeters=2000,fitMaxLevel=7;
 export type MapLayers={facilities:boolean;stations:boolean;noise:boolean;safety:boolean};
 export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetails?:(view:'life'|'transit'|'noise')=>void}){
-  const {data,selected,update,ready}=useApp();const container=useRef<HTMLDivElement>(null);
+  const {data,selected,update,ready}=useApp();const container=useRef<HTMLDivElement>(null);const originLabel=useRef<()=>void>(()=>{});
   const {places:allPlaces,focusId,focus,loading:facilitiesLoading,enabled:enabledCategories}=useFacilities();
   const {stations:allStations,focusStationId,focusStation}=useTransit();
   const places=useMemo(()=>layers.facilities?allPlaces:[],[layers.facilities,allPlaces]);
@@ -71,7 +71,16 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     setMarkerPosition({lat:coordinate.lat,lng:coordinate.lng});
     const label=document.createElement('div');label.className='kakao-origin-label';label.textContent=selected?.label??'선택한 기준 주소';
     const overlay=new api.CustomOverlay({position,content:label,map:activeMap,yAnchor:-1.3,zIndex:11});
-    return()=>{pin.setMap(null);overlay.setMap(null);if(marker.current===pin)marker.current=null;};
+    // 이름표는 처음(주소를 고르거나 화면에 돌아왔을 때)·⌂를 눌렀을 때 양옆으로 펼쳐졌다가 다시 말리며 사라진다.
+    // 집 근처에 커서를 올리면(휴대폰은 집 근처를 탭하면) 다시 펼쳐진다. 집은 눌림을 통과시키므로 지도 이벤트로 거리를 잰다.
+    let hideTimer=0,hovering=false;
+    const show=(holdMs:number|null)=>{clearTimeout(hideTimer);label.classList.add('is-shown');if(holdMs!==null)hideTimer=window.setTimeout(()=>{if(!hovering)label.classList.remove('is-shown');},holdMs);};
+    const nearHome=(point:{x:number;y:number})=>{const p=activeMap.getProjection().containerPointFromCoords(position);return Math.hypot(point.x-p.x,point.y-p.y)<=30;};
+    const onMove=(e:{point:{x:number;y:number}})=>{const near=nearHome(e.point);if(near&&!hovering){hovering=true;show(null);}else if(!near&&hovering){hovering=false;show(300);}};
+    const onTap=(e:{point:{x:number;y:number}})=>{if(nearHome(e.point))show(3000);};
+    api.event.addListener(activeMap,'mousemove',onMove);api.event.addListener(activeMap,'click',onTap);
+    const intro=requestAnimationFrame(()=>show(3000));originLabel.current=()=>show(3000);
+    return()=>{cancelAnimationFrame(intro);clearTimeout(hideTimer);api.event.removeListener(activeMap,'mousemove',onMove);api.event.removeListener(activeMap,'click',onTap);originLabel.current=()=>{};pin.setMap(null);overlay.setMap(null);if(marker.current===pin)marker.current=null;};
   },[loaded,selected?.id,selected?.label,coordinate?.lat,coordinate?.lng]);
   /* ---------- 겹친 아이콘 처리: my-area(map.js)와 같은 방식 ----------
    * 화면에서 가까운 아이콘은 하나로 묶고(귀퉁이에 개수), 누르면 그 자리로 확대해 펼친다.
@@ -224,7 +233,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     {layers.safety&&safety.visible&&!safety.layerError&&safetyResult?.status==='available'&&Boolean(safetyResult.legend?.length)&&<div className="safety-map-legend" role="group" aria-label="범죄주의구간 공식 범례"><strong>공식 밀도분석 범례</strong><div style={{gridTemplateColumns:`repeat(${safetyResult.legend!.length},minmax(0,1fr))`}}>{safetyResult.legend!.map(item=><i key={item.label} title={item.label} style={{background:item.color}}/>)}</div><small>{safetyResult.legend![0].label} ~ {safetyResult.legend!.at(-1)!.label} · 집의 위험 등급 아님</small></div>}
     {focusedNoise&&<div className="facility-popup noise-popup" role="dialog" aria-label="소음 측정 지점 상세"><button type="button" className="facility-popup-close" aria-label="소음 상세 닫기" onClick={()=>noise.focus(null)}>×</button><NoisePointDetails point={focusedNoise}/>{onOpenDetails&&<button type="button" className="btn btn-soft btn-small" onClick={()=>onOpenDetails('noise')}>상세 정보 열기</button>}<small>{noiseDisclaimer}</small></div>}
     {!loaded&&<div className="kakao-map-status map-status" role={error?'alert':'status'}>{error?<><p>{error}</p><button type="button" className="btn btn-soft btn-small" onClick={()=>setAttempt(v=>v+1)}>지도 다시 불러오기</button></>:<p>카카오 지도를 불러오는 중입니다…</p>}</div>}
-    <div className="map-controls zip-map-controls"><button type="button" aria-label="지도 확대" disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1))}>＋</button><button type="button" aria-label="지도 축소" disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1))}>−</button><button type="button" aria-label="선택 주소로 복귀" title="선택 주소로 복귀" disabled={!loaded||!coordinate} onClick={()=>fitView.current()}>⌂</button></div>
+    <div className="map-controls zip-map-controls"><button type="button" aria-label="지도 확대" disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1))}>＋</button><button type="button" aria-label="지도 축소" disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1))}>−</button><button type="button" aria-label="선택 주소로 복귀" title="선택 주소로 복귀" disabled={!loaded||!coordinate} onClick={()=>{fitView.current();originLabel.current();}}>⌂</button></div>
     {focused&&<PlaceWalkingDetails place={focused} onClose={()=>focus(null)}>{coLocated.length>1&&<div className="co-located-places"><small>같은 위치의 {coLocated.length}개 장소</small>{coLocated.map(place=><button type="button" key={place.id} aria-pressed={place.id===focusId} onClick={()=>focus(place.id)}>{place.name}</button>)}</div>}</PlaceWalkingDetails>}
     {focusedRoute&&safety.routes?.result&&<div className="facility-popup safe-route-popup" role="dialog" aria-label="안심귀갓길 상세 정보"><button type="button" className="facility-popup-close" aria-label="안심귀갓길 상세 닫기" onClick={()=>safety.focusRoute(null)}>×</button><h3>{focusedRoute.name}</h3><small className="facility-popup-type">서울시 안심귀갓길</small><p>{focusedRoute.district.replace(/^서울특별시\s*/,'')} {focusedRoute.dong}{focusedRoute.detail?` · ${focusedRoute.detail}`:''}</p><p>집에서 경로까지 직선 최단거리 약 {focusedRoute.distanceMeters.toLocaleString('ko-KR')}m</p><small>{focusedRoute.surveyDate?`조사일 ${focusedRoute.surveyDate} · `:''}현재 운영 여부 미확인</small></div>}
     {focusedInfra&&<PlaceWalkingDetails place={{id:focusedInfra.id,name:focusedInfra.name,coordinates:focusedInfra.coordinates,typeLabel:safetyKindLabel(focusedInfra.kind)}} onClose={()=>safety.focusInfra(null)}><small>직선 {Math.round(focusedInfra.distanceMeters)}m</small></PlaceWalkingDetails>}
