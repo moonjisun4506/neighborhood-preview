@@ -1990,3 +1990,17 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .journey-panel .monthly-settings input[type="number"] { width: 64px; margin-left: 4px; }
 .journey-panel .monthly-settings-toggle { justify-self: start; font-size: 12px; text-decoration: underline; }
 @media (max-width: 1099px) { .detail-body .journey-panel { padding-bottom: 110px; } }
+/* 집 비교.zip: compact matrix, sticky item column, key numbers first */
+.comparison-matrix th, .comparison-matrix td { padding: 8px 10px; vertical-align: top; }
+.comparison-matrix td p, .comparison-matrix td small { margin: 2px 0; line-height: 1.5; }
+.comparison-matrix tbody th, .comparison-matrix thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.comparison-matrix thead th .ui-button, .comparison-matrix thead th button { display: block; margin-top: 4px; font-size: 12px; }
+.comparison-matrix .cmp-house { display: inline-block; padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11px; font-weight: 900; }
+.comparison-matrix .cmp-key { display: block; font-size: 15px; font-weight: 900; }
+.comparison-matrix small { display: block; font-size: 11.5px; color: var(--muted); }
+.cmp-facilities p { font-size: 12.5px; }
+.cmp-facilities .cmp-place { display: inline; }
+.cmp-facilities .cmp-more .cmp-place { display: block; }
+.cmp-walk-btn { margin-left: 6px; font-size: 11.5px; text-decoration: underline; }
+.cmp-more > summary { cursor: pointer; font-size: 12px; font-weight: 800; }
+.cmp-more p, .cmp-more div { font-size: 12px; margin: 2px 0; }
