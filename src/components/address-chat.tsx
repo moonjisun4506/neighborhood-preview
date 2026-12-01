@@ -15,6 +15,8 @@ type Message={id:number;role:'user'|'assistant'|'notice'|'error';text:string;add
 const suggestions=['이 동네 장단점 알려줘','가장 가까운 편의점까지 몇 분이야?','이 동네 어떤지 한 줄로 요약해줘'];
 // 추천 질문을 눌렀거나 같은 내용을 직접 입력했는지 비교할 때 띄어쓰기·물음표·마침표 차이는 무시한다.
 const sameQuestion=(text:string)=>text.replace(/[\s?？.!]/g,'');
+// 추천 질문 줄은 스크롤바를 숨기므로, PC 마우스 휠(세로)로도 이 줄만 좌우로 넘길 수 있게 한다.
+const suggestionWheel=(row:HTMLDivElement|null)=>{if(!row)return;const onWheel=(e:WheelEvent)=>{if(row.scrollWidth<=row.clientWidth||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;e.preventDefault();row.scrollLeft+=e.deltaY;};row.addEventListener('wheel',onWheel,{passive:false});return()=>row.removeEventListener('wheel',onWheel);};
 let nextId=1;
 /** Chat messages asking for neighbourhood recommendations go to the existing AI 동네 추천 flow. */
 export const isRecommendIntent=(text:string)=>!(/장단점|장점|단점/.test(text)&&!/추천|찾기|찾아/.test(text))&&/(동네|지역|행정동).{0,20}추천|추천.{0,12}(동네|지역)|살\s*만한\s*(동네|곳|지역)|어느\s*동네|동네.{0,6}(찾아|찾기|골라|알려)/.test(text);
@@ -87,7 +89,7 @@ export function AiArea(){
         </div>:
         <div className="chat-log" ref={log} aria-live="polite">
           <div className="chat-top"><button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네 찾기"}</strong><span>{"학교·직장 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button>
-          {remainingSuggestions.length>0&&<div className="chat-suggestions">{remainingSuggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div>}</div>
+          {remainingSuggestions.length>0&&<div className="chat-suggestions" ref={suggestionWheel}>{remainingSuggestions.map(s=><button type="button" key={s} disabled={!usable||busy} onClick={()=>void send(s)}>{s}</button>)}</div>}</div>
           {messages.map(m=>m.role==='notice'?<p key={m.id} className="chat-notice" role="status">{m.text}</p>:<div key={m.id} className={'chat-bubble chat-'+m.role}>{m.role==='assistant'&&m.addressLabel&&<small className="chat-address">{m.addressLabel} 기준</small>}<p>{m.text}</p>{m.places?.map(place=><button type="button" className="ui-button" key={place.id} disabled={m.addressId!==selected?.id} onClick={()=>ai.showPlace(place)}>{place.name} {"· 지도에서 보기"}</button>)}{!!m.sources?.length&&<details className="chat-sources"><summary>근거 {m.sources.length}개</summary><ul>{m.sources.map(s=><li key={s.id}>{s.text}<small>{s.source}</small></li>)}</ul></details>}</div>)}
           {busy&&<div className="chat-bubble chat-assistant chat-typing" role="status"><p>조회 자료를 확인하는 중…</p></div>}
         </div>}

@@ -1960,9 +1960,10 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 /* '나에게 맞는 동네 찾기'는 대화 영역 맨 위에 고정하고, 그 아래 메시지만 스크롤한다. */
 .chat-dock>.chat-log>.chat-top{position:sticky;top:0;z-index:2;margin-top:-14px;padding:14px 0 8px;background:var(--surface)}
 .chat-top>.chat-recommend-start{margin:0;width:100%}
-/* 추천 질문: 모바일에서도 같은 너비 2열, 긴 문구는 버튼 안에서 줄바꿈 */
-.chat-dock .chat-top .chat-suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 0}
-.chat-dock .chat-top .chat-suggestions button{width:100%;min-width:0;overflow-wrap:anywhere}
+/* 추천 질문: 가로 한 줄, 문구는 줄바꿈·말줄임 없이 그대로. 넘치면 이 줄만 좌우 스크롤(스크롤바 숨김). */
+.chat-dock .chat-top .chat-suggestions{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:6px;margin:8px 0 0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.chat-dock .chat-top .chat-suggestions::-webkit-scrollbar{display:none}
+.chat-dock .chat-top .chat-suggestions button{flex:0 0 auto;width:auto;max-width:none;white-space:nowrap;overflow:visible;text-overflow:clip}
 @media(max-width:1099px){
   /* 모바일 키보드가 열리면 패널 아래쪽을 키보드 높이만큼 올려 입력창이 가려지지 않게 한다. */
   #content .page3>.col-ai.ai-open{bottom:calc(8px + var(--kb-inset,0px));overflow:hidden}
