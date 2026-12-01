@@ -68,6 +68,10 @@ export async function transitDirection(start:Coordinates,end:Coordinates,options
   })().then(value=>{if(value.direction.status!=='error'){cache.set(id,{...value,until:Date.now()+routeTtl});while(cache.size>500)cache.delete(cache.keys().next().value!);}return value;}).finally(()=>pending.delete(id));
   pending.set(id,task);return task;
 }
+/** 캐시만 확인한다(외부 호출·한도 사용 없음). 종합 질문처럼 경로 조회까지는 필요 없는 곳에서 쓴다. */
+export function cachedTransitDirection(start:Coordinates,end:Coordinates,options:{only?:'odsay'}={}):{provider:TransitProvider;direction:TransitDirection}|null{
+  const hit=cache.get(dirKey(start,end,options.only));return hit&&hit.until>Date.now()?{provider:hit.provider,direction:hit.direction}:null;
+}
 /** 가는 편·오는 편을 따로 조회한다. 오는 편 요금이 가는 편과 같다고 가정하지 않는다. */
 export async function transitRoutes(origin:Coordinates,destination:Coordinates,options:{only?:'odsay'}={}):Promise<TransitRoutes>{
   const fetchedAt=new Date().toISOString();
