@@ -221,7 +221,7 @@
 .chat-suggestions button{background:var(--surface);border:2px solid var(--ink);color:var(--ink);font-weight:700}
 .chat-sources summary{color:var(--ink)}
 .chat-input{border-top:2px solid var(--ink)}.chat-input textarea{border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--text)}
-.chat-input .btn{min-height:40px;padding:6px 12px}
+.chat-input .btn{min-height:40px;padding:6px 12px;display:grid;place-items:center}.chat-input .btn .material-symbols-outlined{display:block;line-height:1}
 .chat-mode-bar strong{color:var(--ink)}
 .chat-fab{background:var(--ink);color:var(--surface);border:2.5px solid var(--ink);box-shadow:0 4px 0 #000}
 .recommend-map-banner{background:var(--band-bg);border:2px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
