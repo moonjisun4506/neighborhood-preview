@@ -91,6 +91,8 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
   useEffect(()=>{expanded.current={keys:new Set(),level:null,pending:false};},[selected?.id]);
   // 새로 나타난 아이콘만 서서히 나타나게 한다(지도를 움직일 때마다 다시 그려도 이미 보이던 아이콘은 그대로).
   const seenKeys=useRef<Set<string>>(new Set());useEffect(()=>{seenKeys.current=new Set();},[selected?.id]);
+  // 확대·축소 뒤 묶음이 풀리거나 합쳐져 모양이 바뀐 아이콘은 짧게 겹쳐 보이며 바뀐다(한순간에 바뀌어 끊겨 보이지 않게).
+  const shownShapes=useRef<Set<string>>(new Set());
   const selectedKey=focusId?'f:'+focusId:focusStationId?'s:'+focusStationId:null;
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current,box=container.current;if(!loaded||!api||!activeMap||!box)return;
@@ -98,7 +100,8 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     if(!ex.pending&&ex.level!==null&&zoom>ex.level)expanded.current={keys:new Set(),level:null,pending:false};   // 다시 축소하면 원래대로 묶기
     const cluster=(items:Pin[])=>{const groups:{x:number;y:number;items:Pin[]}[]=[];for(const it of items){const p=projection.containerPointFromCoords(new api.LatLng(it.lat,it.lng));const hit=groups.find(g=>(g.x-p.x)**2+(g.y-p.y)**2<gap*gap);const item={...it,px:p.x,py:p.y};if(hit)hit.items.push(item);else groups.push({x:p.x,y:p.y,items:[item]});}return groups;};
     const overlays:Overlay[]=[];let entering=0;
-    const enter=(button:HTMLElement,keys:string[])=>{if(keys.some(k=>seenKeys.current.has(k)))return;button.classList.add('map-pin-enter');button.style.animationDelay=Math.min(entering++*30,300)+'ms';};
+    const shapes=new Set<string>();
+    const enter=(button:HTMLElement,keys:string[])=>{const shape=[...keys].sort().join('|');shapes.add(shape);if(keys.some(k=>seenKeys.current.has(k))){if(!shownShapes.current.has(shape))button.classList.add('map-pin-regroup');return;}button.classList.add('map-pin-enter');button.style.animationDelay=Math.min(entering++*30,300)+'ms';};
     const icon=(it:Pin)=>it.kind==='facility'?iconNode(facilityIcon(it.category!),facilityShort(it.category!)):iconNode(stationIcon[it.stationKind!],it.stationKind==='bus'?'버스':'역');
     const single=(it:Pin)=>{
       const button=document.createElement('button');button.type='button';const on=it.key===selectedKey;
@@ -135,7 +138,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     const keys=expanded.current.keys;
     cluster(pins.filter(it=>!keys.has(it.key)&&it.key!==selectedKey)).forEach(g=>g.items.length>1?group(g):single(g.items[0]));
     cluster(pins.filter(it=>keys.has(it.key)||it.key===selectedKey)).forEach(g=>{if(g.items.length>1)spread(g);g.items.forEach(single);});
-    seenKeys.current=new Set(pins.map(it=>it.key));
+    seenKeys.current=new Set(pins.map(it=>it.key));shownShapes.current=shapes;
     return()=>overlays.forEach(o=>o.setMap(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[loaded,pins,idleTick,expandTick,selectedKey,focus,focusStation]);
@@ -243,7 +246,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     {layers.safety&&safety.visible&&!safety.layerError&&safetyResult?.status==='available'&&Boolean(safetyResult.legend?.length)&&<div className="safety-map-legend" role="group" aria-label="범죄주의구간 공식 범례"><strong>공식 밀도분석 범례</strong><div style={{gridTemplateColumns:`repeat(${safetyResult.legend!.length},minmax(0,1fr))`}}>{safetyResult.legend!.map(item=><i key={item.label} title={item.label} style={{background:item.color}}/>)}</div><small>{safetyResult.legend![0].label} ~ {safetyResult.legend!.at(-1)!.label} · 집의 위험 등급 아님</small></div>}
     {focusedNoise&&<div className="facility-popup noise-popup" role="dialog" aria-label="소음 측정 지점 상세"><button type="button" className="facility-popup-close" aria-label="소음 상세 닫기" onClick={()=>noise.focus(null)}>×</button><NoisePointDetails point={focusedNoise}/>{onOpenDetails&&<button type="button" className="btn btn-soft btn-small" onClick={()=>onOpenDetails('noise')}>상세 정보 열기</button>}<small>{noiseDisclaimer}</small></div>}
     {!loaded&&<div className="kakao-map-status map-status" role={error?'alert':'status'}>{error?<><p>{error}</p><button type="button" className="btn btn-soft btn-small" onClick={()=>setAttempt(v=>v+1)}>지도 다시 불러오기</button></>:<p>카카오 지도를 불러오는 중입니다…</p>}</div>}
-    <div className="map-controls zip-map-controls"><button type="button" aria-label="지도 확대" disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1))}>＋</button><button type="button" aria-label="지도 축소" disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1))}>−</button><button type="button" aria-label="선택 주소로 복귀" title="선택 주소로 복귀" disabled={!loaded||!coordinate} onClick={()=>{fitView.current();originLabel.current();}}>⌂</button></div>
+    <div className="map-controls zip-map-controls"><button type="button" aria-label="지도 확대" disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1),{animate:{duration:300}})}>＋</button><button type="button" aria-label="지도 축소" disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1),{animate:{duration:300}})}>−</button><button type="button" aria-label="선택 주소로 복귀" title="선택 주소로 복귀" disabled={!loaded||!coordinate} onClick={()=>{fitView.current();originLabel.current();}}>⌂</button></div>
     {focused&&<PlaceWalkingDetails place={focused} onClose={()=>focus(null)}>{coLocated.length>1&&<div className="co-located-places"><small>같은 위치의 {coLocated.length}개 장소</small>{coLocated.map(place=><button type="button" key={place.id} aria-pressed={place.id===focusId} onClick={()=>focus(place.id)}>{place.name}</button>)}</div>}</PlaceWalkingDetails>}
     {focusedRoute&&safety.routes?.result&&<div className="facility-popup safe-route-popup" role="dialog" aria-label="안심귀갓길 상세 정보"><button type="button" className="facility-popup-close" aria-label="안심귀갓길 상세 닫기" onClick={()=>safety.focusRoute(null)}>×</button><h3>{focusedRoute.name}</h3><small className="facility-popup-type">서울시 안심귀갓길</small><p>{focusedRoute.district.replace(/^서울특별시\s*/,'')} {focusedRoute.dong}{focusedRoute.detail?` · ${focusedRoute.detail}`:''}</p><p>집에서 경로까지 직선 최단거리 약 {focusedRoute.distanceMeters.toLocaleString('ko-KR')}m</p><small>{focusedRoute.surveyDate?`조사일 ${focusedRoute.surveyDate} · `:''}현재 운영 여부 미확인</small></div>}
     {focusedInfra&&<PlaceWalkingDetails place={{id:focusedInfra.id,name:focusedInfra.name,coordinates:focusedInfra.coordinates,typeLabel:safetyKindLabel(focusedInfra.kind)}} onClose={()=>safety.focusInfra(null)}><small>직선 {Math.round(focusedInfra.distanceMeters)}m</small></PlaceWalkingDetails>}

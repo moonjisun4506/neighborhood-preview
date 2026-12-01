@@ -3,7 +3,7 @@ export interface LatLng {getLat():number;getLng():number;}
 export interface LatLngBounds {extend(position:LatLng):void;}
 /** 지도 마우스 이벤트(click·mousemove 등)는 지도 안 좌표(point)와 위경도(latLng)를 넘겨준다. 다른 이벤트는 인자 없이 부른다. */
 export type MapListener=(event:{point:{x:number;y:number};latLng:LatLng})=>void;
-export interface KakaoMap {getCenter():LatLng;setCenter(position:LatLng):void;panTo(position:LatLng):void;getLevel():number;setLevel(level:number,options?:{anchor?:LatLng;animate?:boolean}):void;setBounds(bounds:LatLngBounds,paddingTop?:number,paddingRight?:number,paddingBottom?:number,paddingLeft?:number):void;relayout():void;getProjection():{pointFromCoords(position:LatLng):{x:number;y:number};containerPointFromCoords(position:LatLng):{x:number;y:number};coordsFromContainerPoint(point:Point):LatLng};}
+export interface KakaoMap {getCenter():LatLng;setCenter(position:LatLng):void;panTo(position:LatLng):void;getLevel():number;setLevel(level:number,options?:{anchor?:LatLng;animate?:boolean|{duration:number}}):void;setBounds(bounds:LatLngBounds,paddingTop?:number,paddingRight?:number,paddingBottom?:number,paddingLeft?:number):void;relayout():void;getProjection():{pointFromCoords(position:LatLng):{x:number;y:number};containerPointFromCoords(position:LatLng):{x:number;y:number};coordsFromContainerPoint(point:Point):LatLng};}
 export interface Point {x:number;y:number;}
 export interface Overlay {setMap(map:KakaoMap|null):void;setZIndex?(zIndex:number):void;}
 interface AbstractOverlay extends Overlay {getProjection():{pointFromCoords(position:LatLng):{x:number;y:number}};getPanels():{overlayLayer:HTMLElement};onAdd():void;draw():void;onRemove():void;}
