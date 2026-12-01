@@ -38,7 +38,7 @@ export function FacilitiesProvider({children}:{children:ReactNode}){
   },[ready,available,active,key,lat,lng,layerKey,attempt]);
   const enabled=useMemo(()=>layerKey.split(',').filter(isFacilityCategory),[layerKey]);
   const categories=useMemo(()=>available&&state.key===key?state.categories:{},[available,state,key]);
-  const places=useMemo(()=>lat===undefined||lng===undefined?[]:enabled.flatMap(category=>nearestFacilities({lat,lng},categories[category]?.response?.places??[],category,data.radius)),[enabled,categories,lat,lng,data.radius]);
+  const places=useMemo(()=>lat===undefined||lng===undefined?[]:enabled.flatMap(category=>nearestFacilities({lat,lng},categories[category]?.response?.places??[],category,searchRadius)),[enabled,categories,lat,lng]);// 조회(2km)와 같은 반경에서 종류별 가까운 2곳(지도 마커·목록 공통)
   // A facility hidden by a filter, radius or address change cannot stay selected.
   useEffect(()=>{if(focusId&&!places.some(p=>p.id===focusId))focus(null);},[focusId,places,focus]);
   const retry=()=>{for(const category of enabled){if(categories[category]?.status==='error'||categories[category]?.response?.warning)cache.current.delete(`${key}|${category}`);}setAttempt(v=>v+1);};

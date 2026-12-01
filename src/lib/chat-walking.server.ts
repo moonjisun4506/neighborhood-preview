@@ -23,7 +23,7 @@ export async function walkingChatContext(input:SummaryRequest,question:string,si
       if(!process.env.KAKAO_REST_API_KEY?.trim())throw new AiError('시설 검색 서버 키 설정이 필요합니다.',503);
       const result=await searchFacilities(origin,searchRadius,intent.type,AbortSignal.timeout(30000));
       if(result.failed)throw new AiError(result.rateLimited?'시설 검색 호출 한도에 도달했습니다.':'시설 검색 제공사 응답 오류입니다.',result.rateLimited?429:502);
-      return {facilities:nearestFacilities(origin,result.places,intent.type,input.radius),stations:[]};
+      return {facilities:nearestFacilities(origin,result.places,intent.type,searchRadius),stations:[]};
     })();
     hit={until:Date.now()+3*60*1000,task};if(candidates.size>=40)candidates.delete(candidates.keys().next().value!);candidates.set(key,hit);
     task.catch(()=>{if(candidates.get(key)?.task===task)candidates.delete(key);});

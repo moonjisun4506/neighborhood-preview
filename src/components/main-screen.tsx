@@ -18,7 +18,7 @@ import {SafetyPanel} from './safety-panel';
 import {RentPanel} from './rent-panel';
 import {AiArea,useAi} from './address-chat';
 import {openHomeSearch} from './shell';
-import {facilityCategories} from '@/lib/facilities';
+import {facilityCategories,searchRadius} from '@/lib/facilities';
 import {safetyInfraKinds} from '@/lib/safety-infra';
 import {facilityIcon,facilityShort,homeIcon,stationIcon} from '@/lib/zip-icons';
 import {housingTypes} from '@/lib/rent';
@@ -126,7 +126,7 @@ function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const noiseLine=!ready?none:metric?`${metric.label} · ${point!.name} 직선 ${meters(point!.distanceMeters)}`:noiseStatus==='error'?'측정자료 유무 확인 실패 · 다시 조회 필요':noiseStatus==='unsupported'?'공식 소음 측정 지원 지역 아님':noiseStatus==='none'?'반경 1km 공식 측정자료 없음':'공식 측정자료 · 반경 1km';
   const nearest=[...facilities.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestLabel=nearest?facilityCategories.find(c=>c[0]===nearest.category)?.[1]:null;
   const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?<>{nearestLabel} <WalkTime destination={nearest.coordinates} compact/></>:'자료 없음';
-  const {data}=useApp();const lifeLine=!ready?none:`반경 ${radiusText(data.radius)} 안 · 종류별 가까운 2곳 · ${facilities.places.length}곳`;
+  const lifeLine=!ready?none:`반경 ${radiusText(searchRadius)} 안 · 종류별 가까운 2곳 · ${facilities.places.length}곳`;
   // 치안 카드: 범죄주의구간 대신 확인된 주변 안전시설 수만 보여 준다(점수·등급 없음).
   const infraPlaces=safety.infra?.result?.places,safetyStatus=safety.infra?.status==='loading'?'확인 중…':infraPlaces?(infraPlaces.length?`${infraPlaces.length}곳 확인`:'조회 결과 없음'):safety.infra?.status==='error'?'확인 실패':'눌러서 확인';
   return <section className="win sec s03" aria-labelledby="s03-title">
@@ -187,13 +187,13 @@ function SafetyMapSubs(){const safety=useSafety(),available=safety.state?.result
     <button type="button" className="map-sub" aria-pressed={safety.visible&&available} disabled={!available} title="공식 범죄 밀도분석 참고 지도 · 실제 사건 위치나 집의 위험도가 아닙니다" onClick={()=>safety.setVisible(!safety.visible)}>주의구간 보기</button></div>;}
 /** 생활 편의 타일: 종류별 가장 가까운 곳 (직선거리) */
 function LifeTiles(){
-  const {places,enabled,categories,focus,focusId}=useFacilities();const {data,selected}=useApp();
+  const {places,enabled,categories,focus,focusId}=useFacilities();const {selected}=useApp();
   // 종류별 상태 문구는 예전 시설 필터와 같다: 조회 중 / 조회 실패 / 결과 없음 / 일부 결과
   return <><div className="tiles life-tiles">{facilityCategories.filter(([id])=>enabled.includes(id)).map(([id,label])=>{const list=places.filter(p=>p.category===id);const picked=list.find(p=>p.id===focusId);const first=picked??list[0];const icon=facilityIcon(id);const state=categories[id];
     const status=!state||state.status==='loading'?'조회 중…':state.status==='error'?'조회 실패 · 다시 조회 가능':!list.length?'검색 결과 없음':`가까운 ${list.length}곳 표시${state.response?.warning?' · 일부 실패':''}`;
     return <div key={id} className={'tile'+(picked?' is-selected':'')} data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?<WalkTime destination={first.coordinates} stacked/>:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" aria-pressed={first.id===focusId} title={first.name} onClick={()=>focus(first.id===focusId?null:first.id)}>{first.name}</button>}{picked&&<FullInfoPopover label={picked.name}><strong>{picked.name}</strong></FullInfoPopover>}<span className="tile-detail">{status}</span></div>;})}</div>
     {facilityCategories.some(([id])=>!enabled.includes(id))&&<p className="hint">숨긴 종류: {facilityCategories.filter(([id])=>!enabled.includes(id)).map(c=>c[1]).join(', ')} · 지도 위 종류 버튼으로 다시 켤 수 있어요.</p>}
-    <details className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><summary>ⓘ 상세 정보 · 반경 {radiusText(data.radius)}</summary><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 직선거리 기준이며 도보 시간과 달라요.</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></details></>;
+    <details className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><summary>ⓘ 상세 정보 · 반경 {radiusText(searchRadius)}</summary><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 직선거리 기준이며 도보 시간과 달라요.</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></details></>;
 }
 /* ---------- 메모장.txt ---------- */
 function NoteWindow({open,onClose}:{open:boolean;onClose:()=>void}){
