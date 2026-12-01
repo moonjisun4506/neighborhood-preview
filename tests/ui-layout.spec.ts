@@ -18,6 +18,8 @@ async function setup(page:Page){
 }
 const tight=(card:import('@playwright/test').Locator)=>card.evaluate(el=>{const s=getComputedStyle(el),last=el.lastElementChild!.getBoundingClientRect(),box=el.getBoundingClientRect();return box.bottom-last.bottom-parseFloat(s.paddingBottom)-parseFloat(s.borderBottomWidth);});
 const rows=(page:Page)=>page.locator('.facility-result[data-place-id]');
+// 스크롤과 무관한 카드의 배치 크기·위치(선택 전후 비교용).
+const layoutBox=(card:import('@playwright/test').Locator)=>card.evaluate((e:HTMLElement)=>({x:e.offsetLeft,y:e.offsetTop,width:e.offsetWidth,height:e.offsetHeight}));
 const markers=(page:Page)=>page.locator('.facility-map-marker');
 
 test('mobile facility and station cards stay inside the map without a details button; overlapping buses remain selectable',async({page})=>{
@@ -73,7 +75,12 @@ test('fixed 500m radius: no radius buttons or dashed circle; markers and list st
   await expect(rows(page).filter({hasText:'먼 편의점'})).toHaveCount(0);
   await expect.poll(()=>page.locator('.address-map svg ellipse').evaluateAll(es=>es.some(e=>/stroke-dasharray/.test(e.getAttribute('style')??'')))).toBe(false);
   await expect(page.getByRole('group',{name:'지도에 보일 종류'}).locator('.map-seg-btn')).toHaveText(['생활','교통','소음','치안']);
-  await rows(page).filter({hasText:'중간 편의점'}).click();await expect(page.locator('.picked-place')).toContainText('중간 편의점');
+  // 선택은 목록의 해당 카드에만 표시된다: 상단 선택 카드 없이, 편의점 타일이 고른 장소로 갱신되고 크기·위치는 그대로다.
+  const tile=page.locator('.life-tiles .tile[data-category="convenience"]'),tileBefore=await layoutBox(tile);
+  await rows(page).filter({hasText:'중간 편의점'}).click();
+  await expect(rows(page).filter({hasText:'중간 편의점'})).toHaveAttribute('aria-pressed','true');await expect(rows(page).filter({hasText:'가까운 편의점'})).toHaveAttribute('aria-pressed','false');
+  await expect(tile).toHaveClass(/is-selected/);await expect(tile.locator('.tile-name')).toHaveText('중간 편의점');await expect(page.locator('.picked-place')).toHaveCount(0);
+  expect(await layoutBox(tile)).toEqual(tileBefore);
 });
 
 test('PC: marker ↔ 생활편의 list selection sync, station selection with bus badges',async({page})=>{
@@ -81,16 +88,23 @@ test('PC: marker ↔ 생활편의 list selection sync, station selection with bu
   const nearMarker=page.locator('.facility-map-marker[data-place-id="near"]');await expect.poll(()=>representedIds(page)).toContain('near');
   await selectMarker(page,'near');
   await expect(page.getByRole('tab',{name:'생활편의',exact:true})).toHaveAttribute('aria-selected','true');
-  await expect(page.locator('.picked-place')).toContainText('가까운 편의점');await expect(page.locator('.picked-place')).toContainText('편의점');
+  const convenienceTile=page.locator('.life-tiles .tile[data-category="convenience"]');
+  await expect(convenienceTile).toHaveClass(/is-selected/);await expect(convenienceTile.locator('.tile-name')).toHaveText('가까운 편의점');await expect(convenienceTile.locator('.tile-type')).toHaveText('편의점');await expect(page.locator('.picked-place')).toHaveCount(0);
   await expect(rows(page).filter({hasText:'가까운 편의점'})).toHaveAttribute('aria-pressed','true');await expect(nearMarker).toHaveClass(/is-selected/);
   await rows(page).filter({hasText:'중간 편의점'}).click();await expect(page.locator('.facility-map-marker.is-selected[data-place-id="near"]')).toHaveCount(0);await expect(page.locator('.facility-map-marker[data-place-id="mid"]')).toHaveClass(/is-selected/);
   await page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'교통',exact:true}).click();
   await page.locator('.facility-station-marker[data-station-id="seoul-bus-ui"]').dispatchEvent('click');
   await expect(page.getByRole('tab',{name:'교통',exact:true})).toHaveAttribute('aria-selected','true');
-  await expect(page.locator('.picked-place')).toContainText('검증 정류장');await expect(page.locator('.picked-place .bus-route-badge',{hasText:'470'})).toBeVisible();
-  await expect(page.locator('.facility-result[data-station-id="seoul-bus-ui"]')).toHaveAttribute('aria-pressed','true');
+  // 정류장 선택도 목록의 해당 카드 안에서만: 이름과 정차 노선 번호가 같은 카드에 표시되고 상단 선택 카드는 없다.
+  const stationRow=page.locator('.facility-result[data-station-id="seoul-bus-ui"]');
+  await expect(stationRow).toHaveAttribute('aria-pressed','true');await expect(stationRow).toContainText('검증 정류장');await expect(stationRow.locator('.bus-route-badge',{hasText:'470'})).toBeVisible();
+  await expect(page.locator('.picked-place')).toHaveCount(0);await expect(page.locator('.facility-result[data-kind][aria-pressed="true"]')).toHaveCount(1);
   const popup=page.getByRole('dialog',{name:'정류장 상세 정보'});await expect(popup.getByRole('button',{name:'상세 정보 열기'})).toHaveCount(0);
   await expect(popup.locator('.facility-walking')).toBeVisible();await expect(popup.locator('.bus-route-badge',{hasText:'470'})).toBeVisible();expect(await tight(popup)).toBeLessThanOrEqual(1);
+  // 선택한 카드를 다시 누르면 해제되고, 해제 전후 카드 크기·위치가 같다.
+  const selectedBox=await layoutBox(stationRow);await stationRow.click();
+  await expect(stationRow).toHaveAttribute('aria-pressed','false');await expect(stationRow.locator('.bus-route-badge')).toHaveCount(0);
+  expect(await layoutBox(stationRow)).toEqual(selectedBox);
 });
 
 test('memo: hidden by default, PC side column opens/closes from the map button and saves; mobile opens as a bottom sheet',async({page})=>{

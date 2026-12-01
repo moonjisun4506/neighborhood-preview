@@ -45,12 +45,12 @@ function cleanRoutes(value:TransitRoutes|null,origin:{lat:number;lng:number},des
     for(const p of direction.paths)if(!p||!(p.minutes===null||(Number.isFinite(p.minutes)&&p.minutes>=0&&p.minutes<=1440))||!(p.fare===null||(Number.isFinite(p.fare)&&p.fare>=0&&p.fare<=100000))||!Array.isArray(p.legs)||p.legs.length>30||p.legs.some(l=>!l||!['walk','bus','subway'].includes(l.mode)||!Array.isArray(l.lines)||l.lines.length>30||l.lines.some(name=>typeof name!=='string'||name.length>100)))return null;
   }return value;
 }
-type PublicData={facilities:{label:string;data?:FacilityResponse}[];rent?:RentResult};
+type PublicData={facilities:{label:string;data?:FacilityResponse;status?:number}[];rent?:RentResult};
 const cache=new Map<string,{until:number;data:PublicData}>();
 async function publicData(input:SummaryRequest,index:number):Promise<PublicData>{
   const a=input.addresses[index],origin=a.coordinates!,key=JSON.stringify([origin,input.radius,input.month,input.type,input.min,input.max]),hit=cache.get(key);if(hit&&hit.until>Date.now())return hit.data;
   const facilities:PublicData['facilities']=[];
-  for(const [category,label] of facilityCategories){try{const response=await facilitiesGet(new Request('http://internal/api/facilities?'+new URLSearchParams({lat:String(origin.lat),lng:String(origin.lng),radius:String(input.radius),category})));facilities.push({label,...(response.ok?{data:await response.json()}:{})});}catch{facilities.push({label});}}
+  for(const [category,label] of facilityCategories){try{const response=await facilitiesGet(new Request('http://internal/api/facilities?'+new URLSearchParams({lat:String(origin.lat),lng:String(origin.lng),radius:String(input.radius),category})));facilities.push({label,...(response.ok?{data:await response.json()}:{status:response.status})});}catch{facilities.push({label});}}
   let rent:RentResult|undefined;try{const response=await rentGet(new Request('http://internal/api/rent?'+new URLSearchParams({lat:String(origin.lat),lng:String(origin.lng),month:input.month,type:input.type,minDeposit:String(input.min),maxDeposit:input.max===null?'':String(input.max)})));if(response.ok)rent=await response.json();}catch{}
   const data={facilities,rent};if(cache.size>=40)cache.delete(cache.keys().next().value!);cache.set(key,{until:Date.now()+3*60*1000,data});return data;
 }
@@ -62,7 +62,7 @@ export async function collectEvidence(input:SummaryRequest){
     const available=data.facilities.filter(f=>f.data?.places.length),missing=data.facilities.filter(f=>!f.data).length;
     add('overview',`${prefix}선택 주소 반경 ${radiusLabel(input.radius)}에서 ${available.length?available.map(f=>f.label).join('·')+'의 조회 결과를 확인했습니다.':'확인 가능한 생활시설 결과가 부족합니다.'} 미조회 정보는 추가 확인이 필요합니다.`,'카카오 조회 결과·선택 조건');
     add('facilities',`${prefix}기준 주소는 ${address.address}이며, 시설 검색 반경은 ${radiusLabel(input.radius)}이며 종류별로 가장 가까운 곳을 봅니다. 지도 화면 중심과 별개입니다.`,'선택 주소·검색 조건');
-    for(const f of data.facilities){if(!f.data){add('facilities',`${prefix}${f.label} 정보 없음 · 조회에 실패해 개수와 거리를 알 수 없습니다.`,'카카오 조회 실패');continue;}
+    for(const f of data.facilities){if(!f.data){add('facilities',`${prefix}${f.label} 정보 없음 · ${f.status===429?'시설 검색 호출 한도 초과로':'조회에 실패해'} 개수와 거리를 알 수 없습니다. 시설이 없다는 뜻은 아닙니다.`,'카카오 조회 실패');continue;}
       const nearest=nearestFacilities(address.coordinates!,f.data.places,f.data.category,input.radius)[0]??f.data.places[0],walk=nearest?await cachedWalk(address.coordinates!,nearest.coordinates):null;
       const distance=nearest?(walk?walkPhrase(walk):`직선 약 ${Math.round(nearest.distanceMeters)}m(직선거리 · 도보 시간 미확인)`):'';
       add('facilities',`${prefix}${f.label} 조회 ${f.data.places.length}곳${f.data.limited||f.data.warning?'(일부 결과)':''}.${nearest?` 가장 가까운 조회 장소는 ${nearest.name}, ${distance}입니다.`:' 검색 반경 내 반환된 장소가 없습니다.'} 전체 시설 수·영업 여부를 보장하지 않습니다.`,walk?`카카오 실제 시설 조회 · ${walk.provider==='tmap'?'TMAP':'카카오'} 확인된 도보 경로`:'카카오 실제 시설 조회');

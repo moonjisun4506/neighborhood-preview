@@ -5,7 +5,7 @@ import type {TransitNearby,TransitRoutes} from './transit';
 import {monthlyFormula,monthlyTransportCost} from './transit';
 import {walkFresh,type WalkingRoute} from './kakao-route';
 import {walkingRoute} from './walk-route.server';
-import {noiseComparisonText,noiseMetricComparison,noisePointsWithinRadius,type NoiseResult} from './noise';
+import {noiseAvailability,noiseComparisonText,noiseMetricComparison,noisePointsWithinRadius,noiseUnsupportedMessage,type NoiseResult} from './noise';
 import {noiseFactors} from './noise-factors';
 import type {RentResult} from './rent';
 
@@ -60,7 +60,8 @@ export async function practicalEvidence(input:SummaryRequest,address:AddressReco
   }else add('commute','등록한 주요 장소까지의 경로는 미확인입니다. 교통 탭에서 직접 경로를 조회해 주세요.','목적지 경로 미확인');
   const point=noisePointsWithinRadius(origin,noise?.points??[])[0];
   if(point)add('noise',`반경 1km 이내 가장 가까운 ${point.kind==='rail'?'철도소음':'환경소음'} 측정지점 ${point.name}(직선 약 ${Math.round(point.distanceMeters)}m)의 ${point.measuredPeriod} 자료는 ${point.metrics.map(m=>`${m.label} ${m.db} dB(A)`).join(', ')}입니다. ${point.source}의 측정지점 참고값이며 집 내부나 현재 소음이 아닙니다. ${noiseComparisonText(point)}`,'공식 소음 측정자료 · '+point.sourceUrl);
-  else add('noise','선택한 주소 반경 1km 이내에 확인 가능한 공식 소음 측정자료가 없습니다.','소음 미확인');
+  // 측정망 조회 실패·미지원 지역을 '측정자료 없음'과 섞지 않는다(noiseAvailability와 같은 기준).
+  else{const state=noise?noiseAvailability(noise):'error';add('noise',state==='none'?'선택한 주소 반경 1km 이내에 확인 가능한 공식 소음 측정자료가 없습니다.':state==='unsupported'?noiseUnsupportedMessage:'공식 소음 측정자료를 현재 확인할 수 없습니다(측정망 조회 실패). 측정자료가 없다는 뜻은 아닙니다.','소음 미확인');}
   if(point){const fact=facts[facts.length-1];fact.summaryFacts=point.metrics.flatMap(m=>{const c=noiseMetricComparison(point,m.label);return c?[{kind:'noise' as const,label:m.label,level:c.level}]:[];});}
   for(const factor of noiseFactors(origin,noise,groups.flatMap(g=>g.places),input.radius))add('noise',`${factor.icon} ${factor.title}: ${factor.text}${factor.evidence.length?' 확인 근거: '+factor.evidence.map(e=>e.text).join(' · '):''} 주변 위치·시설 정보이며 집 내부 소음이나 dB 예측이 아닙니다.`,'기존 소음 관측위치·카카오 시설 분류'+factor.evidence.map(e=>e.sourceUrl?' · '+e.sourceUrl:'').join(''));
   add('checks','생활할 시간대에 방문해 소음을 직접 확인하고, 계약 전 월세·관리비 조건을 확인해 주세요.','계약 전 추가 확인');

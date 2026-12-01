@@ -41,9 +41,11 @@ export async function walkingChatContext(input:SummaryRequest,question:string,si
 export function verifiedWalkingReply(reply:string,context:NonNullable<Awaited<ReturnType<typeof walkingChatContext>>>){
   if(!context.places.length||context.byWalk)return context.reply;
   const required=context.sources.map(s=>s.text.match(/도보 \d+분 · \d+m/)?.[0]).filter((s):s is string=>!!s);
-  const missing=required.some(s=>!reply.includes(s))||context.places.some(p=>!reply.includes(p.name));
-  const stale=!context.errors.length&&required.length>0&&/미확인|확인되지|확인할 수 없|직선(?:거리)?\s*(?:약\s*)?\d+\s*m/.test(reply);
-  const errors=context.errors.some(e=>!reply.includes(walkingErrorText[e.code]??'도보 조회 오류'));
-  const overclaim=context.errors.length>0&&/가장 (?:빠른|짧은) 곳은/.test(reply);
+  // 답변의 굵게(**) 표시는 검증할 때만 빼고 비교한다(표시는 그대로 둔다).
+  const plain=reply.replace(/\*\*/g,'');
+  const missing=required.some(s=>!plain.includes(s))||context.places.some(p=>!plain.includes(p.name));
+  const stale=!context.errors.length&&required.length>0&&/미확인|확인되지|확인할 수 없|직선(?:거리)?\s*(?:약\s*)?\d+\s*m/.test(plain);
+  const errors=context.errors.some(e=>!plain.includes(walkingErrorText[e.code]??'도보 조회 오류'));
+  const overclaim=context.errors.length>0&&/가장 (?:빠른|짧은) 곳은/.test(plain);
   return missing||stale||errors||overclaim?context.reply:reply;
 }

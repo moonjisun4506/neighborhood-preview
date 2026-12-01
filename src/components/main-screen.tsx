@@ -17,7 +17,6 @@ import {noiseAvailability} from '@/lib/noise';
 import {SafetyPanel} from './safety-panel';
 import {RentPanel} from './rent-panel';
 import {AiArea,useAi} from './address-chat';
-import {BusRouteBadges} from './bus-route-badges';
 import {openHomeSearch} from './shell';
 import {facilityCategories} from '@/lib/facilities';
 import {safetyInfraKinds} from '@/lib/safety-infra';
@@ -28,6 +27,7 @@ import {monthlyTransportCost} from '@/lib/transit';
 import {placeDisplayName,placeTypeLabel} from '@/lib/places';
 import {useRecommend} from './recommend-provider';
 import {RecommendMapPanel} from './recommend-screen';
+import {FullInfoPopover} from './full-info-popover';
 export type DetailView='rent'|'noise'|'life'|'transit'|'safety'|'commute';
 const views:{id:DetailView;label:string;title:string}[]=[
   {id:'life',label:'생활편의',title:'🛒 생활편의.zip'},{id:'transit',label:'교통',title:'🚌 교통.zip'},
@@ -172,8 +172,9 @@ function Detail({view,onView,onClose}:{view:DetailView|null;onView:(v:DetailView
     <div className="detail-body">
       {view==='rent'&&<RentPanel/>}
       {view==='noise'&&<NoisePanel/>}
-      {view==='life'&&<><SelectedFacility/><LifeTiles/><FacilityResults/></>}
-      {view==='transit'&&<><SelectedStation/><TransitNearbyPanel/></>}
+      {/* 선택한 시설·정류장은 별도 상단 카드 없이 목록의 해당 카드에만 선택 표시한다(카드 크기 그대로). */}
+      {view==='life'&&<><LifeTiles/><FacilityResults/></>}
+      {view==='transit'&&<TransitNearbyPanel/>}
       {view==='safety'&&<SafetyPanel/>}
       {view==='commute'&&<><DestinationSearch/><TransitJourney/></>}
     </div>
@@ -190,7 +191,7 @@ function LifeTiles(){
   // 종류별 상태 문구는 예전 시설 필터와 같다: 조회 중 / 조회 실패 / 결과 없음 / 일부 결과
   return <><div className="tiles life-tiles">{facilityCategories.filter(([id])=>enabled.includes(id)).map(([id,label])=>{const list=places.filter(p=>p.category===id);const picked=list.find(p=>p.id===focusId);const first=picked??list[0];const icon=facilityIcon(id);const state=categories[id];
     const status=!state||state.status==='loading'?'조회 중…':state.status==='error'?'조회 실패 · 다시 조회 가능':!list.length?'검색 결과 없음':`가까운 ${list.length}곳 표시${state.response?.warning?' · 일부 실패':''}`;
-    return <div key={id} className={'tile'+(picked?' is-selected':'')} data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?<WalkTime destination={first.coordinates} stacked/>:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" aria-pressed={first.id===focusId} onClick={()=>focus(first.id)}>{first.name}</button>}<span className="tile-detail">{status}</span></div>;})}</div>
+    return <div key={id} className={'tile'+(picked?' is-selected':'')} data-category={id} data-status={state?.status??'loading'}><div className="tile-head"><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(id)}</span>}</span><span className="tile-type">{label}</span><span className={'tile-time'+(first?'':' tile-none')}>{first?<WalkTime destination={first.coordinates} stacked/>:state?.status==='error'?'실패':!state||state.status==='loading'?'조회 중':'없음'}</span></div>{first&&<button type="button" className="tile-name" aria-pressed={first.id===focusId} title={first.name} onClick={()=>focus(first.id===focusId?null:first.id)}>{first.name}</button>}{picked&&<FullInfoPopover label={picked.name}><strong>{picked.name}</strong></FullInfoPopover>}<span className="tile-detail">{status}</span></div>;})}</div>
     {facilityCategories.some(([id])=>!enabled.includes(id))&&<p className="hint">숨긴 종류: {facilityCategories.filter(([id])=>!enabled.includes(id)).map(c=>c[1]).join(', ')} · 지도 위 종류 버튼으로 다시 켤 수 있어요.</p>}
     <details className="origin-note info-box" data-testid="facility-origin" data-origin-id={selected?.id??''} data-origin-lat={selected?.coordinates?.lat??''} data-origin-lng={selected?.coordinates?.lng??''}><summary>ⓘ 상세 정보 · 반경 {radiusText(data.radius)}</summary><p><b>시설 검색 기준 주소</b> {selected?.address??'주소를 먼저 선택해 주세요'} · 직선거리 기준이며 도보 시간과 달라요.</p><p>{selected?.source==='kakao'&&selected.coordinates?`카카오 검색 좌표 ${selected.coordinates.lat.toFixed(6)}, ${selected.coordinates.lng.toFixed(6)} · 지도를 움직여도 기준 주소와 검색 범위는 바뀌지 않아요.`:'좌표 미확인 · 시설 검색 불가'}</p><p>카카오의 등록 분류·명칭으로 구분해요. 편의점의 24시간 영업 여부는 확인하지 않아요. 정류장·역은 종류별 2곳 제한과 별개예요.</p></details></>;
 }
@@ -222,14 +223,3 @@ function NoteMemo({id,draft:kept,onDraft}:{id:string;draft?:string;onDraft:(valu
   </div>;
 }
 
-/** 선택한 시설: 지도 마커와 목록이 같은 선택을 쓴다 (이름 · 종류 · 실제 도보 시간). */
-function SelectedFacility(){
-  const {places,focusId,focus}=useFacilities();const place=places.find(p=>p.id===focusId);if(!place)return <p className="hint view-hint">지도 마커나 아래 이름을 누르면 여기에서 선택한 장소를 보여 줘요.</p>;
-  const label=facilityCategories.find(c=>c[0]===place.category)?.[1]??'';const icon=facilityIcon(place.category);
-  return <div className="picked-place" role="status" data-place-id={place.id}><span className="tile-icon">{icon?<img src={icon} alt=""/>:<span className="pt-icon-text">{facilityShort(place.category)}</span>}</span><span className="picked-text"><small>선택한 장소 · {label}</small><strong>{place.name}</strong><span>직선 {meters(place.distanceMeters)} · <WalkTime destination={place.coordinates} compact/></span></span><button type="button" className="link-btn" onClick={()=>focus(null)}>선택 해제</button></div>;
-}
-/** 선택한 정류장·역: 버스정류장은 정차 버스 번호도 함께 보여 준다. */
-function SelectedStation(){
-  const {allStations,focusStationId,focusStation}=useTransit();const station=allStations.find(s=>s.id===focusStationId);if(!station)return null;
-  return <div className="picked-place" role="status" data-station-id={station.id}><span className="tile-icon"><img src={stationIcon[station.kind]} alt=""/></span><span className="picked-text"><small>선택한 {station.kind==='bus'?'버스정류장':'지하철역'}</small><strong>{station.name}</strong><span>직선 {meters(station.distanceMeters)} · <WalkTime destination={station.coordinates} compact/></span>{station.kind==='bus'&&<BusRouteBadges arsId={station.arsId}/>}</span><button type="button" className="link-btn" onClick={()=>focusStation(null)}>선택 해제</button></div>;
-}

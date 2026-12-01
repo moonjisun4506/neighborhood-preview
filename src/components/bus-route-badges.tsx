@@ -17,7 +17,7 @@ export function BusRouteBadges({arsId}:{arsId:string|null}){
   if(state.status==='loading')return <span className="bus-routes" data-status="loading" role="status">경유 노선 확인 중…</span>;
   if(state.status==='error'||!state.result.routes.length)return <span className="bus-routes" data-status="empty">노선 정보 확인 불가</span>;
   const {routes,asOf}=state.result;
-  return <span className="bus-routes" data-status="ok" data-as-of={asOf} aria-label={`정차 버스 ${routes.length}개 노선`}>
+  return <span className="bus-routes" data-status="ok" data-as-of={asOf} aria-label={`정차 버스 ${routes.length}개 노선`} title={routes.map(r=>r.name).join(', ')}>
     <span className="bus-route-list">{routes.map(r=><span key={r.name} className="bus-route-badge" data-kind={r.kind} title={busKindLabels[r.kind]+' 버스'}>{r.name}</span>)}</span>
   </span>;
 }
