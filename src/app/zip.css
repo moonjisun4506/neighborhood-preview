@@ -2038,3 +2038,6 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 
 /* 치안 탭: 경찰서·지구대/파출소 마커 ON/OFF 버튼 */
 button.map-sub-legend { cursor: pointer; }
+
+/* 아이콘 없는 지도 칩(예: 주의구간 보기)은 왼쪽 여백도 오른쪽과 같게 해 글자를 가운데에 둔다 */
+.map-sub:not(:has(.map-sub-icon)) { padding-left: 10px; }
