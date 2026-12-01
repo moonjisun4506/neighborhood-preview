@@ -11,7 +11,7 @@ export interface KakaoMaps {
   LatLng:new(lat:number,lng:number)=>LatLng;
   LatLngBounds:new()=>LatLngBounds;
   Point:new(x:number,y:number)=>Point;
-  Map:new(container:HTMLElement,options:{center:LatLng;level:number})=>KakaoMap;
+  Map:new(container:HTMLElement,options:{center:LatLng;level:number;draggable?:boolean;scrollwheel?:boolean;disableDoubleClickZoom?:boolean;keyboardShortcuts?:boolean})=>KakaoMap;
   Marker:new(options:{position:LatLng;map?:KakaoMap;title?:string;zIndex?:number})=>Marker;
   CustomOverlay:new(options:{position:LatLng;content:HTMLElement;xAnchor?:number;yAnchor?:number;zIndex?:number;map?:KakaoMap})=>Overlay;
   AbstractOverlay:new()=>AbstractOverlay;

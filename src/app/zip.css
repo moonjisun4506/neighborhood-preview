@@ -2019,3 +2019,11 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .cmp-summary p, .cmp-summary li { margin: 2px 0; font-size: 13px; line-height: 1.6; }
 .cmp-summary ul { margin: 2px 0; padding-left: 18px; }
 .cmp-summary .cmp-summary-conclusion { font-weight: 700; }
+/* 저장한 집 카드: 주소 지도 썸네일 */
+.dossier-visual { display: grid; gap: 8px; align-content: start; }
+.saved-map-thumb { display: block; width: 100%; padding: 0; overflow: hidden; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; cursor: pointer; }
+.saved-map-thumb:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.saved-map-canvas { width: 100%; height: 160px; pointer-events: none; }
+.dossier-visual .compare-check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.dossier-card .memo-editor textarea { min-height: 72px; }
+@media (max-width: 759px) { .saved-map-canvas { height: 140px; } }
