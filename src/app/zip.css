@@ -2027,3 +2027,7 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .dossier-visual .compare-check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .dossier-card .memo-editor textarea { min-height: 72px; }
 @media (max-width: 759px) { .saved-map-canvas { height: 140px; } }
+
+/* 지도 생활 탭: 생활시설 버튼을 줄바꿈해 한눈에 보이게 (넘치면 세로 스크롤) */
+.map-subs.life-subs { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; }
+@media (max-width: 759px) { .map-subs.life-subs { max-height: 72px; } }
