@@ -88,7 +88,6 @@ export function AiArea(){
           {busy&&<div className="chat-bubble chat-assistant chat-typing" role="status"><p>조회 자료를 확인하는 중…</p></div>}
         </div>}
         <form className="chat-input" data-mode={mode} onSubmit={e=>{e.preventDefault();submit();}}><textarea aria-label={isRecommend?'동네 조건 입력':'AI 챗봇 질문 입력'} rows={2} maxLength={isRecommend?500:1000} value={text} placeholder={isRecommend?'지역·시설 조건을 입력해 주세요':usable?'이 동네에 대해 물어보세요':'집 주소를 선택한 뒤 질문하세요'} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();submit();}}}/><button type="submit" className="btn btn-primary btn-small" aria-label={isRecommend?'보내기':'질문 보내기'} disabled={blocked||!text.trim()}><Icon name="send"/></button></form>
-        <p className="chat-foot">소음·치안은 집 내부 소음·위험도를 뜻하지 않습니다.</p>
       </aside>
 
     </div>
