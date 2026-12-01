@@ -1,3 +1,4 @@
+import {searchRadius} from './facilities';
 import snapshot from '@/data/seoul-bus-routes.json';
 import type {Evidence,SummaryRequest} from './ai-summary';
 import type {TransitDirection,TransitNearby,TransitStation} from './transit';
@@ -71,8 +72,8 @@ export async function transitChatContext(input:SummaryRequest,question:string):P
     if(hit){routeChecked=true;add('commute',routeFact(destination.label,hit.provider,hit.direction),`${providerName(hit.provider)} 대중교통 경로(가는 편 · 캐시)`);}
   }
   if(ask.stations){
-    nearby=await nearbyStations(origin,input.radius);
-    if(!ask.overview)for(const text of stationFacts(nearby,input.radius))add('accessibility',text,'카카오 지하철역 검색·서울시 공식 정류소 위치');
+    nearby=await nearbyStations(origin,searchRadius);  // 교통 탭과 같은 2km
+    if(!ask.overview)for(const text of stationFacts(nearby,searchRadius))add('accessibility',text,'카카오 지하철역 검색·서울시 공식 정류소 위치');
   }
   return {evidence,nearby,routeChecked};
 }

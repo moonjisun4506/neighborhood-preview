@@ -21,7 +21,7 @@ function NearbyDetails({sources,showBus,showSubway}:{sources?:NonNullable<import
     <p className="bus-routes-note" data-as-of={routes?.asOf??''}>버스 노선: <a href={routes?.sourceUrl??'https://data.seoul.go.kr/dataList/OA-1095/F/1/datasetView.do'} target="_blank" rel="noreferrer">{routes?.source??'서울시 버스노선별 정류소 정보'}</a>{routes&&<> · 공식 데이터 기준일 {busAsOfText(routes.asOf)}</>} · 색상은 노선번호 체계(간선·지선 등) 기준</p>
     <p>실시간 도착 정보는 제공하지 않습니다.</p>
     <p>목록은 직선거리 순이며, 도보 시간·거리는 실제 경로가 확인된 곳만 표시합니다. 지하철은 역 대표 위치 기준이라 실제 출입구와 다를 수 있습니다.</p>
-    <p>선택 주소 2km 안의 조회 결과 중 현재 표시 범위만 보여 줍니다. 지도에는 종류별 가장 가까운 2곳을 표시합니다.</p>
+    <p>집에서 직선거리 2km 안의 버스정류장·지하철역을 가까운 순으로 보여 줍니다. 지도에는 종류별 가장 가까운 2곳을 표시합니다(생활시설과 같은 기준).</p>
   </details>;
 }
 export function TransitJourney(){

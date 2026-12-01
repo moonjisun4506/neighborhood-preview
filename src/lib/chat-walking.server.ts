@@ -23,9 +23,9 @@ export async function walkingChatContext(input:SummaryRequest,question:string,si
         return {facilities:[],stations:[],safety:infra.places};
       }
       if(intent.type==='bus'||intent.type==='subway'){
-        const nearby=await nearbyStations(origin,input.radius),status=nearby.sources?.[intent.type];
+        const nearby=await nearbyStations(origin,searchRadius),status=nearby.sources?.[intent.type];  // 교통 탭과 같은 2km
         if(status&&!['ok','empty','partial'].includes(status.status))throw new AiError(status.message,503);
-        return {facilities:[],stations:nearby.stations.filter(s=>s.distanceMeters<=input.radius)};
+        return {facilities:[],stations:nearby.stations.filter(s=>s.distanceMeters<=searchRadius)};
       }
       if(!process.env.KAKAO_REST_API_KEY?.trim())throw new AiError('시설 검색 서버 키 설정이 필요합니다.',503);
       const result=await searchFacilities(origin,searchRadius,intent.type,AbortSignal.timeout(30000));
