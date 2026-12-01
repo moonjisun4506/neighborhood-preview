@@ -44,7 +44,8 @@ export function TransitProvider({children}:{children:ReactNode}){
   };
   const nearby=originKey&&nearbyState?.key===originKey?nearbyState:null;
   // 목록: 켜 둔 종류의 정류장·역을 가까운 순으로 (2km 안, 최대 30곳). 지도: 종류별 가장 가까운 2곳 + 목록에서 고른 곳.
-  const allStations=useMemo(()=>(nearby?.data?.stations.filter(s=>(s.kind==='bus'?showBus:showSubway)&&s.distanceMeters<=data.radius)??[]).slice().sort((a,b)=>a.distanceMeters-b.distanceMeters).slice(0,30),[nearby,showBus,showSubway,data.radius]);
+  // 종류별로 가까운 30곳씩 고른다. 합쳐서 30곳만 남기면 버스정류장이 많은 곳에서 지하철역이 잘려 보이지 않는다.
+  const allStations=useMemo(()=>{const within=(nearby?.data?.stations.filter(s=>(s.kind==='bus'?showBus:showSubway)&&s.distanceMeters<=data.radius)??[]).slice().sort((a,b)=>a.distanceMeters-b.distanceMeters);return [...within.filter(s=>s.kind==='bus').slice(0,30),...within.filter(s=>s.kind==='subway').slice(0,30)].sort((a,b)=>a.distanceMeters-b.distanceMeters);},[nearby,showBus,showSubway,data.radius]);
   const stations=useMemo(()=>allStations.filter(s=>allStations.filter(x=>x.kind===s.kind).indexOf(s)<2||s.id===focusStationId),[allStations,focusStationId]);
   // Bus/subway filters OFF or a reload hide the stop, so its selection is released.
   useEffect(()=>{if(focusStationId&&!allStations.some(s=>s.id===focusStationId))focusStation(null);},[focusStationId,allStations,focusStation]);
