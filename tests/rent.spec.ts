@@ -55,12 +55,12 @@ test('rent panel in the main window: mean deposit, contract period, empty/error 
   });
   await page.setViewportSize({width:1440,height:900});await page.goto('/explore');await page.getByRole('tab',{name:'월세',exact:true}).click();
   const panel=page.getByRole('region',{name:'지역 월세 실거래 참고 통계'});
-  await panel.getByRole('button',{name:'오피스텔',exact:true}).click();await panel.getByLabel('최소 보증금 (만원)').fill('1000');await panel.getByRole('button',{name:'이 조건으로 월세 통계 조회'}).click();
+  await panel.getByRole('button',{name:'오피스텔',exact:true}).click();
   await expect(panel).toContainText('60만원');await expect(panel).toContainText('표본 부족');
   await expect(panel.locator('.rent-cell',{hasText:'평균 보증금'})).toContainText('1,700만원');await expect(panel.locator('.rent-basis')).toContainText(/조회 기간 \d{4}년 \d{1,2}월 1일 ~ \d{1,2}월 \d{2}일 계약/);
   await page.setViewportSize({width:390,height:844});expect(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  mode='empty';await panel.getByRole('button',{name:'연립·다세대',exact:true}).click();await panel.getByRole('button',{name:'이 조건으로 월세 통계 조회'}).click();await expect(panel).toContainText('월세 거래가 없어요');await expect(panel).not.toContainText('60만원');
-  mode='error';await panel.getByRole('button',{name:'이 조건으로 월세 통계 조회'}).click();await expect(panel.getByRole('alert')).toContainText('실거래 조회 실패');await expect(panel).not.toContainText('60만원');
+  mode='empty';await panel.getByRole('button',{name:'연립·다세대',exact:true}).click();await expect(panel).toContainText('월세 거래가 없어요');await expect(panel).not.toContainText('60만원');
+  mode='error';await panel.getByRole('button',{name:'단독·다가구',exact:true}).click();await expect(panel.getByRole('alert')).toContainText('실거래 조회 실패');await expect(panel).not.toContainText('60만원');
 });
 test('LIVE MOLIT: three housing types, full XML responses and independent arithmetic',async({},info)=>{
   test.skip(!process.env.MOLIT_API_KEY?.trim(),'MOLIT_API_KEY 미설정: 실제 응답 검증 대기');test.setTimeout(180000);

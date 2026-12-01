@@ -23,11 +23,11 @@ export function RentProvider({children}:{children:ReactNode}){
       .then(async response=>{const body=await response.json();if(!response.ok)throw new Error(body.error??'월세 자료를 조회하지 못했습니다.');if(!request.signal.aborted)setState({key:id,status:'done',result:body});})
       .catch(e=>{if(!request.signal.aborted)setState({key:id,status:'error',error:e instanceof Error?e.message:'실거래 조회에 실패했습니다.'});});
   }
-  // 새 주소를 고르면 지금 조건으로 한 번 자동 조회한다(조건을 바꾸면 '월세 통계 조회'를 눌러야 다시 부른다).
+  // 새 주소를 고르거나 주택 유형을 바꾸면 바로 조회한다. 계약월(지난달)·보증금(제한 없음)은 기본값 그대로 쓴다.
   const onWorkspace=isWorkspacePath(path);
   useEffect(()=>{if(!ready||!available||!onWorkspace)return;run(conditions);return()=>controller.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[ready,available,onWorkspace,selected?.id,lat,lng]);
+  },[ready,available,onWorkspace,selected?.id,lat,lng,conditions.type]);
   const current=state&&state.key===key?state:null;
   return <Context.Provider value={{conditions,setConditions:setConditionsState,state:current,available,query:()=>run(conditions)}}>{children}</Context.Provider>;
 }
