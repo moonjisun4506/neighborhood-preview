@@ -188,16 +188,20 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     return [...near,...noise,...safetyBox,...radiusBox].sort((a,b)=>a.id.localeCompare(b.id));
   },[places,stations,noisePoints,layers.facilities,layers.safety,safety.visible,safetyResult,enabledCategories.length,data.radius,coordinate?.lat,coordinate?.lng]);
   const fitSignature=JSON.stringify([coordinate?.lat,coordinate?.lng,fitTargets.map(t=>t.id)]);
+  // ⌂(선택 주소로 복귀)도 같은 맞춤을 쓴다: 위치만 옮기고 확대 정도는 그대로 두면 너무 확대된 채로 남기 때문이다.
+  const fitView=useRef<()=>void>(()=>{});
   useEffect(()=>{
     const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap||!coordinate)return;
-    // 시설이 종류별로 차례차례 도착하므로 잠깐 기다렸다가 한 번에 맞춘다.
-    const timer=setTimeout(()=>{
+    const fit=()=>{
       const home=new api.LatLng(coordinate.lat,coordinate.lng);
       if(!fitTargets.length){activeMap.panTo(home);return;}
       const bounds=new api.LatLngBounds();bounds.extend(home);for(const t of fitTargets)bounds.extend(new api.LatLng(t.lat,t.lng));
       activeMap.setBounds(bounds,48,48,48,48);
       if(activeMap.getLevel()>fitMaxLevel)activeMap.setLevel(fitMaxLevel,{anchor:home});   // 2km 범위가 다 들어오는 정도까지만 축소
-    },350);
+    };
+    fitView.current=fit;
+    // 시설이 종류별로 차례차례 도착하므로 잠깐 기다렸다가 한 번에 맞춘다.
+    const timer=setTimeout(fit,350);
     return()=>clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[loaded,fitSignature]);
@@ -220,7 +224,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     {layers.safety&&safety.visible&&!safety.layerError&&safetyResult?.status==='available'&&Boolean(safetyResult.legend?.length)&&<div className="safety-map-legend" role="group" aria-label="범죄주의구간 공식 범례"><strong>공식 밀도분석 범례</strong><div style={{gridTemplateColumns:`repeat(${safetyResult.legend!.length},minmax(0,1fr))`}}>{safetyResult.legend!.map(item=><i key={item.label} title={item.label} style={{background:item.color}}/>)}</div><small>{safetyResult.legend![0].label} ~ {safetyResult.legend!.at(-1)!.label} · 집의 위험 등급 아님</small></div>}
     {focusedNoise&&<div className="facility-popup noise-popup" role="dialog" aria-label="소음 측정 지점 상세"><button type="button" className="facility-popup-close" aria-label="소음 상세 닫기" onClick={()=>noise.focus(null)}>×</button><NoisePointDetails point={focusedNoise}/>{onOpenDetails&&<button type="button" className="btn btn-soft btn-small" onClick={()=>onOpenDetails('noise')}>상세 정보 열기</button>}<small>{noiseDisclaimer}</small></div>}
     {!loaded&&<div className="kakao-map-status map-status" role={error?'alert':'status'}>{error?<><p>{error}</p><button type="button" className="btn btn-soft btn-small" onClick={()=>setAttempt(v=>v+1)}>지도 다시 불러오기</button></>:<p>카카오 지도를 불러오는 중입니다…</p>}</div>}
-    <div className="map-controls zip-map-controls"><button type="button" aria-label="지도 확대" disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1))}>＋</button><button type="button" aria-label="지도 축소" disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1))}>−</button><button type="button" aria-label="선택 주소로 복귀" title="선택 주소로 복귀" disabled={!loaded||!coordinate} onClick={()=>{if(coordinate&&sdk.current)map.current?.panTo(new sdk.current.LatLng(coordinate.lat,coordinate.lng));}}>⌂</button></div>
+    <div className="map-controls zip-map-controls"><button type="button" aria-label="지도 확대" disabled={!loaded||level<=1} onClick={()=>map.current?.setLevel(Math.max(1,(map.current?.getLevel()??4)-1))}>＋</button><button type="button" aria-label="지도 축소" disabled={!loaded||level>=14} onClick={()=>map.current?.setLevel(Math.min(14,(map.current?.getLevel()??4)+1))}>−</button><button type="button" aria-label="선택 주소로 복귀" title="선택 주소로 복귀" disabled={!loaded||!coordinate} onClick={()=>fitView.current()}>⌂</button></div>
     {focused&&<PlaceWalkingDetails place={focused} onClose={()=>focus(null)}>{coLocated.length>1&&<div className="co-located-places"><small>같은 위치의 {coLocated.length}개 장소</small>{coLocated.map(place=><button type="button" key={place.id} aria-pressed={place.id===focusId} onClick={()=>focus(place.id)}>{place.name}</button>)}</div>}</PlaceWalkingDetails>}
     {focusedRoute&&safety.routes?.result&&<div className="facility-popup safe-route-popup" role="dialog" aria-label="안심귀갓길 상세 정보"><button type="button" className="facility-popup-close" aria-label="안심귀갓길 상세 닫기" onClick={()=>safety.focusRoute(null)}>×</button><h3>{focusedRoute.name}</h3><small className="facility-popup-type">서울시 안심귀갓길</small><p>{focusedRoute.district.replace(/^서울특별시\s*/,'')} {focusedRoute.dong}{focusedRoute.detail?` · ${focusedRoute.detail}`:''}</p><p>집에서 경로까지 직선 최단거리 약 {focusedRoute.distanceMeters.toLocaleString('ko-KR')}m</p><small>{focusedRoute.surveyDate?`조사일 ${focusedRoute.surveyDate} · `:''}현재 운영 여부 미확인</small></div>}
     {focusedInfra&&<PlaceWalkingDetails place={{id:focusedInfra.id,name:focusedInfra.name,coordinates:focusedInfra.coordinates,typeLabel:safetyKindLabel(focusedInfra.kind)}} onClose={()=>safety.focusInfra(null)}><small>직선 {Math.round(focusedInfra.distanceMeters)}m</small></PlaceWalkingDetails>}
