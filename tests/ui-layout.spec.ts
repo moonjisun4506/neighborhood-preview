@@ -6,6 +6,8 @@ const house:AddressRecord={id:'ui-house',label:'레이아웃 집',address:'레�
 const north=(m:number)=>({lat:house.coordinates!.lat+m/111320,lng:house.coordinates!.lng});
 const place=(id:string,name:string,m:number)=>({id,name,address:name+' 주소',jibunAddress:'',category:'convenience',categoryName:'편의점',distanceMeters:m,coordinates:north(m)});
 async function setup(page:Page){
+  // Anything not mocked below never reaches a real API (bus-routes reads only the checked-in Seoul snapshot).
+  await page.route('**/api/**',r=>r.request().url().includes('/api/transit/bus-routes')?r.continue():r.fulfill({status:503,json:{error:'mocked off'}}));
   await page.addInitScript(h=>{localStorage.setItem('neighborhood-preview-memo-intro-v1','seen');if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[h],selectedId:h.id,saved:[],compare:[],notes:{},layers:['convenience'],facilityLayerVersion:1,radius:500,destinationLocation:null,commuteDays:20,commuteRoundTrip:true}));},house);
   await page.route('**/api/routes/**',r=>r.abort());await page.route('**/api/ai/**',r=>r.abort());
   await page.route('**/api/saved',r=>r.request().method()==='GET'?r.fulfill({json:{entries:[]}}):r.abort());
@@ -14,10 +16,11 @@ async function setup(page:Page){
   await page.route('**/api/facilities?**',r=>{const u=new URL(r.request().url());return r.fulfill({json:{source:'kakao',origin:house.coordinates,radius:Number(u.searchParams.get('radius')),category:u.searchParams.get('category'),places:u.searchParams.get('category')==='convenience'?[place('near','가까운 편의점',150),place('mid','중간 편의점',420),place('far','먼 편의점',820)]:[],limited:false}});});
   await page.route('**/api/transit/nearby?**',r=>r.fulfill({json:{provider:'public',origin:house.coordinates,radius:2000,stations:[{id:'seoul-bus-ui',kind:'bus',name:'검증 정류장',coordinates:north(-250),distanceMeters:250,lineName:null,arsId:'01001',source:'서울시'}],sources:{bus:{status:'ok',source:'서울시',sourceUrl:'',message:''},subway:{status:'empty',source:'카카오',sourceUrl:'',message:''}},fetchedAt:new Date().toISOString()}}));
 }
+const tight=(card:import('@playwright/test').Locator)=>card.evaluate(el=>{const s=getComputedStyle(el),last=el.lastElementChild!.getBoundingClientRect(),box=el.getBoundingClientRect();return box.bottom-last.bottom-parseFloat(s.paddingBottom)-parseFloat(s.borderBottomWidth);});
 const rows=(page:Page)=>page.locator('.facility-result[data-place-id]');
 const markers=(page:Page)=>page.locator('.facility-map-marker');
 
-test('mobile selected card stays inside map and opens details; overlapping buses remain selectable',async({page})=>{
+test('mobile facility and station cards stay inside the map without a details button; overlapping buses remain selectable',async({page})=>{
   await setup(page);await page.setViewportSize({width:390,height:844});
   await page.route('**/api/transit/nearby?**',r=>r.fulfill({json:{provider:'public',origin:house.coordinates,radius:500,stations:[0,1].map(i=>({id:'overlap-'+i,kind:'bus',name:'겹친 정류장 '+i,coordinates:north(-100),distanceMeters:100,lineName:null,arsId:i?'01002':'01001',source:'서울시'})),fetchedAt:new Date().toISOString()}}));
   await page.route('**/api/transit/bus-routes?**',r=>r.fulfill({json:{routes:[]}}));
@@ -26,15 +29,18 @@ test('mobile selected card stays inside map and opens details; overlapping buses
   const card=page.getByRole('dialog',{name:'시설 상세 정보'});await expect(card).toContainText('가까운 편의점');
   const map=await page.locator('.address-map').boundingBox(),box=await card.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(map!.y);expect(box!.y+box!.height).toBeLessThanOrEqual(map!.y+map!.height);
-  await expect(page.locator('#detail')).toBeHidden();await card.getByRole('button',{name:'상세 정보 열기'}).click();
-  await expect(page.locator('#detail')).toBeVisible();await expect(page.locator('#detail .picked-place')).toContainText('가까운 편의점');
-  await page.getByRole('button',{name:'닫고 메인으로'}).click();await card.getByRole('button',{name:'시설 상세 닫기'}).click();
+  // Facility popup: name, type, walking info and the X button only; no '상세 정보 열기' button, and no empty space below the content.
+  await expect(page.locator('#detail')).toBeHidden();await expect(card.getByRole('button',{name:'상세 정보 열기'})).toHaveCount(0);await expect(card.locator('.facility-popup-type')).toHaveText('편의점');await expect(card.locator('.facility-walking')).toBeVisible();
+  expect(await tight(card)).toBeLessThanOrEqual(1);
+  await card.getByRole('button',{name:'시설 상세 닫기'}).click();await expect(card).toHaveCount(0);
   await page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'교통',exact:true}).click();
   await expect.poll(()=>representedIds(page,'station','bus')).toEqual(['overlap-0','overlap-1']);await expect(page.locator('.map-cluster[data-count="2"]')).toHaveCount(1);await selectMarker(page,'overlap-1','station');
   const stationCard=page.getByRole('dialog',{name:'정류장 상세 정보'}),chooser=stationCard.getByRole('group',{name:'겹친 버스정류장 선택'});
-  await chooser.getByRole('button',{name:'겹친 정류장 0 · 01001',exact:true}).click();await expect(stationCard.locator('h3')).toHaveText('겹친 정류장 0');
+  await chooser.getByRole('button',{name:'겹친 정류장 0',exact:true}).click();await expect(stationCard.locator('h3')).toHaveText('겹친 정류장 0');
   await expect(page.locator('.transit-map-marker[data-station-id="overlap-0"]')).toHaveClass(/is-selected/);
-  await stationCard.getByRole('button',{name:'상세 정보 열기'}).click();await expect(page.locator('#detail .picked-place')).toContainText('겹친 정류장 0');
+  // Station popup: walking info, stop chooser and X only; no '상세 정보 열기' button; ends right after its content.
+  await expect(stationCard.getByRole('button',{name:'상세 정보 열기'})).toHaveCount(0);await expect(stationCard.locator('.facility-popup-type')).toHaveText('버스정류장');await expect(stationCard.locator('.facility-walking')).toBeVisible();
+  expect(await tight(stationCard)).toBeLessThanOrEqual(1);await stationCard.getByRole('button',{name:'정류장 상세 닫기'}).click();await expect(stationCard).toHaveCount(0);
 });
 
 test('PC: logo + AI area left, chat shown, AI 동네 추천 / AI 요약 folded and independent, no AI 요약 tab',async({page})=>{
@@ -58,15 +64,16 @@ test('PC: logo + AI area left, chat shown, AI 동네 추천 / AI 요약 folded a
   await page.goto('/summary');await expect(page.locator('#ai-summary-card .ai-fold-head')).toHaveAttribute('aria-expanded','true');
 });
 
-test('radius 300m / 500m / 1km filters markers and list together, preserves the circle-free zip map and drops an out-of-range selection',async({page})=>{
+test('fixed 500m radius: no radius buttons or dashed circle; markers and list stay within 500m even if 1km was saved before',async({page})=>{
+  // An older saved setting (radius 1km) must not widen the fixed search range.
+  await page.addInitScript(h=>{localStorage.setItem('neighborhood-preview-memo-intro-v1','seen');if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[h],selectedId:h.id,saved:[],compare:[],notes:{},layers:['convenience'],facilityLayerVersion:1,radius:1000}));},house);
   await setup(page);await page.setViewportSize({width:1440,height:900});await page.goto('/explore');
-  const radius=page.getByRole('group',{name:'검색 반경'});await expect(radius.getByRole('button',{name:'500m'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('group',{name:'검색 반경'})).toHaveCount(0);await expect(page.locator('.map-radius-btn')).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);await expect(markers(page)).toHaveCount(2);// nearest 2 inside 500m: 150m, 420m
+  await expect(rows(page).filter({hasText:'먼 편의점'})).toHaveCount(0);
   await expect.poll(()=>page.locator('.address-map svg ellipse').evaluateAll(es=>es.some(e=>/stroke-dasharray/.test(e.getAttribute('style')??'')))).toBe(false);
+  await expect(page.getByRole('group',{name:'지도에 보일 종류'}).locator('.map-seg-btn')).toHaveText(['생활','교통','소음','치안']);
   await rows(page).filter({hasText:'중간 편의점'}).click();await expect(page.locator('.picked-place')).toContainText('중간 편의점');
-  await radius.getByRole('button',{name:'300m'}).click();await expect(rows(page)).toHaveCount(1);await expect(markers(page)).toHaveCount(1);
-  await expect(page.locator('.picked-place')).toHaveCount(0);// 420m place left the radius → selection cleared
-  await radius.getByRole('button',{name:'1km'}).click();await expect(rows(page)).toHaveCount(2);await expect(rows(page).filter({hasText:'먼 편의점'})).toHaveCount(0);// still max 2 per category
 });
 
 test('PC: marker ↔ 생활편의 list selection sync, station selection with bus badges',async({page})=>{
@@ -82,6 +89,8 @@ test('PC: marker ↔ 생활편의 list selection sync, station selection with bu
   await expect(page.getByRole('tab',{name:'교통',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.locator('.picked-place')).toContainText('검증 정류장');await expect(page.locator('.picked-place .bus-route-badge',{hasText:'470'})).toBeVisible();
   await expect(page.locator('.facility-result[data-station-id="seoul-bus-ui"]')).toHaveAttribute('aria-pressed','true');
+  const popup=page.getByRole('dialog',{name:'정류장 상세 정보'});await expect(popup.getByRole('button',{name:'상세 정보 열기'})).toHaveCount(0);
+  await expect(popup.locator('.facility-walking')).toBeVisible();await expect(popup.locator('.bus-route-badge',{hasText:'470'})).toBeVisible();expect(await tight(popup)).toBeLessThanOrEqual(1);
 });
 
 test('memo: hidden by default, PC side column opens/closes from the map button and saves; mobile opens as a bottom sheet',async({page})=>{

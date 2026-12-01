@@ -12,7 +12,8 @@ import {OdsayError} from '@/lib/odsay-data';
 import {RouteError} from '@/lib/kakao-route';
 type NearbyState={key:string;status:'loading'|'success'|'error';data?:TransitNearby;error?:string;code?:string};
 type RouteState={key:string;status:'loading'|'success'|'error';data?:TransitRoutes;error?:string;code?:string};
-const Context=createContext<{monthlyCalculation:SummaryRequest['monthlyCalculation'];setMonthlyCalculation:(value:SummaryRequest['monthlyCalculation'])=>void;nearby:NearbyState|null;stations:TransitStation[];allStations:TransitStation[];showBus:boolean;showSubway:boolean;setShowBus:(v:boolean)=>void;setShowSubway:(v:boolean)=>void;retryNearby:()=>void;focusStationId:string|null;focusStation:(id:string|null)=>void;routes:RouteState|null;queryRoutes:()=>void;canRoute:boolean}>(null!);
+type SelectedRoutes={outboundId:string|null;inboundId:string|null};
+const Context=createContext<{selectedRoutes:SelectedRoutes;selectRoutes:(value:Partial<SelectedRoutes>)=>void;monthlyCalculation:SummaryRequest['monthlyCalculation'];setMonthlyCalculation:(value:SummaryRequest['monthlyCalculation'])=>void;nearby:NearbyState|null;stations:TransitStation[];allStations:TransitStation[];showBus:boolean;showSubway:boolean;setShowBus:(v:boolean)=>void;setShowSubway:(v:boolean)=>void;retryNearby:()=>void;focusStationId:string|null;focusStation:(id:string|null)=>void;routes:RouteState|null;queryRoutes:()=>void;canRoute:boolean}>(null!);
 export function TransitProvider({children}:{children:ReactNode}){
   const {data,selected,ready}=useApp();const pathname=usePathname();const [nearbyState,setNearbyState]=useState<NearbyState|null>(null);const [attempt,setAttempt]=useState(0);const [showBus,setShowBus]=useState(true);const [showSubway,setShowSubway]=useState(true);
   const {selectedPlaceId,selectPlace}=useSelection();const focusStationId=selectedIdFor(selectedPlaceId,stationPrefix);
@@ -22,6 +23,10 @@ export function TransitProvider({children}:{children:ReactNode}){
   const origin=selected?.source==='kakao'?selected.coordinates:null;const destination=data.destinationLocation?.source==='kakao'?data.destinationLocation.coordinates:null;
   const originKey=origin?`${selected!.id}|${origin.lat}|${origin.lng}|${searchRadius}`:'';
   const routeKey=origin&&destination?`${selected!.id}|${origin.lat}|${origin.lng}|${data.destinationLocation!.id}|${destination.lat}|${destination.lng}`:'';
+  const [routeChoice,setRouteChoice]=useState<SelectedRoutes&{key:string}>({key:'',outboundId:null,inboundId:null});
+  const selectedRoutes=routeChoice.key===routeKey?routeChoice:{outboundId:null,inboundId:null};
+  const selectRoutes=useCallback((value:Partial<SelectedRoutes>)=>setRouteChoice(current=>({...current,...(current.key===routeKey?{}:{outboundId:null,inboundId:null}),...value,key:routeKey})),[routeKey]);
+  useEffect(()=>setMonthlyCalculation(undefined),[routeKey]);
   const active=isWorkspacePath(pathname);
   useEffect(()=>{
     if(!ready||!origin||!active)return;
@@ -44,6 +49,6 @@ export function TransitProvider({children}:{children:ReactNode}){
   // Bus/subway filters OFF or a reload hide the stop, so its selection is released.
   useEffect(()=>{if(focusStationId&&!allStations.some(s=>s.id===focusStationId))focusStation(null);},[focusStationId,allStations,focusStation]);
   const routes=routeKey&&routeState?.key===routeKey?routeState:null;
-  return <Context.Provider value={{monthlyCalculation:monthlyCalculation?.addressId===selected?.id&&monthlyCalculation?.destinationId===data.destinationLocation?.id?monthlyCalculation:undefined,setMonthlyCalculation,nearby,stations,allStations,showBus,showSubway,setShowBus,setShowSubway,retryNearby:()=>{if(origin)clearTransitNearby(origin,searchRadius);setAttempt(v=>v+1);},focusStationId,focusStation,routes,queryRoutes,canRoute:Boolean(routeKey)}}>{children}</Context.Provider>;
+  return <Context.Provider value={{selectedRoutes,selectRoutes,monthlyCalculation:monthlyCalculation?.addressId===selected?.id&&monthlyCalculation?.destinationId===data.destinationLocation?.id?monthlyCalculation:undefined,setMonthlyCalculation,nearby,stations,allStations,showBus,showSubway,setShowBus,setShowSubway,retryNearby:()=>{if(origin)clearTransitNearby(origin,searchRadius);setAttempt(v=>v+1);},focusStationId,focusStation,routes,queryRoutes,canRoute:Boolean(routeKey)}}>{children}</Context.Provider>;
 }
 export const useTransit=()=>useContext(Context);

@@ -2,7 +2,10 @@ import type {Coordinates} from './demo-data';
 import {straightLineDistance,type FacilityCategory} from './facilities';
 import {searchFacilities} from './facility-search.server';
 import {RouteError} from './kakao-route';
-import {kakaoDirection,kakaoWalking} from './kakao-route.server';
+import {transitDirection} from './transit-route.server';
+import {walkingRoute} from './walk-route.server';
+// 도보는 화면과 같은 캐시 우선(카카오 → 한도 초과 시 TMAP) 경로를 쓴다.
+const walkingLive=async(o:Coordinates,d:Coordinates)=>(await walkingRoute(o,d))!;// cacheOnly가 아니면 null을 돌려주지 않는다
 import {sortPaths} from './transit';
 import {anchorVerdict,zoneStatus,hasDistanceCondition,hasTimeCondition,type Anchor,type AnchorResult,type AnchorRole,type Check,type Conditions,type Zone,type ZoneResult} from './recommend';
 
@@ -92,7 +95,9 @@ const minutes=(seconds:number)=>Math.max(1,Math.ceil(seconds/60));
 let quotaBlockedUntil=0;const quotaPause=10*60*1000;
 /** Upper bound of Kakao route calls for one zone verification (5 points × facilities + destination). */
 export const zoneRouteBudget=45;
-type Budget={left:number};
+// 카카오 대중교통을 쓸 수 없을 때 ODsay 대체 조회는 동네(zone) 하나당 최대 3건만 허용한다(ODsay 일일 한도 보호).
+export const zoneOdsayBudget=3;
+type Budget={left:number;odsayLeft:number};
 class BudgetError extends Error{}
 async function routeCall<T>(budget:Budget,call:()=>Promise<T>):Promise<T>{
   if(Date.now()<quotaBlockedUntil)throw new RouteError('QUOTA',429,'카카오 경로 호출 한도 도달');
@@ -101,7 +106,7 @@ async function routeCall<T>(budget:Budget,call:()=>Promise<T>):Promise<T>{
 }
 function failure(error:unknown,check:Omit<Check,'status'|'minutes'|'meters'|'detail'>):Check{
   const quota=error instanceof RouteError&&error.code==='QUOTA';
-  return {...check,status:quota?'quota':'unknown',minutes:null,meters:null,detail:quota?'카카오 경로 호출 한도(429) 도달 · 확인 불가':error instanceof BudgetError?'호출량 보호를 위해 경로를 조회하지 않음 · 미확인':error instanceof RouteError?error.message:'경로를 확인하지 못했습니다.'};
+  return {...check,status:quota?'quota':'unknown',minutes:null,meters:null,detail:quota?'경로 호출 한도 도달(카카오·대체 경로) · 확인 불가':error instanceof BudgetError?'호출량 보호를 위해 경로를 조회하지 않음 · 미확인':error instanceof RouteError?error.message:'경로를 확인하지 못했습니다.'};
 }
 /** Facility walk time: nearest coordinates (straight line) are only candidates; the time is Kakao's walking route result. */
 async function facilityCheck(anchor:Anchor,category:FacilityCategory,limit:number,required:boolean,signal:AbortSignal,budget:Budget):Promise<Check>{
@@ -111,8 +116,8 @@ async function facilityCheck(anchor:Anchor,category:FacilityCategory,limit:numbe
   if(!found.places.length)return {...base,status:'none',minutes:null,meters:null,detail:`반경 ${radius}m 안에 카카오 검색 결과 없음`};
   let last:Check|null=null;
   for(const place of found.places.slice(0,2)){
-    try{const walk=await routeCall(budget,()=>kakaoWalking(anchor.coordinates,place.coordinates));
-      if(walk.status!=='ok'||walk.seconds===null){last={...base,target:place.name,status:'unknown',minutes:null,meters:null,detail:'카카오 도보 경로 없음 · 미확인'};continue;}
+    try{const walk=await routeCall(budget,()=>walkingLive(anchor.coordinates,place.coordinates));
+      if(walk.status!=='ok'||walk.seconds===null){last={...base,target:place.name,status:'unknown',minutes:null,meters:null,detail:'도보 경로 없음 · 미확인'};continue;}
       const m=minutes(walk.seconds);last={...base,target:place.name,status:m<=limit?'ok':'over',minutes:m,meters:walk.distanceMeters,detail:null};if(m<=limit)return last;
     }catch(error){const result=failure(error,{...base,target:place.name});if(result.status==='quota')return result;last=result;}
   }
@@ -126,16 +131,17 @@ function distanceCheck(anchor:Anchor,c:Conditions):Check{
 async function destinationCheck(anchor:Anchor,c:Conditions,budget:Budget):Promise<Check>{
   const base={key:'destination' as const,required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label};
   try{
-    if(c.mode==='walk'){const walk=await routeCall(budget,()=>kakaoWalking(anchor.coordinates,c.destination!.coordinates));if(walk.status!=='ok'||walk.seconds===null)return {...base,status:'unknown',minutes:null,meters:null,detail:'카카오 도보 경로 없음 · 미확인'};const m=minutes(walk.seconds);return {...base,status:m<=base.limit?'ok':'over',minutes:m,meters:walk.distanceMeters,detail:'카카오 도보 경로'};}
-    const direction=await routeCall(budget,()=>kakaoDirection(anchor.coordinates,c.destination!.coordinates)),best=sortPaths(direction.paths,'time')[0];
-    if(direction.status!=='ok'||!best||best.minutes===null)return {...base,status:'unknown',minutes:null,meters:null,detail:direction.message??'카카오 대중교통 경로 없음 · 미확인'};
+    if(c.mode==='walk'){const walk=await routeCall(budget,()=>walkingLive(anchor.coordinates,c.destination!.coordinates));if(walk.status!=='ok'||walk.seconds===null)return {...base,status:'unknown',minutes:null,meters:null,detail:'도보 경로 없음 · 미확인'};const m=minutes(walk.seconds);return {...base,status:m<=base.limit?'ok':'over',minutes:m,meters:walk.distanceMeters,detail:walk.provider==='tmap'?'TMAP 도보 경로':'카카오 도보 경로'};}
+    // 주요 장소 패널·AI와 같은 대중교통 조회(캐시 → 카카오 → 카카오 한도 초과·키 문제일 때만 ODsay)를 쓴다.
+    const {provider,direction}=await routeCall(budget,()=>transitDirection(anchor.coordinates,c.destination!.coordinates,{allowOdsay:()=>budget.odsayLeft-->0})),best=sortPaths(direction.paths,'time')[0],name=provider==='odsay'?'ODsay':'카카오';
+    if(direction.status!=='ok'||!best||best.minutes===null)return {...base,status:'unknown',minutes:null,meters:null,detail:direction.message??`${name} 대중교통 경로 없음 · 미확인`};
     const lines=best.legs.filter(l=>l.mode!=='walk').map(l=>l.lines[0]).filter(Boolean).join(' → ');
-    return {...base,status:best.minutes<=base.limit?'ok':'over',minutes:best.minutes,meters:null,detail:`카카오 대중교통 최단 경로${lines?' · '+lines:''}`};
+    return {...base,status:best.minutes<=base.limit?'ok':'over',minutes:best.minutes,meters:null,detail:`${name} 대중교통 최단 경로${lines?' · '+lines:''}`};
   }catch(error){return failure(error,base);}
 }
 /** Verifies one zone. Facilities first; destination transit is skipped for anchors already failing a required facility. */
 export async function verifyZone(zone:Zone,c:Conditions,signal:AbortSignal):Promise<ZoneResult>{
-  const budget:Budget={left:zoneRouteBudget};
+  const budget:Budget={left:zoneRouteBudget,odsayLeft:zoneOdsayBudget};
   const results:AnchorResult[]=await pool(zone.anchors,3,signal,async anchor=>{
     const checks:Check[]=[];
     if(hasDistanceCondition(c)){const d=distanceCheck(anchor,c);checks.push(d);

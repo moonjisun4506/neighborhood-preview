@@ -45,7 +45,7 @@ export async function setFacility(page:Page,label:string,on:boolean){
 }
 export async function setStation(page:Page,label:'버스정류장'|'지하철역',on:boolean){
   const group=page.getByRole('group',{name:'지도에 보일 종류'});
-  if(!await group.getByRole('button',{name:label,exact:true}).isVisible())await group.getByRole('button',{name:'전체',exact:true}).click();
+  if(!await group.getByRole('button',{name:label,exact:true}).isVisible())await group.getByRole('button',{name:'생활',exact:true}).click();
   const button=group.getByRole('button',{name:label,exact:true});
   if(await button.getAttribute('aria-pressed')!==String(on))await button.click();
   await expect(button).toHaveAttribute('aria-pressed',String(on));

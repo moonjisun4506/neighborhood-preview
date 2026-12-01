@@ -1,2 +1,4 @@
 # Preserve downloaded CSV bytes, encoding and checksum on every platform.
 data/noise/*.csv -text
+# Official Seoul safe-route SHP (OA-21695): keep original bytes.
+data/safe-routes/* -text

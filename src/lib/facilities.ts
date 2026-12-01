@@ -11,6 +11,8 @@ export type FacilityCategory = typeof facilityCategories[number][0];
 // my-area 방식: 넓게(2km) 찾아서 종류별로 가장 가까운 곳을 보여 준다.
 export const searchRadius=2000 as const;
 export const allowedRadii=[300,500,1000,2000] as const;
+// 지도·목록·정류장·안심귀갓길·AI가 함께 쓰는 고정 반경(반경 선택 버튼은 없앴다. 기존 기본값 500m 유지).
+export const mapRadius=500 as const;
 export const radiusLabel=(m:number)=>m>=1000?`${m/1000}km`:`${m}m`;
 export type FacilityPlace = {
   id:string;name:string;address:string;jibunAddress:string;coordinates:Coordinates;

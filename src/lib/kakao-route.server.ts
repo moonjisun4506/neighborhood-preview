@@ -1,20 +1,21 @@
 import type {Coordinates} from './demo-data';
 import {validCoordinates,type TransitDirection,type TransitRoutes} from './transit';
-import {RouteError,kakaoTransitDirection,kakaoWalk,routeTtl,type WalkingRoute} from './kakao-route';
+import {RouteError,kakaoFailure,kakaoTransitDirection,kakaoWalk,routeTtl,type WalkingRoute} from './kakao-route';
 // 카카오 경로는 요청할 때마다 실시간으로 부르고 DB·파일·로그에 저장하지 않는다.
 // 같은 요청이 동시에 들어오면 한 번만 부르도록 진행 중인 요청만 공유한다.
 const pending=new Map<string,Promise<unknown>>();
+// 호출 한도 초과 응답을 받으면 그 API는 잠시 카카오를 다시 부르지 않는다(한도를 더 소모하지 않도록).
+const quotaUntil=new Map<string,number>(),quotaPause=10*60*1000;
 async function call(path:'publictraffic'|'walk',start:Coordinates,end:Coordinates):Promise<unknown>{
   const key=process.env.KAKAO_REST_API_KEY?.trim();if(!key)throw new RouteError('CONFIG',503,'서버의 카카오 REST 키 설정이 필요합니다.');
+  if(Date.now()<(quotaUntil.get(path)??0))throw kakaoFailure(429,null);
   const id=JSON.stringify([path,start.lat,start.lng,end.lat,end.lng]);const existing=pending.get(id);if(existing)return existing;
   const task=(async()=>{
     const url=`https://dapi.kakao.com/v2/routing/${path}?`+new URLSearchParams({start_x:String(start.lng),start_y:String(start.lat),end_x:String(end.lng),end_y:String(end.lat)});
     let response:Response;
     try{response=await fetch(url,{headers:{Authorization:`KakaoAK ${key}`},cache:'no-store',signal:AbortSignal.timeout(10000)});}
     catch{throw new RouteError('NETWORK',502,'카카오 경로 연결이 지연되거나 실패했습니다. 잠시 후 다시 시도해 주세요.');}
-    if(response.status===429)throw new RouteError('QUOTA',429,'카카오 경로 호출 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.');
-    if(response.status===401||response.status===403)throw new RouteError('AUTH',503,'카카오 REST 키 또는 길찾기 API 사용 권한을 확인해 주세요.');
-    if(!response.ok)throw new RouteError('UPSTREAM',502,'카카오가 경로 요청을 처리하지 못했습니다.');
+    if(!response.ok){const failure=kakaoFailure(response.status,await response.json().catch(()=>null));if(failure.code==='QUOTA')quotaUntil.set(path,Date.now()+quotaPause);throw failure;}
     try{return await response.json();}catch{throw new RouteError('UPSTREAM',502,'카카오 경로 응답을 읽지 못했습니다.');}
   })().finally(()=>pending.delete(id));
   pending.set(id,task);return task;

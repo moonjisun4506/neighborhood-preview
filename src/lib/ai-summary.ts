@@ -5,9 +5,10 @@ export const summarySections={overview:'한 줄 생활환경 요약',facilities:
 export type SectionKey=keyof typeof summarySections|'accessibility'|'commute'|'safety'|'noise'|'easy';
 export const addressSummarySections={overview:'한눈에 보는 동네',facilities:'주변 생활 편의시설',accessibility:'지하철·버스 접근성',commute:'주요 장소 이동 및 월 교통비',safety:'주변 치안',noise:'주변 소음',checks:'계약 전 확인사항'} as const;
 export type AddressSectionKey=keyof typeof addressSummarySections;
-export type Evidence={id:string;section:SectionKey;text:string;source:string;expiresAt?:string};
-export type AiSummary={id:string;mode:'address'|'compare';style?:'concise'|'cards'|'friendly';wishes?:string[];addressIds:string[];generatedAt:string;model:string;expiresAt?:string;conditions:{radius:number;destination:string|null;days:number;roundTrip:boolean;month:string;type:string;min:number;max:number|null};sections:{key:SectionKey;title:string;items:{evidenceId:string;text:string;source:string}[]}[];evidence:Evidence[]};
-export type SummaryRequest={wishes?:Wishes;monthlyCalculation?:{addressId:string;destinationId:string;outboundId:string;inboundId:string;days:number};addresses:AddressRecord[];radius:number;destination:AddressRecord|null;days:number;roundTrip:boolean;month:string;type:string;min:number;max:number|null;transit:{addressId:string;nearby:TransitNearby|null;routes:TransitRoutes|null}[]};
+export type SummaryFact={kind:'walk';label:string;minutes:number;feature:'facility'|'bus'|'subway'}|{kind:'noise';label:string;level:'low'|'mid'|'high'}|{kind:'location';label:string};
+export type Evidence={id:string;section:SectionKey;text:string;source:string;expiresAt?:string;summaryFacts?:SummaryFact[]};
+export type AiSummary={id:string;mode:'address'|'compare';style?:'concise'|'cards'|'friendly'|'oneLine';wishes?:string[];addressIds:string[];generatedAt:string;model:string;expiresAt?:string;conditions:{radius:number;destination:string|null;days:number;roundTrip:boolean;month:string;type:string;min:number;max:number|null};sections:{key:SectionKey;title:string;items:{evidenceId:string;text:string;source:string}[]}[];evidence:Evidence[]};
+export type SummaryRequest={summaryStyle?:'oneLine';wishes?:Wishes;monthlyCalculation?:{addressId:string;destinationId:string;outboundId:string;inboundId:string;days:number};addresses:AddressRecord[];radius:number;destination:AddressRecord|null;days:number;roundTrip:boolean;month:string;type:string;min:number;max:number|null;transit:{addressId:string;nearby:TransitNearby|null;routes:TransitRoutes|null}[]};
 export function renderAddressPlan(plan:unknown,evidence:Evidence[]):AiSummary['sections']{
   if(!plan||typeof plan!=='object'||Array.isArray(plan))throw new Error('AI 카드 형식 확인 불가');
   return (Object.keys(addressSummarySections) as AddressSectionKey[]).map(key=>{

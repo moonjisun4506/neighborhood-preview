@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {kakaoTransitDirection,kakaoWalk,kakaoLink,routeFresh,RouteError} from '../src/lib/kakao-route';
+import {kakaoTransitDirection,kakaoWalk,kakaoLink,kakaoFailure,routeFresh,walkFresh,RouteError} from '../src/lib/kakao-route';
 // 카카오 응답 모양은 my-area에서 쓰는 필드(status, routes[].properties, steps[].properties, route.properties)만 사용한다.
 test('MOCK Kakao transit: fastest first, fare/transfer/lines kept, walking steps not shown as rides',()=>{
   const body={status:'OK',properties:{landingURL:'https://map.kakao.com/?map_type=TYPE_MAP&target=traffic'},routes:[
@@ -22,9 +22,15 @@ test('MOCK Kakao walk and link safety',()=>{
   const now=new Date().toISOString();
   expect(kakaoWalk({status:'OK',route:{properties:{totalDistance:230,totalTime:200}}},now)).toMatchObject({provider:'kakao',status:'ok',distanceMeters:230,seconds:200});
   expect(kakaoWalk({status:'TOO_FAR_AWAY'},now)).toMatchObject({status:'no_route',seconds:null});
-  expect(routeFresh(kakaoWalk({status:'OK',route:{properties:{totalDistance:1,totalTime:1}}},now))).toBe(true);
+  expect(walkFresh(kakaoWalk({status:'OK',route:{properties:{totalDistance:1,totalTime:1}}},now))).toBe(true);
   expect(routeFresh({expiresAt:new Date(Date.now()-1000).toISOString()})).toBe(false);
   expect(kakaoLink('javascript:alert(1)')).toBeNull();expect(kakaoLink('https://evil.example/kakao.com')).toBeNull();expect(kakaoLink('https://map.kakao.com/x')).toContain('map.kakao.com');
+});
+test('MOCK Kakao quota: HTTP 400 code -10 is reported as QUOTA, not a generic upstream error',()=>{
+  expect(kakaoFailure(400,{errorType:'BadRequest',message:'API limit has been exceeded.',code:-10,msg:'API limit has been exceeded.'})).toMatchObject({code:'QUOTA',status:429});
+  expect(kakaoFailure(429,null).code).toBe('QUOTA');
+  expect(kakaoFailure(401,{code:-401}).code).toBe('AUTH');
+  expect(kakaoFailure(400,{code:-2,msg:'invalid'}).code).toBe('UPSTREAM');
 });
 test('MOCK route API rejects cross-site requests and coordinates outside Korea',async({request,baseURL})=>{
   const origin=new URL(baseURL!).origin;

@@ -1551,7 +1551,6 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 /* 지도 창 */
 .s02 .map-box.address-map { position: relative; }
 .map-subs + .map-subs { margin-top: -2px; }
-.map-radius { padding: 2px 10px; }
 .notice-line summary { cursor: pointer; list-style: none; }
 .notice-line summary::-webkit-details-marker { display: none; }
 .notice-line p { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
@@ -1578,7 +1577,7 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .facility-popup .facility-popup-type { margin: 0 40px 0 0; }
 .facility-popup .facility-walking { margin-top: 5px; padding-top: 5px; }
 .facility-popup .facility-walking strong, .facility-popup .facility-walking small { margin-top: 0; }
-.facility-popup-details { margin-top: 6px; }
+.facility-popup > :last-child { margin-bottom: 0; }                 /* 내용에 맞춰 아래 여백 없이 끝나게 */
 .facility-popup small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 4px; }
 .facility-popup ul { margin: 4px 0; padding-left: 16px; list-style: disc; }
 .co-located-places { display: grid; gap: 4px; margin-top: 8px; }
@@ -1629,6 +1628,12 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .detail-body .facility-result { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; padding: 7px 10px; background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .detail-body .facility-result[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .detail-body .facility-result[aria-pressed="true"] .walking-label, .detail-body .facility-result[aria-pressed="true"] small { color: var(--line); }
+/* 교통 목록: 지도·목록의 공통 선택 상태를 밝은 배경과 진한 글씨로 표시한다. */
+.detail-body .transit-station-list .facility-result:hover { background: #f3f0e9; }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"] { background: #f7ecc4; color: #2a2a28; border-color: var(--pick); box-shadow: inset 4px 0 0 var(--pick); }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"]:hover { background: #f0e2ac; }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"] :is(strong,small,.walking-label) { color: #2a2a28; }
+.detail-body .transit-station-list .facility-result[aria-pressed="true"] .bus-route-badge { background: #fbf9f5; color: #2a2a28; box-shadow: inset 0 0 0 1px var(--bus); }
 .walking-label { flex: none; color: var(--muted); font-size: 12px; font-weight: 700; }
 .nearest-facility-group { margin-top: 8px; padding: 8px; border-radius: 12px; }
 .facility-results-heading { display: flex; justify-content: space-between; align-items: baseline; }
@@ -1859,6 +1864,161 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 /* 겹친 아이콘 묶음 (my-area 방식) */
 .map-pin.map-cluster { padding: 0; background: none; border: 0; }
 .map-pin.map-cluster .map-icon { width: 40px; height: 40px; }
+/* 치안: 주변 안전 인프라(경찰서·지구대·파출소) — 기존 지도 아이콘·목록 모양을 그대로 쓴다 */
+.safety-infra-marker .map-icon-text { font-size: 20px; line-height: 1; letter-spacing: 0; }
+.map-sub-legend { cursor: default; }
+.map-sub-legend .map-icon-text { font-size: 14px; line-height: 1; }
+.safety-infra { margin-bottom: 14px; }
+.safety-infra-summary { font-weight: 700; }
+.safety-infra-list small { display: block; color: var(--muted); font-size: 11.5px; }
+.safety-infra-missing { margin: 8px 0 4px; padding-left: 0; list-style: none; font-size: 12.5px; color: var(--muted); }
+.safety-infra-missing li + li { margin-top: 4px; }
+.safety-zone-meaning { font-size: 12.5px; }
+/* 치안: 서울시 안심귀갓길(초록 선) 목록·팝업 */
+.safe-route-toggle { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px; font-size: 13px; }
+.safe-route-group .walking-label[data-walking="straight"] { color: #0b6b35; }
+.safe-route-popup p { margin: 4px 0 0; font-size: 12.5px; }
+.map-sub-route[aria-pressed="true"] { border-color: #1f9d55; }
+/* 치안 지도 가독성: 경찰서(남색)·지구대·파출소(하늘색) 마커는 기존 흰 원형 아이콘보다 작게, 테두리 색으로 구분한다. */
+.address-map .safety-infra-marker .map-icon { width: 32px; height: 32px; border: 2.5px solid var(--safety-kind, #1e3a8a); box-shadow: 0 1px 4px rgba(0, 0, 0, .22); }
+.address-map .safety-infra-marker .map-icon-text { font-size: 16px; line-height: 1; letter-spacing: 0; }
+.safety-kind-police, .legend-police { --safety-kind: #1e3a8a; }
+.safety-kind-patrol, .legend-patrol { --safety-kind: #0284c7; }
+.map-sub-legend[data-safety-kind="police"] .map-sub-icon { box-shadow: 0 0 0 2px #1e3a8a; border-radius: 50%; }
+.map-sub-legend[data-safety-kind="patrol"] .map-sub-icon { box-shadow: 0 0 0 2px #0284c7; border-radius: 50%; }
+/* 범례: 오른쪽 위(확대·축소 버튼은 오른쪽 아래, 팝업·주의구간 범례는 왼쪽 위, 상태 표시는 왼쪽 아래) */
+.safety-symbol-legend { position: absolute; right: 10px; top: 10px; z-index: 4; display: grid; gap: 3px; padding: 5px 8px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 10px; font-size: 11px; font-weight: 700; line-height: 1.3; pointer-events: none; }
+.safety-symbol-legend span { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.safety-symbol-legend .legend-dot { display: grid; place-items: center; width: 18px; height: 18px; background: #fff; border: 2px solid var(--safety-kind); border-radius: 50%; font-size: 10px; font-style: normal; line-height: 1; }
+.safety-symbol-legend .legend-line { display: block; width: 18px; height: 0; border-top: 3px solid #5fbf85; border-radius: 2px; }
+@media (max-width: 759px) {
+  .safety-symbol-legend { font-size: 10.5px; padding: 4px 6px; }
+  .address-map:has(.facility-popup) .safety-symbol-legend { display: none; }   /* 좁은 화면: 팝업을 가리지 않게 잠시 숨김 */
+}
+.map-sub-route .map-sub-icon { box-shadow: 0 0 0 2px #1f9d55; border-radius: 50%; }
+/* 소음.zip: 주간·야간 값 옆 비교 배지(같은 분기·같은 지역 유형 측정지점 대비, 집의 소음 아님) */
+.noise-level { display: inline-block; margin-left: 4px; padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11px; font-style: normal; font-weight: 900; line-height: 1.5; vertical-align: middle; background: var(--surface); }
+.noise-level[data-level="high"] { background: #ffe1d6; }
+.noise-level[data-level="mid"] { background: #fff4c2; }
+.noise-level[data-level="low"] { background: #dff3e4; }
+.noise-explain { display: grid; gap: 4px; margin-top: 6px; }
+.noise-explain .noise-level-note { margin: 0; font-size: 12.5px; line-height: 1.6; }
+.noise-explain .noise-level-note[data-level="none"] b { color: var(--muted); }
+.noise-explain .noise-basis { color: var(--muted); font-size: 11.5px; }
+.noise-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 4px 0 0; font-size: 12px; }
+.noise-facts dt { font-weight: 800; white-space: nowrap; }
+.noise-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.noise-metric-grid > span { flex: 1 1 190px; min-width: 0; }
+.noise-metric-grid .noise-level-note, .noise-popup .noise-level-note { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; }
+.noise-level-note[data-level="none"] { color: var(--muted); }
+.noise-factor-summary ul { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 5px; }
+.noise-factor-summary li { display: grid; gap: 1px; font-size: 12px; line-height: 1.5; }
+.noise-overview .noise-easy-note { margin: 6px 0; font-size: 12px; }
+.noise-all-details > summary { cursor: pointer; font-weight: 800; margin-top: 8px; }
+.one-line-panel { padding: 2px; font-size: 13px; }
+.one-line-sentence { margin: 2px 0 8px; line-height: 1.65; overflow-wrap: anywhere; }
+.one-line-content details { font-size: 11px; margin: 6px 0; }
+.one-line-content details small { display: block; color: var(--muted); }
+.one-line-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.one-line-actions .ui-button { min-height: 30px; font-size: 11px; padding: 3px 8px; }
+.chat-recommend-start { display: grid; gap: 4px; width: 100%; margin: 8px 0; text-align: left; white-space: normal; }
+.chat-recommend-start span { font-size: 12px; font-weight: 400; }
+
+/* Shared, compact disclosures for source and measurement metadata. */
+.ui-details{font-size:12px;line-height:1.5;margin-block:8px}
+.ui-details>summary{cursor:pointer}
+.ui-details p{margin-block:6px}
+
+/* The AI column now contains only the shared chat. */
+.col-ai>.chat-dock{margin-bottom:0}
+
+@media(max-width:1099px){#content .col-ai.ai-open .chat-dock{flex:1;min-height:0;height:auto}}
+
+/* Compact chatbot starters, retaining the existing outlined style. */
+.chat-dock .chat-suggestions{gap:8px;margin-bottom:10px}
+.chat-dock .chat-suggestions button{max-width:100%;white-space:normal;text-align:left;line-height:1.45;padding:7px 10px}
+.chat-dock .chat-recommend-start{gap:3px;margin:0 0 10px;padding:9px 11px;min-height:0;line-height:1.45}
+.chat-dock .chat-recommend-start strong{font-size:12px}
+.chat-dock .chat-recommend-start span{font-size:11px;line-height:1.45}
+
+/* Matching map actions fit both narrow maps and desktop columns. */
+.map-home-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;margin-top:8px}
+.map-home-actions>.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:36px;padding:6px 9px;border:1.5px solid var(--ink);box-shadow:none;font-size:12px;line-height:1.4;white-space:normal}
+.map-home-actions>.btn>span:first-child{flex:none;font-size:16px;line-height:1}
+.map-home-actions>.btn>span:last-child{min-width:0;overflow-wrap:anywhere}
+.map-home-actions+.notice-line{margin:10px 2px 0;line-height:1.5}
+.chat-dock .chat-recommend-start{margin-bottom:10px}
+/* 저장됨·비교함에 담김: 눌린 상태를 진하게 표시(지도 탭의 선택 표시와 같은 방식) */
+.map-home-actions>.btn[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.map-home-actions>.btn[aria-pressed="true"]:hover{filter:brightness(1.15)}
+
+/* AI 챗봇·동네 추천 공통 하단 입력창: 대화만 스크롤되고 입력창은 맨 아래에 고정(모드 전환 시 위치 그대로). */
+.chat-dock>.chat-log,.chat-dock>.chat-recommend{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.chat-dock>.chat-input,.chat-dock>.chat-foot{flex:none}
+@media(max-width:1099px){
+  /* 모바일 키보드가 열리면 패널 아래쪽을 키보드 높이만큼 올려 입력창이 가려지지 않게 한다. */
+  #content .page3>.col-ai.ai-open{bottom:calc(8px + var(--kb-inset,0px));overflow:hidden}
+  .chat-dock .chat-input textarea{font-size:16px}
+}
+.noise-overview .noise-point-meta { margin: 6px 0 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.noise-factor-summary h4 small, .noise-factor-missing { color: var(--muted); font-weight: 400; }
+.noise-factor-missing { margin: 4px 0; font-size: 12px; line-height: 1.5; }
+/* Concise info: one-line captions, shared spacing; long source/limit notes live in ⓘ 상세 정보. */
+.safety-display-status:empty { display: none; }
+.safety-panel .safety-zone-meaning, .safety-panel .safety-zone-range { margin: 4px 0; font-size: 12.5px; line-height: 1.6; }
+.facility-popup .facility-popup-line, .facility-popup .facility-popup-basis { display: block; font-size: 11.5px; color: var(--muted); }
+.nearby-details p, .safety-zone-details p { margin: 4px 0; font-size: 12px; line-height: 1.6; }
+.nearby-details .bus-routes-note { display: block; margin: 4px 0; font-size: 12px; color: inherit; }
+/* 주요장소.zip: compact place card → route card → monthly cost */
+.detail-body .registered-destination { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; padding: 8px 10px; }
+.registered-destination .registered-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.registered-destination .registered-type { padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11px; font-weight: 800; }
+.registered-destination .registered-address { grid-column: 1; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.registered-destination .registered-actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+.detail-body .registered-destination .registered-actions button { text-decoration: underline; font-size: 12px; white-space: nowrap; }
+.journey-panel .route-card { display: grid; gap: 6px; }
+.journey-panel .route-card h3 { margin: 0; }
+.journey-panel .route-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+.journey-panel .route-sum select { max-width: 100%; min-width: 0; font-size: 13px; }
+.journey-panel .route-legs-line { flex-basis: 100%; font-size: 12.5px; overflow-wrap: anywhere; }
+.journey-panel .return-route > summary { cursor: pointer; font-size: 13px; }
+.journey-panel .route-card details .direction-paths > h4 { display: none; }
+.journey-panel .monthly-cost { display: grid; gap: 2px; margin-top: 8px; }
+.journey-panel .monthly-cost strong { margin-top: 0; }
+.journey-panel .monthly-cost small { font-size: 12px; overflow-wrap: anywhere; }
+.journey-panel .monthly-settings { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 4px; font-size: 12px; }
+.journey-panel .monthly-settings input[type="number"] { width: 64px; margin-left: 4px; }
+.journey-panel .monthly-settings-toggle { justify-self: start; font-size: 12px; text-decoration: underline; }
+@media (max-width: 1099px) { .detail-body .journey-panel { padding-bottom: 110px; } }
+/* 집 비교.zip: compact matrix, sticky item column, key numbers first */
+.comparison-matrix th, .comparison-matrix td { padding: 8px 10px; vertical-align: top; }
+.comparison-matrix td p, .comparison-matrix td small { margin: 2px 0; line-height: 1.5; }
+.comparison-matrix tbody th, .comparison-matrix thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.comparison-matrix thead th .ui-button, .comparison-matrix thead th button { display: block; margin-top: 4px; font-size: 12px; }
+.comparison-matrix .cmp-house { display: inline-block; padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 11px; font-weight: 900; }
+.comparison-matrix .cmp-key { display: block; font-size: 15px; font-weight: 900; }
+.comparison-matrix small { display: block; font-size: 11.5px; color: var(--muted); }
+.cmp-facilities p { font-size: 12.5px; }
+.cmp-facilities .cmp-place { display: inline; }
+.cmp-facilities .cmp-more .cmp-place { display: block; }
+.cmp-walk-btn { margin-left: 6px; font-size: 11.5px; text-decoration: underline; }
+.cmp-more > summary { cursor: pointer; font-size: 12px; font-weight: 800; }
+.cmp-more p, .cmp-more div { font-size: 12px; margin: 2px 0; }
+/* 비교 주소 카드: X 버튼을 카드 안 오른쪽 중앙에, 긴 주소는 말줄임 */
+.candidate-pills > div { position: relative; flex: 1 1 200px; min-width: 0; max-width: 100%; gap: 10px; padding: 6px 8px 6px 14px; }
+.candidate-pills .candidate-text { flex: 1; min-width: 0; display: grid; }
+.candidate-pills .candidate-text strong, .candidate-pills .candidate-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.candidate-pills > div > button[aria-label] { position: static; flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+/* 동네 찾기 모드: 일반 챗봇으로 돌아가는 버튼(닫기와 구분, 항상 표시) */
+.chat-dock .chat-back { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: auto; padding: 0; background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 50%; font-size: 18px; font-weight: 900; line-height: 1; cursor: pointer; }
+.chat-dock .chat-back + .chat-close { margin-left: 6px; }
+/* 집 비교: 카테고리명만 굵게 */
+.comparison-matrix .cmp-cat { font-weight: 900; margin-right: 4px; white-space: nowrap; }
+/* AI 집 비교 요약: 짧은 항목 카드 */
+.cmp-summary h3 { margin: 10px 0 2px; font-size: 13px; font-weight: 900; }
+.cmp-summary p, .cmp-summary li { margin: 2px 0; font-size: 13px; line-height: 1.6; }
+.cmp-summary ul { margin: 2px 0; padding-left: 18px; }
+.cmp-summary .cmp-summary-conclusion { font-weight: 700; }
 
 /* 주요 장소까지 도보 (카카오 도보 경로) */
 .journey-walk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0; padding: 8px 10px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 10px; }

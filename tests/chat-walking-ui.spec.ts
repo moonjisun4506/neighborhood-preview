@@ -1,0 +1,27 @@
+import {test,expect} from '@playwright/test';
+import {openDetail,closeDetail} from './helpers/zip-ui';
+for(const width of [1440,390])test(`MOCK chat walking shares cache and selects the existing facility on the map at ${width}px`,async({page})=>{
+  const home={id:'chat-walk-home',label:'집',address:'검증 주소',source:'kakao',coordinates:{lat:37.55,lng:126.91}};
+  await page.setViewportSize({width,height:1000});
+  await page.addInitScript(home=>localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[home],selectedId:home.id,layers:['convenience','cafe'],facilityLayerVersion:1,radius:500})),home);
+  await page.route('https://**/*',r=>r.abort());
+  await page.route('**/api/**',r=>r.fulfill({status:503,json:{error:'MOCK off'}}));
+  await page.route('**/api/facilities?**',r=>{const category=new URL(r.request().url()).searchParams.get('category');return r.fulfill({json:{source:'kakao',origin:home.coordinates,radius:2000,category,places:[{id:category+'-1',name:category==='cafe'?'검증 카페':'검증 편의점',category,address:'검증 주소',coordinates:{lat:37.55+(category==='cafe'?.002:.001),lng:126.91},distanceMeters:200}]}});});
+  await page.route('**/api/transit/nearby?**',r=>r.fulfill({json:{stations:[],origin:home.coordinates,radius:2000}}));
+  await page.route('**/api/routes/walk/cached',r=>r.fulfill({json:{results:r.request().postDataJSON().destinations.map(()=>null)}}));
+  const calls:number[]=[];
+  await page.route('**/api/routes/walk',r=>{calls.push(r.request().postDataJSON().destination.lat);return r.fulfill({json:{provider:'tmap',status:'ok',seconds:240,distanceMeters:260,fetchedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString()}});});
+  let chatCalls=0;await page.route('**/api/ai/chat',r=>{chatCalls++;const route={provider:'tmap',status:'ok',seconds:240,distanceMeters:260,fetchedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString()},destination={lat:37.552,lng:126.91};return r.fulfill({json:{reply:'검증 카페\n🚶 도보 4분 · 260m\n실제 길찾기 경로 기준이에요.',sources:[{id:'walk-cafe-1',text:'검증 카페 도보 4분 · 260m',source:'카카오 장소 검색 · TMAP 확인된 도보 경로'}],places:[{id:'cafe-1',name:'검증 카페',category:'cafe',coordinates:destination}],walkingRoutes:[{destination,route}],addressId:home.id}});});
+  await page.goto('/');await expect(page.locator('.map-sub[data-category="cafe"]')).toBeVisible();
+  await openDetail(page,'생활편의');await expect(page.locator('.facility-result[data-place-id="cafe-1"]')).toBeVisible();await closeDetail(page);
+  const fab=page.getByRole('button',{name:'AI 챗봇 열기'});if(await fab.isVisible())await fab.click();
+  await page.getByLabel('AI 챗봇 질문 입력').fill('근처 카페까지 걸어서 몇 분이야?');await page.getByRole('button',{name:'질문 보내기'}).click();
+  await expect(page.locator('.chat-assistant').last()).toContainText('🚶 도보 4분 · 260m');expect(calls.filter(lat=>lat===37.552)).toHaveLength(0);await expect(page.locator('.chat-assistant').last().locator('.chat-sources summary')).toHaveText('근거 1개');
+  await page.getByLabel('AI 챗봇 질문 입력').fill('가장 가까운 카페 어디야?');await page.getByRole('button',{name:'질문 보내기'}).click();
+  await expect(page.locator('.chat-assistant')).toHaveCount(2);expect(calls.filter(lat=>lat===37.552)).toHaveLength(0);expect(chatCalls).toBe(2);
+  await page.locator('.chat-assistant').last().getByRole('button',{name:'검증 카페 · 지도에서 보기'}).click();
+  await expect(page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'생활',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 4분 · 260m');
+  if(width>=1100)await expect(page.locator('.facility-result[data-place-id="cafe-1"]')).toHaveAttribute('aria-pressed','true');
+  expect(calls.filter(lat=>lat===37.552)).toHaveLength(0);
+});

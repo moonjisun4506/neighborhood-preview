@@ -42,7 +42,10 @@ for(const width of [1440,390,320])test(`memo introduction and address-specific e
   await page.reload();await expect(intro).toBeHidden();await page.getByRole('button',{name:'📝 메모',exact:true}).click();await expect(input).toHaveValue('수정한 메모 B');
   await memo.getByRole('button',{name:'메모장 닫기'}).click();
   if(width<1100)await page.getByRole('button',{name:'AI 챗봇 열기'}).click();
-  await page.locator('#ai-summary-card .ai-fold-head').click();await expect(page.locator('#ai-summary-card').getByRole('button',{name:'AI 요약하기'})).toBeVisible();
+  // AI 요약 is now part of the chatbot: after the memo closes, the chat and its starters stay usable (no separate summary card).
+  const chat=page.getByRole('complementary',{name:'AI 동네 챗봇'});await expect(chat).toBeVisible();await expect(page.locator('#ai-summary-card')).toHaveCount(0);
+  // These fixture houses are manual records without coordinates: starters are shown but disabled (no answer for an unconfirmed address); the recommendation card still works.
+  await expect(chat.locator('.chat-suggestions button')).toHaveCount(3);for(const b of await chat.locator('.chat-suggestions button').all())await expect(b).toBeDisabled();await expect(chat.locator('.chat-recommend-start')).toBeEnabled();
 });
 
 test('reuses the existing memo introduction dismissal record',async({page})=>{
