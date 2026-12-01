@@ -6,15 +6,22 @@ import {nearbyStations} from './nearby-stations.server';
 import {walkingRoute} from './walk-route.server';
 import type {TransitStation} from './transit';
 import {AiError} from './ai.server';
+import {safetyInfra} from './safety-infra.server';
+import type {ChatSafetyPlace} from './chat-walking';
 
 // Cache only the official search candidates, never a completed answer or a "walking unknown" fact.
-const candidates=new Map<string,{until:number;task:Promise<{facilities:FacilityPlace[];stations:TransitStation[]}>}>();
+const candidates=new Map<string,{until:number;task:Promise<{facilities:FacilityPlace[];stations:TransitStation[];safety?:ChatSafetyPlace[]}>}>();
 export async function walkingChatContext(input:SummaryRequest,question:string,signal?:AbortSignal){
   const intent=walkingIntent(question);if(!intent)return null;
   const origin=input.addresses[0].coordinates!,key=JSON.stringify([origin,input.radius,intent.type]);
   let hit=candidates.get(key);
   if(!hit||hit.until<=Date.now()){
     const task=(async()=>{
+      // 경찰서·지구대·파출소: 치안 탭과 같은 조회(서버 캐시 1시간)에서 후보를 고른다.
+      if(intent.type==='police'||intent.type==='patrol'){
+        const infra=await safetyInfra(origin);if(infra.status!=='ok')throw new AiError(infra.message??'경찰시설 위치를 확인하지 못했습니다.',503);
+        return {facilities:[],stations:[],safety:infra.places};
+      }
       if(intent.type==='bus'||intent.type==='subway'){
         const nearby=await nearbyStations(origin,input.radius),status=nearby.sources?.[intent.type];
         if(status&&!['ok','empty','partial'].includes(status.status))throw new AiError(status.message,503);
@@ -30,9 +37,11 @@ export async function walkingChatContext(input:SummaryRequest,question:string,si
   }
   const places=await hit.task;signal?.throwIfAborted();
   // Exactly the same cache, pending-request sharing, limits and Kakao → TMAP fallback as /api/routes/walk.
-  const result=await answerWalkingQuestion(question,origin,places.facilities,places.stations,destination=>walkingRoute(origin,destination),signal);
+  const result=await answerWalkingQuestion(question,origin,places.facilities,places.stations,destination=>walkingRoute(origin,destination),signal,places.safety);
   if(!result)return null;
-  const evidence:Evidence[]=result.sources.map(s=>({...s,section:intent.type==='bus'||intent.type==='subway'?'transit':'facilities'}));
+  const safety=intent.type==='police'||intent.type==='patrol';
+  const evidence:Evidence[]=result.sources.map(s=>({...s,section:intent.type==='bus'||intent.type==='subway'?'transit':safety?'safety':'facilities'}));
+  if(safety&&evidence.length)evidence.push({id:'walk-safety-note',section:'safety',text:'경찰시설까지의 도보 시간은 시설 접근성 정보일 뿐이며 지역의 안전도나 범죄 위험을 뜻하지 않습니다.',source:'치안시설 안내'});
   if(!evidence.length)evidence.push({id:'walk-empty',section:'facilities',text:result.reply,source:'카카오·공식 정류장 조회 결과'});
   return {...result,evidence,byWalk:intent.byWalk};
 }

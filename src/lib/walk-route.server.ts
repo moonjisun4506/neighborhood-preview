@@ -22,6 +22,8 @@ const nextKstMidnight=()=>Date.parse(kstDay()+'T00:00:00+09:00')+24*3600_000;
 async function safe<T>(sql:Sql|null,run:(sql:Sql)=>Promise<T>,fallback:T):Promise<T>{if(!sql)return fallback;try{return await run(sql);}catch{return fallback;}}
 const memory=new Map<string,WalkingRoute>(),blockedUntil=new Map<Provider,number>(),used=new Map<string,number>();
 const pending=new Map<string,Promise<WalkingRoute|null>>();
+// 개발 환경에서만 캐시 적중·미적중을 남긴다(좌표·주소·키는 남기지 않는다).
+const devLog=(event:'hit'|'miss'|'shared'|'live')=>{if(process.env.NODE_ENV==='development')console.debug('[walk-cache] '+event);};
 
 async function readCache(sql:Sql|null,ids:string[]):Promise<Map<string,WalkingRoute>>{
   const found=new Map<string,WalkingRoute>();
@@ -78,8 +80,8 @@ async function live(sql:Sql|null,start:Coordinates,end:Coordinates):Promise<Walk
 /** Cache-first walking route. With cacheOnly, never calls an external API and returns null on a miss. */
 export async function walkingRoute(origin:Coordinates,destination:Coordinates,options:{cacheOnly?:boolean}={}):Promise<WalkingRoute|null>{
   const id=cacheId(origin,destination),sql=sqlClient();
-  const hit=(await readCache(sql,[id])).get(id);if(hit||options.cacheOnly)return hit??null;
-  const existing=pending.get(id);if(existing)return existing;
+  const hit=(await readCache(sql,[id])).get(id);devLog(hit?'hit':'miss');if(hit||options.cacheOnly)return hit??null;
+  const existing=pending.get(id);if(existing){devLog('shared');return existing;}
   const task=(async()=>{
     const token=randomUUID();
     // 다른 서버 인스턴스가 같은 경로를 조회 중이면 잠시 기다렸다가 그 결과(캐시)를 쓴다.
@@ -91,7 +93,7 @@ export async function walkingRoute(origin:Coordinates,destination:Coordinates,op
     }
     try{
       const again=(await readCache(sql,[id])).get(id);if(again)return again;
-      const value=await live(sql,origin,destination);await writeCache(sql,id,value);return value;
+      devLog('live');const value=await live(sql,origin,destination);await writeCache(sql,id,value);return value;
     }finally{await safe(sql,s=>s`DELETE FROM np_tmap_locks WHERE id=${id} AND token=${token}`,undefined);}
   })().finally(()=>pending.delete(id));
   pending.set(id,task);return task;

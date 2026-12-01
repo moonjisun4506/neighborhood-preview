@@ -1,6 +1,6 @@
 'use client';
 import {RouteError} from '@/lib/kakao-route';
-import {useEffect,useReducer,useState,type ReactNode} from 'react';
+import {useEffect,useReducer,useRef,useState,type ReactNode,type RefObject} from 'react';
 import {useApp} from './app-provider';
 import type {Coordinates} from '@/lib/demo-data';
 import {fetchWalking,peekWalking,subscribeRoutes,walkingStatus,type WalkingStatus} from '@/lib/route-client';
@@ -34,19 +34,45 @@ export function useWalkingData(visible:Coordinates[],auto:Coordinates[]=[]){
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[origin?.lat,origin?.lng,signature]);
 }
+/** 자동 조회 대상인지: 아직 한 번도 확인하지 않은 경로만(캐시 적중·조회 중·실패·한도 초과는 다시 부르지 않는다). */
+export const shouldAutoWalk=(status:WalkingStatus)=>status.state==='idle';
+/** 치안 탭: 켜 둔 종류(경찰서 / 지구대·파출소)에서 가까운 2곳만 자동 조회 대상. */
+export function safetyAutoWalkIds(places:{id:string;kind:string;distanceMeters:number}[],enabledKinds:readonly string[],perKind=2){
+  return new Set(enabledKinds.flatMap(kind=>places.filter(p=>p.kind===kind).sort((a,b)=>a.distanceMeters-b.distanceMeters).slice(0,perKind).map(p=>p.id)));
+}
+/**
+ * 화면에 보이는 카드만 도보 경로를 자동 조회한다(스크롤로 새로 보이는 카드 포함).
+ * 탭 캐시 → 서버 캐시(/api/routes/walk가 먼저 확인) → 카카오 → TMAP 순서이고, 같은 경로는 한 번만, 동시에는 2건까지(route-client).
+ * 출발지(선택한 집)가 바뀌면 관찰을 새로 시작하고, 결과는 출발지·목적지 좌표별로 따로 저장되어 이전 집 결과가 섞이지 않는다.
+ */
+export function useAutoWalk(ref:RefObject<Element|null>,destination:Coordinates,enabled=true){
+  const origin=useOrigin();
+  useEffect(()=>{
+    const element=ref.current;if(!enabled||!origin||!element||typeof IntersectionObserver==='undefined')return;
+    const observer=new IntersectionObserver(entries=>{
+      if(!entries.some(entry=>entry.isIntersecting))return;observer.disconnect();
+      if(shouldAutoWalk(walkingStatus(origin,destination)))fetchWalking(origin,destination).catch(()=>{});
+    },{rootMargin:'0px 0px 80px 0px'});
+    observer.observe(element);return()=>observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[enabled,origin?.lat,origin?.lng,destination.lat,destination.lng]);
+}
+const meterText=(m:number)=>m>=1000?(m/1000).toFixed(1)+'km':Math.round(m)+'m';
 /** One short label for every place that shows walking time (map icon, tiles, 생활편의 list): only cached/verified routes become minutes. */
 export function walkShortText(status:WalkingStatus){return status.state==='ok'?`도보 ${minutes(status.route.seconds)}분`:status.state==='loading'?'도보 확인 중':status.state==='unavailable'?'도보 확인 불가':'선택 시 확인';}
 const unavailableText=(status:WalkingStatus)=>'도보 확인 불가'+(status.state==='unavailable'&&status.reason?` · ${status.reason}`:'');
 /** 실제 도보 시간만 보여 준다. 직선거리를 시간으로 바꾸지 않는다. */
-export function WalkTime({destination,compact=false,stacked=false}:{destination:Coordinates;compact?:boolean;stacked?:boolean}){
-  const status=useWalkingStatus(destination);
-  if(status.state==='ok')return <span className="walk-time" data-walking="ok">도보 {minutes(status.route.seconds)}분{compact?'':<small>{stacked?'걷는 길 ':' · '}{Math.round(status.route.distanceMeters).toLocaleString('ko-KR')}m</small>}</span>;
-  return <span className="walk-time walk-pending" data-walking={status.state}>{walkShortText(status)}</span>;
+export function WalkTime({destination,compact=false,stacked=false,auto=false,straight}:{destination:Coordinates;compact?:boolean;stacked?:boolean;auto?:boolean;straight?:number}){
+  const status=useWalkingStatus(destination);const ref=useRef<HTMLSpanElement>(null);useAutoWalk(ref,destination,auto);
+  // 결과 없음·실패면 확인된 직선거리로 표시한다(시간으로 바꾸지 않음).
+  if(status.state==='unavailable'&&straight!==undefined)return <span ref={ref} className="walk-time walk-pending" data-walking="straight">직선 {meterText(straight)}</span>;
+  if(status.state==='ok')return <span ref={ref} className="walk-time" data-walking="ok">도보 {minutes(status.route.seconds)}분{compact?'':<small>{stacked?'걷는 길 ':' · '}{Math.round(status.route.distanceMeters).toLocaleString('ko-KR')}m</small>}</span>;
+  return <span ref={ref} className="walk-time walk-pending" data-walking={status.state}>{walkShortText(status)}</span>;
 }
 /** List label: actual walking time and distance only; straight-line distance is never converted. */
-export function WalkingLabel({destination}:{destination:Coordinates}){
-  const status=useWalkingStatus(destination);
-  return <span className="walking-label" data-walking={status.state}>{walkShortText(status)}{status.state==='ok'?` · ${Math.round(status.route.distanceMeters)}m`:''}</span>;
+export function WalkingLabel({destination,auto=false}:{destination:Coordinates;auto?:boolean}){
+  const status=useWalkingStatus(destination);const ref=useRef<HTMLSpanElement>(null);useAutoWalk(ref,destination,auto);
+  return <span ref={ref} className="walking-label" data-walking={status.state}>{walkShortText(status)}{status.state==='ok'?` · ${Math.round(status.route.distanceMeters)}m`:''}</span>;
 }
 /** Desktop side panel only: bring a selected row into view without moving the page on mobile. */
 export function revealInPanel(element:HTMLElement|null){

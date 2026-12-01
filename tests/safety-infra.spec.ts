@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {openDetail} from './helpers/zip-ui';
+import {closeDetail,openDetail} from './helpers/zip-ui';
 import {classifyPolice,safetyInfraSummary,type SafetyInfraResult} from '../src/lib/safety-infra';
 import {policePlaces} from '../src/lib/safety-infra.server';
 // MOCK only: every /api request is fulfilled here; no real Kakao/TMAP/생활안전지도 call.
@@ -42,18 +42,54 @@ for(const width of [1440,390])test(`MOCK 치안 tab: safety infrastructure list 
   const row=panel.locator('.facility-result[data-infra-id="patrol-1"]');await expect(row).toContainText('검증지구대');await expect(row).toContainText('직선 334m');// name and straight-line distance in the row
   await expect(panel.locator('[data-safety-kind="patrol"] h4')).toContainText('지구대·파출소');await expect(panel.locator('[data-safety-kind="patrol"]').locator('[data-infra-id="patrol-1"]')).toHaveCount(1);// type = its group
   await expect(panel.locator('.ui-details').first()).toContainText('카카오 장소 검색');// source kept in ⓘ 상세 정보
-  await expect(row.locator('.walking-label')).toHaveText('선택 시 확인');
+  await expect(row.locator('.walking-label')).toHaveText('도보 6분 · 410m');// both kinds ON by default: the on-screen nearest places are walked automatically
   // Crime-zone overlay: off by default, only shown when '주의구간 보기' is turned on.
   await expect(page.locator('.safety-overlay')).toHaveCount(0);await expect(page.locator('.safety-infra-marker')).toHaveCount(2);
   await expect(page.getByRole('region',{name:'주변 치안 정보'})).toContainText('실제 사건 위치나 이 집의 위험 등급이 아닌 공식 참고 지도입니다.');
-  expect(walks).toHaveLength(0);// nothing is walked automatically for safety facilities
+  await expect.poll(()=>walks.length).toBe(2);expect(new Set(walks.map(w=>JSON.stringify(w))).size).toBe(2);// patrol-1 and police-1, each exactly once
   await row.click();await expect(row).toHaveAttribute('aria-pressed','true');
   if(width<1100)await page.getByRole('button',{name:'닫고 메인으로'}).click();
   const marker=page.locator('.safety-infra-marker[data-infra-id="patrol-1"]');await expect(marker).toHaveClass(/is-selected/);
-  const popup=page.getByRole('dialog',{name:'시설 상세 정보'});await expect(popup).toContainText('검증지구대');await expect(popup.locator('.facility-popup-type')).toHaveText('지구대·파출소');await expect(popup).toContainText('도보 6분 · 410m');expect(walks).toHaveLength(1);
-  await page.locator('.safety-infra-marker[data-infra-id="police-1"]').dispatchEvent('click');await expect(popup).toContainText('검증경찰서');await expect(page.locator('.safety-infra-marker[data-infra-id="patrol-1"]')).not.toHaveClass(/is-selected/);
+  const popup=page.getByRole('dialog',{name:'시설 상세 정보'});await expect(popup).toContainText('검증지구대');await expect(popup.locator('.facility-popup-type')).toHaveText('지구대·파출소');await expect(popup).toContainText('도보 6분 · 410m');expect(walks).toHaveLength(2);// already walked: selection reuses the cached route
+  await page.locator('.safety-infra-marker[data-infra-id="police-1"]').dispatchEvent('click');await expect(popup).toContainText('검증경찰서');await expect(popup).toContainText('도보 6분 · 410m');expect(walks).toHaveLength(2);await expect(page.locator('.safety-infra-marker[data-infra-id="patrol-1"]')).not.toHaveClass(/is-selected/);
   if(width>=1100)await expect(panel.locator('.facility-result[data-infra-id="police-1"]')).toHaveAttribute('aria-pressed','true');// map → list sync (PC)
   const toggle=page.getByRole('group',{name:'치안 지도 표시'}).getByRole('button',{name:'주의구간 보기'});await expect(toggle).toHaveAttribute('aria-pressed','false');
   await toggle.click();await expect(page.locator('.safety-overlay')).toHaveCount(1);await expect.poll(()=>page.locator('.address-map svg ellipse').evaluateAll(es=>es.some(e=>/stroke-dasharray/.test(e.getAttribute('style')??'')))).toBe(false);// no dashed radius circleawait toggle.click();await expect(page.locator('.safety-overlay')).toHaveCount(0);
   expect(infraCalls).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test('MOCK 치안 auto walking: only kinds toggled ON, nearest 2 each, only while the list is on screen, cached reuse, failures never become minutes',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const home={id:'safety-walk-home',label:'집',address:'집',source:'kakao',coordinates:origin},at=(d:{lat:number;lng:number})=>`${d.lat.toFixed(6)},${d.lng.toFixed(6)}`;
+  const place=(id:string,name:string,kind:'police'|'patrol',m:number,sign=1)=>({id,name,kind,address:'검증 주소',coordinates:{lat:origin.lat+sign*m/111195,lng:origin.lng},distanceMeters:m});
+  const police=[place('police-1','검증경찰서1','police',300),place('police-2','검증경찰서2','police',900),place('police-3','검증경찰서3','police',1500)];
+  const patrol=[place('patrol-1','검증지구대1','patrol',334,-1),place('patrol-2','검증파출소2','patrol',1200,-1)];
+  const failing=at(police[1].coordinates),walks:string[]=[];
+  await page.addInitScript(a=>{if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[a],selectedId:a.id,saved:[],compare:[],notes:{},layers:[],facilityLayerVersion:1,radius:500}));},home);
+  await page.route('**/api/**',r=>r.fulfill({status:503,json:{error:'mocked off'}}));
+  await page.route('**/api/safety/infra?**',r=>r.fulfill({json:{status:'ok',origin,radius:2000,limited:false,fetchedAt:new Date().toISOString(),source:'카카오 장소 검색(경찰서·지구대·파출소)',places:[...patrol,...police]}}));
+  await page.route('**/api/routes/walk/cached',r=>r.fulfill({json:{results:r.request().postDataJSON().destinations.map(()=>null)}}));
+  await page.route('**/api/routes/walk',r=>{const key=at(r.request().postDataJSON().destination);walks.push(key);
+    return key===failing?r.fulfill({status:502,json:{code:'UPSTREAM',error:'도보 제공사 응답 오류'}}):r.fulfill({json:{provider:'tmap',status:'ok',distanceMeters:410,seconds:330,fetchedAt:new Date().toISOString(),expiresAt:new Date(Date.now()+86_000_000).toISOString()}});});
+  await page.goto('/');await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});
+  const segment=page.getByRole('group',{name:'지도에 보일 종류'}).getByRole('button',{name:'치안',exact:true}),toggles=page.getByRole('group',{name:'치안 지도 표시'});
+  const showToggles=async()=>{if(!await toggles.isVisible())await segment.click();await expect(toggles).toBeVisible();};
+  await showToggles();await toggles.getByRole('button',{name:'경찰서 숨기기'}).click();await toggles.getByRole('button',{name:'지구대·파출소 숨기기'}).click();
+  // 1·4) Both kinds OFF: the list is shown, nothing is walked.
+  await openDetail(page,'치안');const panel=page.getByRole('region',{name:'주변 안전 인프라'}),label=(id:string)=>panel.locator(`.facility-result[data-infra-id="${id}"] .walking-label`);
+  await expect(panel.locator('.facility-result[data-infra-id]')).toHaveCount(5);await page.waitForTimeout(1500);expect(walks).toHaveLength(0);
+  // 2) 경찰서 ON: only its nearest 2 are walked; the 3rd waits for a selection. 6) A failed route shows no minutes.
+  await showToggles();await toggles.getByRole('button',{name:'경찰서 보이기'}).click();
+  await expect.poll(()=>walks.length).toBe(2);await page.waitForTimeout(1000);
+  expect([...walks].sort()).toEqual([at(police[0].coordinates),failing].sort());
+  await expect(label('police-1')).toHaveText('도보 6분 · 410m');await expect(label('police-2')).not.toHaveText(/도보 \d+분/);await expect(label('police-3')).toHaveText('선택 시 확인');
+  // 3) Not on screen → not walked: with the detail closed, turning 지구대·파출소 ON walks nothing until the list is visible again.
+  await closeDetail(page);await showToggles();await toggles.getByRole('button',{name:'지구대·파출소 보이기'}).click();await page.waitForTimeout(1500);expect(walks).toHaveLength(2);
+  await openDetail(page,'치안');await expect.poll(()=>walks.length).toBe(4);await page.waitForTimeout(1000);
+  expect(walks.slice(2).sort()).toEqual([at(patrol[0].coordinates),at(patrol[1].coordinates)].sort());
+  expect(walks.filter(w=>w===failing)).toHaveLength(1);// the failed route is not retried automatically
+  // 5·7) Selecting a walked place (list → marker → popup) reuses the cached route: no new walking call.
+  const row=panel.locator('.facility-result[data-infra-id="police-1"]');await row.click();await expect(row).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.safety-infra-marker[data-infra-id="police-1"]')).toHaveClass(/is-selected/);
+  await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 6분 · 410m');expect(walks).toHaveLength(4);
 });
