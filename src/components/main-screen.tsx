@@ -11,7 +11,7 @@ import {useRent} from './rent-provider';
 import {FacilityResults} from './facility-results';
 import {TransitJourney,TransitNearbyPanel} from './transit-panel';
 import {DestinationSearch} from './destination-search';
-import {useWalkingData,WalkTime} from './facility-walking';
+import {useWalkingData,useWalkingStatus,WalkTime} from './facility-walking';
 import {NoisePanel} from './noise-panel';
 import {noiseAvailability} from '@/lib/noise';
 import {SafetyPanel} from './safety-panel';
@@ -19,7 +19,7 @@ import {RentPanel} from './rent-panel';
 import {AiArea,useAi} from './address-chat';
 import {openHomeSearch} from './shell';
 import {facilityCategories,searchRadius} from '@/lib/facilities';
-import {safetyInfraKinds} from '@/lib/safety-infra';
+import {safetyInfraKinds,safetyInfraRadius} from '@/lib/safety-infra';
 import {facilityIcon,facilityShort,homeIcon,stationIcon} from '@/lib/zip-icons';
 import {housingTypes} from '@/lib/rent';
 import {demoNotice} from '@/lib/demo-data';
@@ -112,34 +112,45 @@ function MapWindow({seg,setSeg,memoOpen,onMemo,onOpen}:{onOpen:(v:DetailView)=>v
   </section>;
 }
 /* ---------- 동네정보.zip ---------- */
-function StatCard({file,emoji,label,value,line,onClick,id}:{file:string;emoji:string;label:string;value:ReactNode;line:ReactNode;onClick:()=>void;id:string}){
-  return <button type="button" className="card stat" data-file={file} id={id} onClick={onClick}><span className="card-label"><span className="card-emoji" aria-hidden="true">{emoji}</span>{label}</span><span className="card-value">{value}</span><span className="card-line">{line}</span></button>;
+/** 요약 카드: 이름 → 핵심 값(크게) → 짧은 보조 문구 → 기준. 출처·주의사항은 각 탭의 ⓘ 상세 정보에 둔다. */
+function StatCard({file,emoji,label,value,sub,line,onClick,id}:{file:string;emoji:string;label:string;value:ReactNode;sub?:ReactNode;line:ReactNode;onClick:()=>void;id:string}){
+  return <button type="button" className="card stat" data-file={file} id={id} onClick={onClick}><span className="card-label"><span className="card-emoji" aria-hidden="true">{emoji}</span>{label}</span><span className="card-value">{value}</span><span className="card-sub">{sub}</span><span className="card-line">{line}</span></button>;
+}
+/** 확인된 도보 경로가 있을 때만 '도보 N분', 없으면 직선거리임을 밝힌다(직선거리를 시간으로 바꾸지 않는다). */
+function WalkOrStraight({destination,distance}:{destination:{lat:number;lng:number};distance:number}){
+  return useWalkingStatus(destination).state==='ok'?<WalkTime destination={destination} compact/>:<span className="walk-straight">직선 {meters(distance)}</span>;
 }
 function InfoWindow({onOpen}:{onOpen:(v:DetailView)=>void}){
   const {selected}=useApp();const rent=useRent();const noise=useNoise();const facilities=useFacilities();const transit=useTransit();const safety=useSafety();
   const ready=selected?.source==='kakao';const none='집을 먼저 골라 주세요';
   const r=rent.state?.result;const rentValue=!ready?'–':!rent.state?'조회 전':rent.state.status==='loading'?'조회 중…':rent.state.status==='error'?'자료 없음':r?.statistics.medianRent==null?'자료 없음':`${r.statistics.medianRent.toLocaleString('ko-KR',{maximumFractionDigits:1})}만원`;
-  const rentLine=!ready?none:r?`${r.region.name} · ${r.month.slice(0,4)}.${r.month.slice(4)} · 거래 ${r.statistics.count}건 중앙값`:rent.state?.status==='error'?'잠시 뒤 다시 볼 수 있어요':`${housingTypes[rent.conditions.type]} 월세 · 실거래`;
-  const point=noise.state?.result?.points[0];const metric=point?.metrics[0];
+  // 월세: 중앙값(크게) → 조회된 주택 유형 → 기준 연월 · 거래 건수. 지역·'개별 매물 아님' 안내는 월세 탭 상세 정보에 있다.
+  const rentSub=!ready?'':`${housingTypes[r?.type??rent.conditions.type]} 중앙값`;
+  const rentLine=!ready?none:r?`${r.month.slice(0,4)}.${r.month.slice(4)} · 거래 ${r.statistics.count}건`:rent.state?.status==='error'?'잠시 뒤 다시 볼 수 있어요':'국토교통부 실거래';
+  // 소음: 측정지점의 주간 값(크게) → '측정지점 주간 평균' → 측정지점까지 거리. 집 안 소음처럼 보이지 않게 측정지점임을 밝힌다.
+  const point=noise.state?.result?.points[0];const metric=point?.metrics.find(m=>/주간/.test(m.label))??point?.metrics[0];
   const noiseStatus=noise.state?.status==='error'?'error':noise.state?.result?noiseAvailability(noise.state.result):null;
-  const noiseValue=!ready?'–':!noise.state||noise.state.status==='loading'?'조회 중…':metric?`${metric.db} dB`:noiseStatus==='error'?'조회 오류':noiseStatus==='unsupported'?'미지원':'자료 없음';
-  const noiseLine=!ready?none:metric?`${metric.label} · ${point!.name} 직선 ${meters(point!.distanceMeters)}`:noiseStatus==='error'?'측정자료 유무 확인 실패 · 다시 조회 필요':noiseStatus==='unsupported'?'공식 소음 측정 지원 지역 아님':noiseStatus==='none'?'반경 1km 공식 측정자료 없음':'공식 측정자료 · 반경 1km';
+  const noiseValue=!ready?'–':!noise.state||noise.state.status==='loading'?'조회 중…':metric?`${metric.db} dB`:noiseStatus==='error'?'조회 오류':noiseStatus==='unsupported'?'미지원':'측정자료 없음';
+  const noiseSub=!ready?'':metric?(/주간/.test(metric.label)?'측정지점 주간 평균':`측정지점 ${metric.label}`):noiseStatus==='error'?'측정자료 확인 실패':noiseStatus==='unsupported'?'공식 측정 지원 지역 아님':'공식 측정자료 기준';
+  const noiseLine=!ready?none:metric?`측정지점까지 직선 ${meters(point!.distanceMeters)}`:'반경 1km';
   const nearest=[...facilities.places].sort((a,b)=>a.distanceMeters-b.distanceMeters)[0];const nearestLabel=nearest?facilityCategories.find(c=>c[0]===nearest.category)?.[1]:null;
-  const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?<>{nearestLabel} <WalkTime destination={nearest.coordinates} compact/></>:'자료 없음';
-  const lifeLine=!ready?none:`반경 ${radiusText(searchRadius)} 안 · 종류별 가까운 2곳 · ${facilities.places.length}곳`;
-  // 치안 카드: 범죄주의구간 대신 확인된 주변 안전시설 수만 보여 준다(점수·등급 없음).
-  const infraPlaces=safety.infra?.result?.places,safetyStatus=safety.infra?.status==='loading'?'확인 중…':infraPlaces?(infraPlaces.length?`${infraPlaces.length}곳 확인`:'조회 결과 없음'):safety.infra?.status==='error'?'확인 실패':'눌러서 확인';
+  // 생활편의: 가장 가까운 시설 종류 + 도보 시간(없으면 직선거리) → 시설명 → 반경 기준.
+  const lifeValue=!ready?'–':facilities.loading&&!nearest?'조회 중…':nearest?<>{nearestLabel} <WalkOrStraight destination={nearest.coordinates} distance={nearest.distanceMeters}/></>:'자료 없음';
+  const lifeSub=!ready?'':nearest?.name??'';
+  const lifeLine=!ready?none:`반경 ${radiusText(searchRadius)} 기준`;
+  // 치안시설 카드: 반경 안에서 확인된 경찰서·지구대·파출소 수만 보여 준다(안전도·위험도 해석 없음).
+  const infraPlaces=safety.infra?.result?.places,safetyStatus=safety.infra?.status==='loading'?'확인 중…':infraPlaces?(infraPlaces.length?`${infraPlaces.length}곳`:'조회 결과 없음'):safety.infra?.status==='error'?'확인 실패':'눌러서 확인';
   return <section className="win sec s03" aria-labelledby="s03-title">
     <WinBar title={<span id="s03-title">📦 동네정보.zip</span>} sub=" 월세와 생활환경"/>
     <div className="win-body">
       <div className="stat-tiles">
-        <StatCard id="card-rent" file="월세.zip" emoji="💰" label={`${housingTypes[rent.conditions.type]} 월세`} value={rentValue} line={rentLine} onClick={()=>onOpen('rent')}/>
-        <StatCard id="card-noise" file="소음.zip" emoji="🔊" label="측정 소음" value={noiseValue} line={noiseLine} onClick={()=>onOpen('noise')}/>
-        <StatCard id="card-life" file="생활편의.zip" emoji="🛒" label="생활 편의" value={lifeValue} line={lifeLine} onClick={()=>onOpen('life')}/>
-        <StatCard id="card-safety" file="치안.zip" emoji="🗺" label="주변 안전시설" value={!ready?'–':safetyStatus} line={!ready?none:'경찰서·지구대·파출소 · 2km · 안전 점수 아님'} onClick={()=>onOpen('safety')}/>
+        <StatCard id="card-rent" file="월세.zip" emoji="💰" label="월세" value={rentValue} sub={rentSub} line={rentLine} onClick={()=>onOpen('rent')}/>
+        <StatCard id="card-noise" file="소음.zip" emoji="🔊" label="소음" value={noiseValue} sub={noiseSub} line={noiseLine} onClick={()=>onOpen('noise')}/>
+        <StatCard id="card-life" file="생활편의.zip" emoji="🛒" label="생활편의" value={lifeValue} sub={lifeSub} line={lifeLine} onClick={()=>onOpen('life')}/>
+        <StatCard id="card-safety" file="치안.zip" emoji="🗺" label="치안시설" value={!ready?'–':safetyStatus} sub={!ready?'':'경찰서·지구대·파출소'} line={!ready?none:`반경 ${radiusText(safetyInfraRadius)} 검색`} onClick={()=>onOpen('safety')}/>
       </div>
       <div className="near-rows">{(['bus','subway'] as const).map(kind=>{const station=transit.nearby?.data?.stations.find(s=>s.kind===kind);const label=kind==='bus'?'가까운 버스정류장':'가까운 지하철역';
-        return <button key={kind} type="button" className="near-row" data-kind={kind} onClick={()=>onOpen('transit')}><span className="near-icon"><img src={stationIcon[kind]} alt=""/></span><span className="near-text"><strong>{label}</strong><span>{!ready?none:!transit.nearby||transit.nearby.status==='loading'?'조회 중…':station?station.name:'자료 없음'}</span></span>{station&&<span className="near-time"><WalkTime destination={station.coordinates} compact/></span>}</button>;})}</div>
+        return <button key={kind} type="button" className="near-row" data-kind={kind} onClick={()=>onOpen('transit')}><span className="near-icon"><img src={stationIcon[kind]} alt=""/></span><span className="near-text"><span className="near-kind">{label}</span><strong title={station?.name}>{!ready?none:!transit.nearby||transit.nearby.status==='loading'?'조회 중…':station?station.name:'자료 없음'}</strong></span>{station&&<span className="near-time"><WalkOrStraight destination={station.coordinates} distance={station.distanceMeters}/></span>}</button>;})}</div>
     </div>
   </section>;
 }
