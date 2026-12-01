@@ -144,7 +144,7 @@ export function AddressMap({layers,onOpenDetails}:{layers:MapLayers;onOpenDetail
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[focusedRoute?.id,loaded]);
   // 주변 안전 인프라(경찰서·지구대·파출소): 치안 지도에서만, 실제 위치가 확인된 곳만 표시한다.
-  const infraPlaces=useMemo(()=>layers.safety?safety.infra?.result?.places??[]:[],[layers.safety,safety.infra?.result]);const focusedInfra=infraPlaces.find(p=>p.id===safety.infraFocusId);
+  const infraPlaces=useMemo(()=>layers.safety?(safety.infra?.result?.places??[]).filter(p=>safety.infraKinds.includes(p.kind)):[],[layers.safety,safety.infra?.result,safety.infraKinds]);const focusedInfra=infraPlaces.find(p=>p.id===safety.infraFocusId);
   useEffect(()=>{const api=sdk.current,activeMap=map.current;if(!loaded||!api||!activeMap)return;const overlays=infraPlaces.map(place=>{const on=place.id===safety.infraFocusId,button=document.createElement('button');button.type='button';button.className='safety-infra-marker map-pin safety-kind-'+place.kind;Object.assign(button.dataset,{infraId:place.id,kind:place.kind});button.setAttribute('aria-label',`${safetyKindLabel(place.kind)}: ${place.name}`);button.title=place.name;button.appendChild(iconNode(null,safetyInfraKinds.find(k=>k[0]===place.kind)![2]));button.classList.toggle('is-selected',on);button.setAttribute('aria-pressed',String(on));button.onclick=event=>{event.stopPropagation();safety.focusInfra(place.id);};return new api.CustomOverlay({map:activeMap,position:new api.LatLng(place.coordinates.lat,place.coordinates.lng),content:button,yAnchor:.5,zIndex:on?40:12});});return()=>overlays.forEach(o=>o.setMap(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[loaded,infraPlaces,safety.infraFocusId]);

@@ -181,7 +181,7 @@ function Detail({view,onView,onClose}:{view:DetailView|null;onView:(v:DetailView
 }
 /** 치안 지도 버튼: 안전시설은 기본 표시, 범죄주의구간은 '주의구간 보기'를 켰을 때만 참고로 겹친다. */
 function SafetyMapSubs(){const safety=useSafety(),available=safety.state?.result?.status==='available'&&!safety.layerError;
-  return <div className="map-subs" role="group" aria-label="치안 지도 표시">{safetyInfraKinds.map(([kind,label,emoji])=><span key={kind} className="map-sub map-sub-legend" data-safety-kind={kind}><span className="map-sub-icon"><span className="map-icon-text">{emoji}</span></span>{label}</span>)}
+  return <div className="map-subs" role="group" aria-label="치안 지도 표시">{safetyInfraKinds.map(([kind,label,emoji])=>{const on=safety.infraKinds.includes(kind);return <button key={kind} type="button" className="map-sub map-sub-legend" data-safety-kind={kind} aria-pressed={on} aria-label={label+(on?' 숨기기':' 보이기')} onClick={()=>safety.toggleInfraKind(kind)}><span className="map-sub-icon"><span className="map-icon-text">{emoji}</span></span>{label}</button>;})}
     {safety.routesSupported&&<button type="button" className="map-sub map-sub-route" aria-pressed={safety.showRoutes} title="서울시 공식 안심귀갓길 경로(과거 현장조사 자료)" onClick={()=>safety.setShowRoutes(!safety.showRoutes)}><span className="map-sub-icon"><span className="map-icon-text">🛡️</span></span>안심귀갓길 보기</button>}
     <button type="button" className="map-sub" aria-pressed={safety.visible&&available} disabled={!available} title="공식 범죄 밀도분석 참고 지도 · 실제 사건 위치나 집의 위험도가 아닙니다" onClick={()=>safety.setVisible(!safety.visible)}>주의구간 보기</button></div>;}
 /** 생활 편의 타일: 종류별 가장 가까운 곳 (직선거리) */
