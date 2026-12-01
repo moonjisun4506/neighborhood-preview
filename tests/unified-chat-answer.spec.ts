@@ -21,7 +21,8 @@ test('MOCK one-line chat uses the existing evidence and source validation withou
   try{
     const result=await addressChat(input,messages,evidence);expect(result.reply).toBe(answer);expect(result.sources.map(s=>s.id)).toEqual(ids);expect(calls).toBe(1);
     ids=[];answer='현재 검증된 자료가 부족해 이 동네의 특징을 판단하기 어려워요.';expect((await addressChat(input,messages,[])).reply).toBe(answer);
-    ids=['walk'];answer='편의점은 도보 99분이에요.';await expect(addressChat(input,messages,evidence)).rejects.toThrow('확인되지 않는 수치');
-    answer='첫 문장입니다. 두 번째입니다.';await expect(addressChat(input,messages,evidence)).rejects.toThrow('한 문장');
+    // 근거 없는 수치·두 문장은 그대로 보여 주지 않고, 수치 없이 확인된 자료만 말하는 한 문장으로 바뀐다(다시 질문하라는 오류 대신).
+    ids=['walk'];answer='편의점은 도보 99분이에요.';let fallback=await addressChat(input,messages,evidence);expect(fallback.fallback).toBe('numbers');expect(fallback.reply).not.toContain('99');expect(fallback.reply.split(/[.!?](?=\s|$)/).filter(p=>p.trim())).toHaveLength(1);
+    answer='첫 문장입니다. 두 번째입니다.';fallback=await addressChat(input,messages,evidence);expect(fallback.fallback).toBe('format');expect(fallback.reply).not.toContain('두 번째');
   }finally{globalThis.fetch=original;if(key===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=key;}
 });
