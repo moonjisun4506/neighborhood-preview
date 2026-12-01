@@ -22,7 +22,7 @@ export function useComparison(items:AddressRecord[]){
   function cell(key:string,id:string){const result=queried===signature?results[id]:undefined;if(!result)return <><strong>정보 없음</strong><p>{loading&&queried===signature?'실제 자료 조회 중…':'공통 조건을 선택하고 비교 조회를 눌러 주세요.'}</p></>;if(result.unavailable)return <p>{result.unavailable}</p>;
     const origin=items.find(a=>a.id===id)?.coordinates??null;
     if(key==='facilities')return origin?<FacilitiesCell origin={origin} facilities={result.facilities}/>:<p>정보 없음</p>;
-    if(key==='transit')return result.nearby?<div>{(['bus','subway'] as const).map(kind=>{const station=result.nearby!.stations.find(s=>s.kind===kind);return <p key={kind}>{kind==='bus'?'버스':'지하철'}: {station?`${station.name} · 직선 ${Math.round(station.distanceMeters)}m`:'검색 반경 내 조회 결과 없음'}</p>;})}</div>:<p>정보 없음 · {result.transitError}</p>;
+    if(key==='transit')return result.nearby?(origin?<TransitCell origin={origin} nearby={result.nearby}/>:<p>정보 없음</p>):<p>정보 없음 · {result.transitError}</p>;
     if(key==='noise')return result.noise?<NoiseCell noise={result.noise}/>:<p>조회 실패 · {result.noiseError}</p>;
     const journey=compareJourney(result.routes,data.commuteDays,data.commuteRoundTrip);
     if(key==='route')return <RouteCell origin={origin} destination={data.destinationLocation?.source==='kakao'?data.destinationLocation.coordinates:null} journey={journey} error={result.routeError??result.routes?.outbound.message}/>;
@@ -50,7 +50,16 @@ function FacilitiesCell({origin,facilities}:{origin:Coordinates;facilities:Compa
   useEffect(()=>{void peekWalking(origin,groups.flatMap(g=>g.places.map(p=>p.coordinates)));// eslint-disable-next-line react-hooks/exhaustive-deps
   },[origin.lat,origin.lng,signature]);
   const line=(g:typeof groups[number],count:number)=>g.error?<span>조회 실패</span>:!g.places.length?<span>조회 결과 없음</span>:g.places.slice(0,count).map(p=><span key={p.id} className="cmp-place">{p.name} · <PlaceWalk origin={origin} place={p}/></span>);
-  return <div className="cmp-facilities">{groups.map(g=><p key={g.label}><b>{g.label}</b> {line(g,1)}</p>)}<details className="cmp-more"><summary>자세히 보기</summary>{groups.map(g=><div key={g.label}><b>{g.label}</b>{line(g,2)}</div>)}</details></div>;
+  return <div className="cmp-facilities">{groups.map(g=><p key={g.label}><b className="cmp-cat">{g.label}</b> {line(g,1)}</p>)}<details className="cmp-more"><summary>자세히 보기</summary>{groups.map(g=><div key={g.label}><b className="cmp-cat">{g.label}</b>{line(g,2)}</div>)}</details></div>;
+}
+/** 버스·지하철도 생활시설과 같은 기준: 캐시된 실제 도보 시간, 없으면 직선거리 + '도보 확인'(사용자 선택 시에만 조회). */
+function TransitCell({origin,nearby}:{origin:Coordinates;nearby:NonNullable<ComparisonData['nearby']>}){
+  const stations=(['bus','subway'] as const).map(kind=>({kind,station:nearby.stations.find(s=>s.kind===kind)}));
+  const signature=JSON.stringify(stations.map(s=>s.station?.id??null));
+  // 저장된 도보 캐시만 확인한다(외부 도보 API 호출 없음).
+  useEffect(()=>{void peekWalking(origin,stations.flatMap(s=>s.station?[s.station.coordinates]:[]));// eslint-disable-next-line react-hooks/exhaustive-deps
+  },[origin.lat,origin.lng,signature]);
+  return <div className="cmp-facilities">{stations.map(({kind,station})=><p key={kind}><b className="cmp-cat">{kind==='bus'?'버스':'지하철'}</b> {station?<span className="cmp-place">{station.name} · <PlaceWalk origin={origin} place={station}/></span>:<span>검색 반경 내 조회 결과 없음</span>}</p>)}</div>;
 }
 /** 우선순위: 대중교통 → (대중교통 없음) 실제 도보 경로 → 경로 확인 불가. 도보는 한 번만 조회하고 캐시·중복 방지·한도 처리는 route-client가 맡는다. */
 function RouteCell({origin,destination,journey,error}:{origin:Coordinates|null;destination:Coordinates|null;journey:ReturnType<typeof compareJourney>;error?:string}){

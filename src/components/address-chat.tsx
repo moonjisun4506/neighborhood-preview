@@ -76,7 +76,7 @@ export function AiArea(){
   return <>
     <div className={'col-ai'+(open?' ai-open':'')} ref={col}>
       <aside className="chat-dock win" aria-label="AI 동네 챗봇">
-        <header className="win-bar chat-head"><span className="win-dots" aria-hidden="true"><i/><i/><i/></span><div className="chat-head-text"><h2 className="win-title">🤖 AI챗봇.app</h2><small>{mode==='recommend'?'AI 동네 추천 대화 중':usable?`기준 주소 · ${selected!.address}`:'주소를 선택하면 질문할 수 있어요'}</small></div><button type="button" className="chat-close" aria-label="챗봇 닫기" onClick={()=>setOpen(false)}><Icon name="close"/></button></header>
+        <header className="win-bar chat-head"><span className="win-dots" aria-hidden="true"><i/><i/><i/></span><div className="chat-head-text"><h2 className="win-title">🤖 AI챗봇.app</h2><small>{mode==='recommend'?'AI 동네 추천 대화 중':usable?`기준 주소 · ${selected!.address}`:'주소를 선택하면 질문할 수 있어요'}</small></div>{isRecommend&&<button type="button" className="chat-back" aria-label="일반 챗봇으로 돌아가기" title="일반 챗봇으로 돌아가기" onClick={ai.endRecommend}>←</button>}<button type="button" className="chat-close" aria-label="챗봇 닫기" onClick={()=>setOpen(false)}><Icon name="close"/></button></header>
         {isRecommend?<div className="chat-recommend" ref={log}>
           <div className="chat-mode-bar"><strong><Icon name="travel_explore"/> AI 동네 추천 중</strong><button type="button" className="ui-button" onClick={recommend.reset} disabled={recommend.busy==='thinking'}>새 대화</button><button type="button" className="ui-button" onClick={ai.endRecommend}>추천 종료</button></div>
           <RecommendConversation compact/><RecommendResultCards onShowMap={()=>setOpen(false)}/>

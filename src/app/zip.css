@@ -2009,3 +2009,8 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .candidate-pills .candidate-text { flex: 1; min-width: 0; display: grid; }
 .candidate-pills .candidate-text strong, .candidate-pills .candidate-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .candidate-pills > div > button[aria-label] { position: static; flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+/* 동네 찾기 모드: 일반 챗봇으로 돌아가는 버튼(닫기와 구분, 항상 표시) */
+.chat-dock .chat-back { flex: none; display: grid; place-items: center; width: 36px; height: 36px; margin-left: auto; padding: 0; background: var(--surface); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 50%; font-size: 18px; font-weight: 900; line-height: 1; cursor: pointer; }
+.chat-dock .chat-back + .chat-close { margin-left: 6px; }
+/* 집 비교: 카테고리명만 굵게 */
+.comparison-matrix .cmp-cat { font-weight: 900; margin-right: 4px; white-space: nowrap; }
