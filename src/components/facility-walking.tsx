@@ -45,8 +45,8 @@ export function safetyAutoWalkIds(places:{id:string;kind:string;distanceMeters:n
  * 탭 캐시 → 서버 캐시(/api/routes/walk가 먼저 확인) → 카카오 → TMAP 순서이고, 같은 경로는 한 번만, 동시에는 2건까지(route-client).
  * 출발지(선택한 집)가 바뀌면 관찰을 새로 시작하고, 결과는 출발지·목적지 좌표별로 따로 저장되어 이전 집 결과가 섞이지 않는다.
  */
-export function useAutoWalk(ref:RefObject<Element|null>,destination:Coordinates,enabled=true){
-  const origin=useOrigin();
+export function useAutoWalk(ref:RefObject<Element|null>,destination:Coordinates,enabled=true,originOverride?:Coordinates|null){
+  const selectedOrigin=useOrigin(),origin=originOverride===undefined?selectedOrigin:originOverride;
   useEffect(()=>{
     const element=ref.current;if(!enabled||!origin||!element||typeof IntersectionObserver==='undefined')return;
     let visible=false,cacheReady=false,stopped=false;

@@ -1,12 +1,19 @@
 'use client';
-import type {AddressRecord} from './demo-data';
-import {facilityCategories,type FacilityCategory,type FacilityResponse} from './facilities';
+import type {AddressRecord,Coordinates} from './demo-data';
+import {facilityCategories,nearestFacilities,searchRadius,type FacilityCategory,type FacilityResponse} from './facilities';
 import {fetchTransitNearby,fetchTransitRoutes} from './transit-client';
 import {routeFresh} from './kakao-route';
 import {monthlyTransportCost,type TransitNearby,type TransitRoutes} from './transit';
 import {noiseRadiusMeters,fixedNoiseResult,type NoiseResult} from './noise';
 import type {RentResult} from './rent';
 export type ComparisonData={noise?:NoiseResult;noiseError?:string;facilities:{category?:FacilityCategory;label:string;response?:FacilityResponse;error?:string}[];nearby?:TransitNearby;transitError?:string;routes?:TransitRoutes;routeError?:string;rent?:RentResult;rentError?:string;unavailable?:string};
+/** The comparison table and its summary use exactly the same straight-line representatives. */
+export function comparisonFacilities(origin:Coordinates,facilities:ComparisonData['facilities']){
+  return facilities.map(f=>({...f,place:!f.error&&f.category&&f.response?nearestFacilities(origin,f.response.places,f.category,searchRadius)[0]??null:null}));
+}
+export function comparisonStations(nearby:TransitNearby|undefined){
+  return (['bus','subway'] as const).map(kind=>({kind,station:nearby?.stations.filter(s=>s.kind===kind&&Number.isFinite(s.distanceMeters)&&s.distanceMeters>=0&&s.distanceMeters<=searchRadius).sort((a,b)=>a.distanceMeters-b.distanceMeters)[0]}));
+}
 export type CompareOptions={radius:number;destination:AddressRecord|null;days:number;roundTrip:boolean;month:string;type:string;min:string;max:string};
 async function json<T>(url:string,signal:AbortSignal):Promise<T>{const response=await fetch(url,{signal});const body=await response.json();if(!response.ok)throw new Error(body.error??'조회 실패');return body;}
 export async function compareAddress(address:AddressRecord,options:CompareOptions,signal:AbortSignal):Promise<ComparisonData>{

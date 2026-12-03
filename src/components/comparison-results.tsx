@@ -1,14 +1,15 @@
 'use client';
-import {searchRadius,nearestFacilities} from '@/lib/facilities';
+import {searchRadius} from '@/lib/facilities';
 import {useEffect,useReducer,useRef,useState} from 'react';
 import {housingTypes,rentMonths} from '@/lib/rent';
-import {compareAddress,compareJourney,type ComparisonData} from '@/lib/comparison';
+import {compareAddress,compareJourney,comparisonFacilities,comparisonStations,type ComparisonData} from '@/lib/comparison';
 import type {AddressRecord,Coordinates} from '@/lib/demo-data';
 import {fetchWalking,peekWalking,subscribeRoutes,walkingStatus} from '@/lib/route-client';
 import {monthlyFormula} from '@/lib/transit';
 import {noiseAvailability,noiseMetricComparison,noiseComparisonBasis,type NoiseResult} from '@/lib/noise';
 import {useApp} from './app-provider';
 import {costFact,houseFacts,compareSummary} from '@/lib/compare-summary';
+import {useAutoWalk} from './facility-walking';
 export function useComparison(items:AddressRecord[]){
   // 비교 조건은 주택 유형만 고른다. 월세는 가장 최근 계약월·보증금 제한 없음, 교통비는 주요 장소 화면의 월 이용 일수·왕복 설정을 쓴다.
   const {data}=useApp();const [info,setInfo]=useState(false);const [type,setType]=useState('sh'),[month]=useState(()=>rentMonths()[0]),min='0',max='';
@@ -39,27 +40,26 @@ export function useComparison(items:AddressRecord[]){
 
 const walkMinutes=(seconds:number)=>Math.max(1,Math.ceil(seconds/60));
 function useRouteTick(){const [,tick]=useReducer((v:number)=>v+1,0);useEffect(()=>subscribeRoutes(tick),[]);}
-/** 실제 도보 경로(캐시)만 시간으로 표시. 없으면 직선거리만 보여 주고, 사용자가 누를 때만 기존 카카오→TMAP 경로로 조회한다. */
+/** Only the displayed representative auto-fetches when visible, using the shared route queue and cache. */
 function PlaceWalk({origin,place}:{origin:Coordinates;place:{coordinates:Coordinates;distanceMeters:number}}){
-  useRouteTick();const status=walkingStatus(origin,place.coordinates);
-  if(status.state==='ok')return <b className="cmp-walk">도보 {walkMinutes(status.route.seconds)}분</b>;
-  return <span className="cmp-walk">직선거리 {Math.round(place.distanceMeters)}m{status.state==='idle'&&<button type="button" className="cmp-walk-btn" onClick={()=>{fetchWalking(origin,place.coordinates).catch(()=>{});}}>도보 확인</button>}{status.state==='loading'&&<small> · 도보 확인 중</small>}</span>;
+  useRouteTick();const status=walkingStatus(origin,place.coordinates),ref=useRef<HTMLElement>(null);useAutoWalk(ref,place.coordinates,true,origin);
+  if(status.state==='ok')return <b ref={ref} className="cmp-walk">도보 {walkMinutes(status.route.seconds)}분</b>;
+  return <span ref={ref} className="cmp-walk">직선거리 {Math.round(place.distanceMeters)}m{status.state==='idle'&&<button type="button" className="cmp-walk-btn" onClick={()=>{fetchWalking(origin,place.coordinates).catch(()=>{});}}>도보 확인</button>}{status.state==='loading'&&<small> · 도보 확인 중</small>}</span>;
 }
 function FacilitiesCell({origin,facilities}:{origin:Coordinates;facilities:ComparisonData['facilities']}){
-  const groups=facilities.map(f=>({...f,places:f.response&&f.category?nearestFacilities(origin,f.response.places,f.category,searchRadius):[]}));
-  const signature=JSON.stringify(groups.flatMap(g=>g.places.map(p=>p.id)));
-  // 저장된 도보 캐시만 확인한다(외부 도보 API 호출 없음).
-  useEffect(()=>{void peekWalking(origin,groups.flatMap(g=>g.places.map(p=>p.coordinates)));// eslint-disable-next-line react-hooks/exhaustive-deps
+  const groups=comparisonFacilities(origin,facilities);
+  const signature=JSON.stringify(groups.map(g=>g.place?.coordinates??null));
+  // Cache-only reads include representatives only. Off-screen places never trigger a live lookup here.
+  useEffect(()=>{void peekWalking(origin,groups.flatMap(g=>g.place?[g.place.coordinates]:[]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   },[origin.lat,origin.lng,signature]);
-  const line=(g:typeof groups[number],count:number)=>g.error?<span>조회 실패</span>:!g.places.length?<span>조회 결과 없음</span>:g.places.slice(0,count).map(p=><span key={p.id} className="cmp-place">{p.name} · <PlaceWalk origin={origin} place={p}/></span>);
-  return <div className="cmp-facilities">{groups.map(g=><p key={g.label}><b className="cmp-cat">{g.label}</b> {line(g,1)}</p>)}<details className="cmp-more"><summary>자세히 보기</summary>{groups.map(g=><div key={g.label}><b className="cmp-cat">{g.label}</b>{line(g,2)}</div>)}</details></div>;
+  return <div className="cmp-facilities">{groups.map(g=><p key={g.label}><b className="cmp-cat">{g.label}</b> {g.error?<span>조회 실패</span>:!g.place?<span>조회 결과 없음</span>:<span className="cmp-place">{g.place.name} · <PlaceWalk origin={origin} place={g.place}/></span>}</p>)}</div>;
 }
-/** 버스·지하철도 생활시설과 같은 기준: 캐시된 실제 도보 시간, 없으면 직선거리 + '도보 확인'(사용자 선택 시에만 조회). */
+/** One nearest bus stop and subway station; the same cache and visibility rule as facilities. */
 function TransitCell({origin,nearby}:{origin:Coordinates;nearby:NonNullable<ComparisonData['nearby']>}){
-  const stations=(['bus','subway'] as const).map(kind=>({kind,station:nearby.stations.find(s=>s.kind===kind)}));
-  const signature=JSON.stringify(stations.map(s=>s.station?.id??null));
-  // 저장된 도보 캐시만 확인한다(외부 도보 API 호출 없음).
-  useEffect(()=>{void peekWalking(origin,stations.flatMap(s=>s.station?[s.station.coordinates]:[]));// eslint-disable-next-line react-hooks/exhaustive-deps
+  const stations=comparisonStations(nearby),signature=JSON.stringify(stations.map(s=>s.station?.coordinates??null));
+  useEffect(()=>{void peekWalking(origin,stations.flatMap(s=>s.station?[s.station.coordinates]:[]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   },[origin.lat,origin.lng,signature]);
   return <div className="cmp-facilities">{stations.map(({kind,station})=><p key={kind}><b className="cmp-cat">{kind==='bus'?'버스':'지하철'}</b> {station?<span className="cmp-place">{station.name} · <PlaceWalk origin={origin} place={station}/></span>:<span>검색 반경 내 조회 결과 없음</span>}</p>)}</div>;
 }
