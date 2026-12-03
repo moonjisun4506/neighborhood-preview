@@ -62,6 +62,8 @@ test('MOCK three-house conclusion covers every criterion and groups tied walking
   const C=fact('집 C',{...B,name:'집 C',rent:rf(60,'마포구')});
   const summary=compareSummary([A,B,C],options),text=summary.conclusion;
   expect(text).toContain('집 A는');expect(text).toContain('주변 생활시설 접근성');expect(text).toContain('주변 대중교통 접근성');expect(text).toContain('지역 월세 통계');
+  expect(summary.conclusionRows.map(r=>r.name)).toEqual(['집 A','집 B','집 C']);
+  for(const name of ['집 B','집 C']){const row=summary.conclusionRows.find(r=>r.name===name)!;expect(row.text).toContain('도보 12분');expect(row.text).toContain('도보 통학 교통비(0원)');}
   expect(text).toContain('집 B와 집 C는');expect(text).toContain('연세대학교 신촌캠퍼스까지 이동 시간(도보 12분)');expect(text).toContain('도보 통학 교통비(0원)');
   expect(text.match(/\.(?:\s|$)/g)?.length).toBeGreaterThanOrEqual(2);expect(text.match(/\.(?:\s|$)/g)?.length).toBeLessThanOrEqual(3);
   expect(summary.sections.find(s=>s.key==='commute')!.text).toContain('집 B와 집 C가 공동으로 가장 짧아요');expect(text).not.toMatch(/추천|종합 순위|점수/);
@@ -69,7 +71,7 @@ test('MOCK three-house conclusion covers every criterion and groups tied walking
 test('MOCK tied leaders are preserved for facilities, transit, fares and regional rents',()=>{
   const A=fact('집 A',{route:{kind:'transit',minutes:20,transfers:0},cost:{status:'ok',won:40000,formula:''},places:[pf('편의점',3)],nearby:[pf('버스',2)],rent:rf(45,'A구')});
   const B=fact('집 B',{...A,name:'집 B',rent:rf(45,'B구')});const C=fact('집 C',{...A,name:'집 C',route:{kind:'transit',minutes:40,transfers:1},cost:{status:'ok',won:60000,formula:''},places:[pf('편의점',6)],nearby:[pf('버스',7)],rent:rf(65,'C구')});
-  const s=compareSummary([A,B,C],options);expect(s.conclusion).toContain('집 A와 집 B는');expect(s.conclusion).not.toContain('집 C는');
+  const s=compareSummary([A,B,C],options);expect(s.conclusion).toContain('집 A와 집 B는');expect(s.conclusion).not.toContain('집 C는');expect(s.conclusionRows.map(r=>r.name)).toEqual(['집 A','집 B']);expect(s.conclusionRows[0].text).toBe(s.conclusionRows[1].text);
   for(const label of ['주변 생활시설 접근성','주변 대중교통 접근성','월 예상 교통비','지역 월세 통계'])expect(s.conclusion).toContain(label);
   expect(s.sections.find(x=>x.key==='facilities')!.text).toContain('집 A와 집 B가 공동으로 가장 가까워요');
   expect(s.sections.find(x=>x.key==='rent')!.text).toContain('집 A와 집 B 지역이 공동으로 가장 낮아요');
@@ -89,7 +91,7 @@ test('MOCK access comparisons align categories rather than array order and keep 
 test('MOCK all equal, incompatible rent conditions and sparse statistics produce no invented advantage',()=>{
   const A=fact('집 A',{route:{kind:'transit',minutes:20,transfers:0},cost:{status:'ok',won:40000,formula:''},places:[pf('편의점',3)],rent:rf(50,'A구')});
   const B=fact('집 B',{...A,name:'집 B',rent:rf(50,'B구')});
-  const equal=compareSummary([A,B],options);expect(equal.conclusion).not.toContain('유리해요');expect(equal.sections.find(s=>s.key==='commute')!.text).toContain('예상 소요 시간이 모두 같아요');
+  const equal=compareSummary([A,B],options);expect(equal.conclusion).not.toContain('유리해요');expect(equal.conclusionRows).toEqual([]);expect(equal.sections.find(s=>s.key==='commute')!.text).toContain('예상 소요 시간이 모두 같아요');
   const otherMonth=fact('집 B',{rent:rf(60,'B구','202610|sh|0|null')});expect(compareSummary([fact('집 A',{rent:rf(50,'A구')}),otherMonth],options).conclusion).not.toContain('유리해요');
   expect(compareSummary([fact('집 A',{rent:rf(40,'A구','202611|sh|0|null',true)}),fact('집 B',{rent:rf(60,'B구')})],options).conclusion).not.toContain('유리해요');
 });

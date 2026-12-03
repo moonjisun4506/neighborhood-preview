@@ -90,7 +90,7 @@ function CompareSummaryPanel({houses,destination,destinationName,days,roundTrip}
   const facts=houses.map(h=>houseFacts(h.name,h.result,h.origin,{destination,days,roundTrip,walk:walkingStatus}));
   const summary=compareSummary(facts,{destination:destination?destinationName??'주요 장소':null,days,roundTrip});
   return <section className="white-panel ai-panel cmp-summary" aria-label="AI 집 비교 요약"><h2>✨ AI 집 비교 요약</h2>
-    <h3>한눈에 보는 결론</h3><p className="cmp-summary-conclusion">{summary.conclusion}</p>
+    <h3>한눈에 보는 결론</h3><p className="cmp-summary-conclusion" style={{fontWeight:400}}>{summary.conclusionRows.length?<>{summary.conclusionNotice&&<span style={{display:'block'}}>{summary.conclusionNotice}</span>}{summary.conclusionRows.map(row=><span key={row.name} style={{display:'block'}}><strong>{row.name}</strong>{row.text}</span>)}</>:summary.conclusion}</p>
     {summary.sections.map(s=><div key={s.key} className="cmp-summary-item" data-summary-key={s.key}><h3>{s.title}</h3><p>{s.text}</p></div>)}
     <h3>추가 확인 사항</h3><ul>{summary.checks.map(c=><li key={c}>{c}</li>)}</ul>
     <details className="ui-details"><summary>ⓘ 요약 근거 보기</summary><ul>{summary.basis.map(b=><li key={b}>{b}</li>)}</ul></details>

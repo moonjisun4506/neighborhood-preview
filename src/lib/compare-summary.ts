@@ -61,7 +61,7 @@ function placeComparisons(houses:HouseFacts[],field:'places'|'nearby'):PlaceComp
     return {category,pairs,mode,rank};
   });
 }
-export type CompareSummary={conclusion:string;sections:{key:'commute'|'facilities'|'rent'|'noise';title:string;text:string}[];checks:string[];basis:string[]};
+export type CompareSummary={conclusion:string;conclusionRows:{name:string;text:string}[];conclusionNotice:string|null;sections:{key:'commute'|'facilities'|'rent'|'noise';title:string;text:string}[];checks:string[];basis:string[]};
 export function compareSummary(houses:HouseFacts[],o:{destination:string|null;days:number;roundTrip:boolean}):CompareSummary{
   const wins=new Map<string,{houses:HouseFacts[];labels:string[]}>();
   const win=(best:HouseFacts[],label:string)=>{const key=best.map(h=>h.name).join('|'),entry=wins.get(key)??{houses:best,labels:[]};if(!entry.labels.includes(label))entry.labels.push(label);wins.set(key,entry);};
@@ -131,5 +131,6 @@ export function compareSummary(houses:HouseFacts[],o:{destination:string|null;da
     '월세: 같은 계약월·주택 유형·보증금 조건의 시·군·구 실거래 통계. 거래가 적으면 우위를 판단하지 않으며 실제 매물의 월세가 아니에요.',
     '소음: 각 집 반경 1km 공식 측정지점 값. 집 내부 소음이나 후보지 간 우열이 아니에요. 치안도 비교 가능한 집별 수치가 없어 우열에서 제외했어요.',
   ];
-  return {conclusion:sentences.join(' '),sections,checks:checks.slice(0,2),basis};
+  const conclusionRows=houses.flatMap(h=>{const labels=[...new Set(entries.filter(e=>e.houses.includes(h)).flatMap(e=>e.labels))];return labels.length?[{name:h.name,text:`는 ${labels.join('·')} 면에서 유리해요.`}]:[];});
+  return {conclusion:sentences.join(' '),conclusionRows,conclusionNotice:waiting?sentences[0]:null,sections,checks:checks.slice(0,2),basis};
 }
