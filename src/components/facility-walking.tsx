@@ -36,8 +36,8 @@ export function useWalkingData(visible:Coordinates[],auto:Coordinates[]=[]){
 }
 /** 자동 조회 대상인지: 아직 한 번도 확인하지 않은 경로만(캐시 적중·조회 중·실패·한도 초과는 다시 부르지 않는다). */
 export const shouldAutoWalk=(status:WalkingStatus)=>status.state==='idle';
-/** 치안 탭: 켜 둔 종류(경찰서 / 지구대·파출소)에서 가까운 2곳만 자동 조회 대상. */
-export function safetyAutoWalkIds(places:{id:string;kind:string;distanceMeters:number}[],enabledKinds:readonly string[],perKind=2){
+/** 치안 탭: 켜 둔 종류(경찰서 / 지구대·파출소)에서 가까운 1곳만 자동 조회 대상. */
+export function safetyAutoWalkIds(places:{id:string;kind:string;distanceMeters:number}[],enabledKinds:readonly string[],perKind=1){
   return new Set(enabledKinds.flatMap(kind=>places.filter(p=>p.kind===kind).sort((a,b)=>a.distanceMeters-b.distanceMeters).slice(0,perKind).map(p=>p.id)));
 }
 /**
@@ -49,11 +49,15 @@ export function useAutoWalk(ref:RefObject<Element|null>,destination:Coordinates,
   const origin=useOrigin();
   useEffect(()=>{
     const element=ref.current;if(!enabled||!origin||!element||typeof IntersectionObserver==='undefined')return;
+    let visible=false,cacheReady=false,stopped=false;
+    const request=()=>{if(!stopped&&visible&&cacheReady&&shouldAutoWalk(walkingStatus(origin,destination)))fetchWalking(origin,destination).catch(()=>{});};
+    // The batched cache read may already be in flight. Listen for its completion before deciding to request a route.
+    const unsubscribe=subscribeRoutes(request);
     const observer=new IntersectionObserver(entries=>{
-      if(!entries.some(entry=>entry.isIntersecting))return;observer.disconnect();
-      if(shouldAutoWalk(walkingStatus(origin,destination)))fetchWalking(origin,destination).catch(()=>{});
+      if(!entries.some(entry=>entry.isIntersecting))return;observer.disconnect();visible=true;
+      void peekWalking(origin,[destination]).then(()=>{cacheReady=true;request();});
     },{rootMargin:'0px 0px 80px 0px'});
-    observer.observe(element);return()=>observer.disconnect();
+    observer.observe(element);return()=>{stopped=true;observer.disconnect();unsubscribe();};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[enabled,origin?.lat,origin?.lng,destination.lat,destination.lng]);
 }
@@ -79,8 +83,8 @@ export function WalkOrStraight({destination,straight,auto=false,inline=false,det
   const status=useWalkingStatus(destination);const ref=useRef<HTMLSpanElement>(null);useAutoWalk(ref,destination??noTarget,auto&&!!destination);
   const view=walkDisplay(status,straight,!!destination);
   const route=detail&&status.state==='ok'?Math.round(status.route.distanceMeters).toLocaleString('ko-KR')+'m':null;
-  const note=view.checking?'도보 확인 중':route&&!inline?'걷는 길 '+route:' ';
-  return <span ref={ref} className={'walk-dist'+(inline?' walk-dist-inline':'')+(className?' '+className:'')} data-walking={status.state} data-display={view.state}><span className="walk-main">{view.text}{route&&inline?` · ${route}`:''}</span><small className="walk-note" aria-hidden={!view.checking}>{note}</small></span>;
+  const note=!auto&&status.state==='idle'?'선택 시 확인':view.checking?'도보 확인 중':route&&!inline?'걷는 길 '+route:' ';
+  return <span ref={ref} className={'walk-dist'+(inline?' walk-dist-inline':'')+(className?' '+className:'')} data-walking={status.state} data-display={view.state}><span className="walk-main">{view.text}{route&&inline?` · ${route}`:''}</span><small className="walk-note" aria-hidden={!view.checking&&!(status.state==='idle'&&!auto)}>{note}</small></span>;
 }
 /** List label: actual walking time and distance only; straight-line distance is never converted. */
 export function WalkingLabel({destination,auto=false}:{destination:Coordinates;auto?:boolean}){
@@ -108,8 +112,10 @@ export function FacilityWalking({place}:{place:Pick<WalkingPlace,'coordinates'>}
   const origin=useOrigin();const status=useWalkingStatus(place.coordinates);
   // Only the selected place is queried. Cached results, in-flight requests and the quota pause are handled by route-client.
   useEffect(()=>{
-    if(!origin)return;const state=walkingStatus(origin,place.coordinates).state;if(state==='ok'||state==='loading')return;
-    fetchWalking(origin,place.coordinates).catch(()=>{});
+    if(!origin)return;let attempted=false;
+    const request=()=>{const state=walkingStatus(origin,place.coordinates).state;if(attempted||state!=='idle')return;attempted=true;fetchWalking(origin,place.coordinates).catch(()=>{});};
+    // A selected uncached place must still be fetched after an in-flight cache-only read finishes.
+    const unsubscribe=subscribeRoutes(request);request();return unsubscribe;
   },[origin?.lat,origin?.lng,place.coordinates.lat,place.coordinates.lng]);
   const busy=status.state==='loading'||(status.state==='idle'&&!!origin);
   return <div className="facility-walking" aria-label="실제 도보 경로" aria-live="polite">{busy?<small role="status">도보 확인 중</small>:status.state==='ok'?<strong>도보 {minutes(status.route.seconds)}분 · {Math.round(status.route.distanceMeters)}m</strong>:<small>{unavailableText(status)}</small>}</div>;

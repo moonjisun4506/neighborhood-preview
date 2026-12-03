@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test as base,expect} from '@playwright/test';
 import {NextRequest} from 'next/server';
 import {POST} from '../src/app/api/ai/chat/route';

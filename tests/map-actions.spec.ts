@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test,expect,type Page} from '@playwright/test';
 // MOCK only: every /api request is fulfilled here (save box and settings are fixtures; no real DB or external API).
 // Existing rule: only saved houses can be in the compare box, so pre-filled compare entries are also saved.

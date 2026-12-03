@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {openHomeSearch,openDetail,closeDetail,openAiSummary,setFacility,setStation,representedIds,selectMarker,chooseHouse} from './helpers/zip-ui';
 import {test,expect,type Page} from '@playwright/test';
 test.use({actionTimeout:10000});
@@ -10,6 +12,7 @@ async function setup(page:Page,width:number){
   await page.setViewportSize({width,height:950});
   await page.addInitScript(({a,b})=>{if(!localStorage.getItem('neighborhood-preview-v2'))localStorage.setItem('neighborhood-preview-v2',JSON.stringify({addresses:[a,b],selectedId:a.id,saved:[],compare:[],notes:{},layers:['convenience','medical'],facilityLayerVersion:1,radius:500}));},{a,b});
   await page.route('**/api/**',r=>r.fulfill({status:503,json:{error:'mocked off'}}));
+  await page.route('**/api/saved',r=>r.fulfill({json:{entries:[],account:null}}));
   await page.route('**/api/routes/walk/cached',r=>r.fulfill({json:{results:r.request().postDataJSON().destinations.map(()=>null)}}));
   await page.route('**/api/locations/search?**',r=>r.fulfill({json:{results:[b]}}));
   await page.route('**/api/facilities?**',r=>{const p=new URL(r.request().url()).searchParams,category=p.get('category')!,origin={lat:Number(p.get('lat')),lng:Number(p.get('lng'))},step=category==='medical'?-.0012:.0012;
@@ -38,7 +41,8 @@ for(const width of [1440,390])test(`MOCK shared selectedPlaceId between list and
  await expect(page.locator('.facility-map-marker.is-selected[data-place-id="convenience-1"]')).toHaveCount(0);await expect(row('convenience-1')).toHaveAttribute('aria-pressed','false');await expect(marker('medical-1')).toHaveClass(/is-selected/);
  expect(count(a.coordinates.lat-.0012,a.coordinates.lng+.0006)).toBe(1);
  release();await expect(row('medical-1')).toContainText('도보 4분 · 290m');await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 4분 · 290m');
- await row('convenience-2').click();await expect(row('convenience-2').locator('.walking-label')).toHaveAttribute('data-display','straight');await expect(row('convenience-2').locator('.walking-label')).toHaveText('직선 1m');// failed lookup: straight line kept, never a guessed timeawait expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 확인 불가');
+ await row('convenience-2').click();await expect(row('convenience-2').locator('.walking-label')).toHaveAttribute('data-display','straight');await expect(row('convenience-2').locator('.walking-label')).toHaveText('직선 287m');// The fixture coordinates are 287m away; the upstream distance=1 is deliberately ignored.
+ await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 확인 불가');
  await openDetail(page,'정류장');await selectMarker(page,'seoul-bus-1','station');
  const bus=page.locator('.transit-station-list [data-station-id="seoul-bus-1"]');
  await openDetail(page,'정류장');await expect(bus).toHaveAttribute('aria-pressed','true');await expect(bus).toContainText('도보 6분 · 410m');

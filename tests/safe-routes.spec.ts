@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import data from '../src/data/seoul-safe-routes.json';
@@ -52,7 +54,7 @@ async function setup(page:Page,address:string,coordinates:{lat:number;lng:number
 }
 for(const width of [1440,390])test(`MOCK 치안: official Seoul safe routes drawn as green lines, list ↔ map highlight, toggle, police markers kept at ${width}px`,async({page})=>{
   const r=routes.find(x=>x.id==='1111011000_04')!,[lng,lat]=r.lines[0][0],home={lat:lat+.001,lng};
-  const {calls}=await setup(page,'서울특별시 종로구 필운대로 1',home,width);const walks:unknown[]=[];page.on('request',q=>{if(q.url().endsWith('/api/routes/walk'))walks.push(q.url());});
+  const {calls}=await setup(page,'서울특별시 종로구 필운대로 1',home,width);const walks:unknown[]=[];page.on('request',q=>{if(q.url().endsWith('/api/routes/walk'))walks.push(q.postDataJSON().destination);});
   await page.goto('/');await expect(page.getByTestId('map-canvas')).toHaveAttribute('data-map-ready','true',{timeout:30000});expect(calls()).toBe(0);
   await openDetail(page,'치안');
   const group=page.locator('.safe-route-group');const row=group.locator(`.facility-result[data-route-id="${r.id}"]`);
@@ -79,7 +81,8 @@ for(const width of [1440,390])test(`MOCK 치안: official Seoul safe routes draw
   if(width<760)await expect(legend).toBeHidden();else expect(overlaps(await box(page,'.safety-symbol-legend'),await popup.boundingBox())).toBe(false);// the legend never covers a popupawait expect(popup).toContainText('직선 최단거리 약');await expect(popup).toContainText('OA-21695');await expect(popup).toContainText('이 경로 조사일 2022-11-09');await expect(popup).not.toContainText('도보');
   const toggle=page.getByRole('group',{name:'치안 지도 표시'}).getByRole('button',{name:'안심귀갓길 보기'});await expect(toggle).toHaveAttribute('aria-pressed','true');
   await toggle.click();await expect(state).toHaveAttribute('data-count','0');await expect(popup).toHaveCount(0);await toggle.click();await expect(state).toHaveAttribute('data-count',String(count));
-  expect(walks).toHaveLength(0);expect(calls()).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  for(const destination of walks)expect(destination).toEqual({lat:home.lat+.002,lng:home.lng});// Only the police facility may auto-fetch; safe routes never request walking.
+  expect(calls()).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 test('MOCK 치안 outside Seoul: safe routes are marked as unsupported and never requested',async({page})=>{
   const {calls}=await setup(page,'경기도 성남시 분당구 판교역로 1',{lat:37.3947,lng:127.1112},1440);

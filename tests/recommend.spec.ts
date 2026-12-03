@@ -1,8 +1,10 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test,expect,type Page} from '@playwright/test';
 import {anchorVerdict,zoneStatus,minuteRange,type Check,type Conditions,type Zone,type ZoneResult} from '../src/lib/recommend';
 test.use({actionTimeout:15000});
 /** The AI 동네 추천 card is folded by default: unfold it if needed, then start the recommendation in the chat. */
-async function startRec(page:Page){const head=page.locator('#ai-recommend-card .ai-fold-head');if(await head.getAttribute('aria-expanded')!=='true')await head.click();await page.locator('#ai-recommend-card').getByRole('button',{name:'AI 동네 추천 시작'}).click();}
+async function startRec(page:Page){await page.locator('.chat-recommend-start').click();}
 
 // Safety net: any recommend/Kakao route request not answered by a fixture is aborted instead of reaching real providers.
 test.beforeEach(async({page})=>{if(process.env.RUN_RECOMMEND_LIVE==='1')return;await page.route('**/api/routes/**',r=>r.abort());});
@@ -78,7 +80,7 @@ for(const width of [1440,390])test(`MOCK chat: question with options, search, ca
   await chat.getByLabel('동네 조건 입력').fill('다시 찾아 줘');await chat.getByRole('button',{name:'보내기',exact:true}).click();await expect(chat.getByRole('button',{name:'검색 취소'})).toBeVisible();await expect.poll(()=>log.verify.length).toBe(5);
   await chat.getByRole('button',{name:'검색 취소'}).click();release();await expect(chat).toContainText('검색을 취소했습니다.');await expect(chat.getByRole('button',{name:'검색 취소'})).toHaveCount(0);expect(log.verify).toHaveLength(5);
   // Ending the recommendation returns to address Q&A.
-  await chat.getByRole('button',{name:'추천 종료'}).click();await expect(page.locator('#ai-recommend-card').getByRole('button',{name:'AI 동네 추천 시작'})).toBeVisible();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toBeVisible();
+  await chat.getByRole('button',{name:'추천 종료'}).click();await expect(page.locator('.chat-recommend-start')).toBeVisible();await expect(chat.getByLabel('AI 챗봇 질문 입력')).toBeVisible();
 });
 
 // LIVE: OpenAI + Kakao search + Kakao walking routes.

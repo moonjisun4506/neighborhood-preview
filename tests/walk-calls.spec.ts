@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import {openDetail,selectMarker} from './helpers/zip-ui';
 // MOCK only: every /api request is fulfilled here, so no real Kakao/TMAP/DB call is made.
@@ -23,7 +25,7 @@ async function onScreen(cards:Locator){
 }
 const settle=async(state:{inflight:number})=>{await expect.poll(()=>state.inflight,{timeout:15000}).toBe(0);await new Promise(done=>setTimeout(done,1200));await expect.poll(()=>state.inflight).toBe(0);};
 
-test('MOCK 생활편의: only on-screen cards are walked, scrolling walks new ones, max 2 at once, no duplicates, cache hits never call',async({page})=>{
+test('MOCK 생활편의: only first on-screen cards are walked, scrolling never walks second places, max 2 at once, no duplicates, cache hits never call',async({page})=>{
   await page.setViewportSize({width:1440,height:600});
   const home={id:'walk-home',label:'집',address:'집',source:'kakao',coordinates:{lat:37.55,lng:126.91}};
   // 10 kinds × 2 places: the nearest (convenience-1) is already in the server cache.
@@ -48,10 +50,13 @@ test('MOCK 생활편의: only on-screen cards are walked, scrolling walks new on
   for(const id of hidden)if(!/-1$/.test(id))expect(walked(),id).not.toContain(id);// off-screen cards wait for scrolling
   expect(walked()).not.toContain('convenience-1');// cache hit: no walking API call
   expect(new Set(walked()).size).toBe(walked().length);expect(state.peak).toBeLessThanOrEqual(2);
-  // Scrolling to the end walks the newly visible card, still without duplicates or more than 2 at once.
-  const last=rows.last(),lastId=(await last.getAttribute('data-place-id'))!;expect(walked()).not.toContain(lastId);
-  await last.scrollIntoViewIfNeeded();await expect.poll(walked,{timeout:15000}).toContain(lastId);await settle(state);
-  await expect(last.locator('.walking-label')).toHaveText('도보 3분 · 210m');
+  // A second place remains idle even when scrolled into view. The first place of the last kind is eligible.
+  const last=rows.last(),lastId=(await last.getAttribute('data-place-id'))!;
+  await last.scrollIntoViewIfNeeded();await settle(state);expect(walked()).not.toContain(lastId);
+  const firstOfLast=rows.nth(18),firstId=(await firstOfLast.getAttribute('data-place-id'))!;
+  await firstOfLast.scrollIntoViewIfNeeded();await expect.poll(walked,{timeout:15000}).toContain(firstId);await settle(state);
+  await expect(firstOfLast.locator('.walking-label')).toHaveText('도보 3분 · 210m');
+  expect(walked().every(id=>/-1$/.test(id))).toBe(true);
   expect(new Set(walked()).size).toBe(walked().length);expect(state.peak).toBeLessThanOrEqual(2);
   // Reload: routes already looked up come from the tab/server cache, so they are never requested again.
   serverCache=new Set([cachedKey,...state.walks.map(w=>w.key)]);const before=new Set(walked());
@@ -79,7 +84,7 @@ test('MOCK quota: after a 한도 초과 answer no further walking request is sen
   for(const label of await rows.locator('.walking-label').allTextContents())expect(label).not.toMatch(/도보 \d+분/);// no guessed minutes
 });
 
-test('MOCK 치안: kinds toggled OFF are never walked automatically; turning one ON walks only its nearest 2',async({page})=>{
+test('MOCK 치안: kinds toggled OFF are never walked automatically; turning one ON walks only its nearest 1',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   const origin={lat:37.55,lng:126.91},home={id:'walk-safety-home',label:'집',address:'집',source:'kakao',coordinates:origin};
   const police=[300,700,1500].map((m,i)=>({id:'police-'+(i+1),name:'검증경찰서'+(i+1),kind:'police',address:'주소',coordinates:{lat:origin.lat+m/111195,lng:origin.lng},distanceMeters:m}));
@@ -97,8 +102,8 @@ test('MOCK 치안: kinds toggled OFF are never walked automatically; turning one
   await expect(panel.locator('.facility-result[data-infra-id]')).toHaveCount(4);await page.waitForTimeout(1500);
   expect(state.walks).toHaveLength(0);// both kinds OFF: the list is shown, nothing is walked
   await toggles.getByRole('button',{name:'경찰서 보이기'}).click();
-  await expect.poll(()=>state.walks.length).toBe(2);await settle(state);
-  expect(state.walks.map(w=>w.key).sort()).toEqual([at(police[0].coordinates),at(police[1].coordinates)].sort());// nearest 2 police only; 3rd police and the OFF patrol wait for a selection
+  await expect.poll(()=>state.walks.length).toBe(1);await settle(state);
+  expect(state.walks.map(w=>w.key)).toEqual([at(police[0].coordinates)]);// nearest police only; 3rd police and the OFF patrol wait for a selection
   await expect(panel.locator('.facility-result[data-infra-id="police-1"] .walking-label')).toHaveText('도보 6분 · 410m');
   await expect(panel.locator('.facility-result[data-infra-id="police-3"] .walking-label')).toHaveText('선택 시 확인');
 });

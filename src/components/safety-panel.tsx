@@ -22,7 +22,7 @@ function SafeRouteGroup({routeSentence}:{routeSentence:string}){
 /** 주변 안전 인프라: 실제 위치가 확인된 경찰서·지구대·파출소만. 도보 시간은 기존 도보 캐시만 읽고, 선택할 때 팝업에서 조회한다. */
 function SafetyInfraList(){
   const {infra,infraFocusId,focusInfra,retry,routes,routesSupported,routeFocusId,infraKinds}=useSafety(),result=infra?.result,list=useRef<HTMLElement>(null);
-  // 켜 둔 종류의 가까운 2곳만 화면에 보일 때 자동 조회한다(꺼 둔 종류·안심귀갓길·범죄주의구간은 도보 API를 부르지 않는다). 나머지는 선택할 때 조회.
+  // 켜 둔 종류의 가까운 1곳만 화면에 보일 때 자동 조회한다(꺼 둔 종류·안심귀갓길·범죄주의구간은 도보 API를 부르지 않는다). 나머지는 선택할 때 조회.
   const routeSentence=routesSupported&&routes?.status!=='done'&&routes?.status!=='error'?'안심귀갓길 확인 중…':safeRouteSummary({supported:routesSupported,result:routes?.result??null,radius:safeRouteRadius});
   const shown=safetyInfraKinds.flatMap(([kind])=>(result?.places??[]).filter(p=>p.kind===kind));
   useWalkingData(shown.map(p=>p.coordinates));const autoIds=safetyAutoWalkIds(result?.places??[],infraKinds);

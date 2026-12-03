@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test,expect} from '@playwright/test';
 import {closeDetail,openDetail} from './helpers/zip-ui';
 import {classifyPolice,safetyInfraSummary,type SafetyInfraResult} from '../src/lib/safety-infra';
@@ -58,7 +60,7 @@ for(const width of [1440,390])test(`MOCK 치안 tab: safety infrastructure list 
   expect(infraCalls).toBe(1);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
 
-test('MOCK 치안 auto walking: only kinds toggled ON, nearest 2 each, only while the list is on screen, cached reuse, failures never become minutes',async({page})=>{
+test('MOCK 치안 auto walking: only kinds toggled ON, nearest 1 each, only while the list is on screen, cached reuse, failures never become minutes',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   const home={id:'safety-walk-home',label:'집',address:'집',source:'kakao',coordinates:origin},at=(d:{lat:number;lng:number})=>`${d.lat.toFixed(6)},${d.lng.toFixed(6)}`;
   const place=(id:string,name:string,kind:'police'|'patrol',m:number,sign=1)=>({id,name,kind,address:'검증 주소',coordinates:{lat:origin.lat+sign*m/111195,lng:origin.lng},distanceMeters:m});
@@ -78,18 +80,19 @@ test('MOCK 치안 auto walking: only kinds toggled ON, nearest 2 each, only whil
   // 1·4) Both kinds OFF: the list is shown, nothing is walked.
   await openDetail(page,'치안');const panel=page.getByRole('region',{name:'주변 안전 인프라'}),label=(id:string)=>panel.locator(`.facility-result[data-infra-id="${id}"] .walking-label`);
   await expect(panel.locator('.facility-result[data-infra-id]')).toHaveCount(5);await page.waitForTimeout(1500);expect(walks).toHaveLength(0);
-  // 2) 경찰서 ON: only its nearest 2 are walked; the 3rd waits for a selection. 6) A failed route shows no minutes.
+  // 2) 경찰서 ON: only its nearest 1 is walked; the 3rd waits for a selection. 6) A failed route shows no minutes.
   await showToggles();await toggles.getByRole('button',{name:'경찰서 보이기'}).click();
-  await expect.poll(()=>walks.length).toBe(2);await page.waitForTimeout(1000);
-  expect([...walks].sort()).toEqual([at(police[0].coordinates),failing].sort());
+  await expect.poll(()=>walks.length).toBe(1);await page.waitForTimeout(1000);
+  expect(walks).toEqual([at(police[0].coordinates)]);
+  await panel.locator('.facility-result[data-infra-id="police-2"]').click();await expect(label('police-2')).toHaveText('도보 확인 불가');expect(walks).toHaveLength(2);
   await expect(label('police-1')).toHaveText('도보 6분 · 410m');await expect(label('police-2')).not.toHaveText(/도보 \d+분/);await expect(label('police-3')).toHaveText('선택 시 확인');
   // 3) Not on screen → not walked: with the detail closed, turning 지구대·파출소 ON walks nothing until the list is visible again.
   await closeDetail(page);await showToggles();await toggles.getByRole('button',{name:'지구대·파출소 보이기'}).click();await page.waitForTimeout(1500);expect(walks).toHaveLength(2);
-  await openDetail(page,'치안');await expect.poll(()=>walks.length).toBe(4);await page.waitForTimeout(1000);
-  expect(walks.slice(2).sort()).toEqual([at(patrol[0].coordinates),at(patrol[1].coordinates)].sort());
+  await openDetail(page,'치안');await expect.poll(()=>walks.length).toBe(3);await page.waitForTimeout(1000);
+  expect(walks.slice(2)).toEqual([at(patrol[0].coordinates)]);expect(walks).not.toContain(at(patrol[1].coordinates));
   expect(walks.filter(w=>w===failing)).toHaveLength(1);// the failed route is not retried automatically
   // 5·7) Selecting a walked place (list → marker → popup) reuses the cached route: no new walking call.
   const row=panel.locator('.facility-result[data-infra-id="police-1"]');await row.click();await expect(row).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.safety-infra-marker[data-infra-id="police-1"]')).toHaveClass(/is-selected/);
-  await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 6분 · 410m');expect(walks).toHaveLength(4);
+  await expect(page.getByRole('dialog',{name:'시설 상세 정보'})).toContainText('도보 6분 · 410m');expect(walks).toHaveLength(3);
 });

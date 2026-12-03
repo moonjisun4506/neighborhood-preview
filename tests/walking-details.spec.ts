@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 
 import {openHomeSearch,openDetail,closeDetail,selectMarker,chooseHouse} from './helpers/zip-ui';
 import {test,expect} from '@playwright/test';

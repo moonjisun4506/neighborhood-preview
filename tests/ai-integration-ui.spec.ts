@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test,expect} from '@playwright/test';
 import {oneLineSummary} from '../src/lib/one-line-summary.server';
 import {anchorVerdict,zoneStatus,type Zone,type Conditions,type Check,type ZoneResult} from '../src/lib/recommend';

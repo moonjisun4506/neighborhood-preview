@@ -1,3 +1,5 @@
+import {installMockMap} from './helpers/mock-map';
+installMockMap();
 import {test,expect} from '@playwright/test';
 import fixture from './fixtures/monthly-transit.production.json';
 import {openDetail,closeDetail} from './helpers/zip-ui';
