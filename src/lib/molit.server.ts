@@ -1,5 +1,5 @@
 import {RentError,parseRentXml} from './molit-xml';
-import {type HousingType,type RentTrade} from './rent';
+import {rentCacheTtl,type HousingType,type RentTrade} from './rent';
 const endpoints={sh:'SHRent',rh:'RHRent',offi:'OffiRent'} as const;
 const cache=new Map<string,{expires:number;trades:RentTrade[];total:number;excluded:number;retrievedAt:string}>();
 export async function rentRegion(lat:number,lng:number){
@@ -32,7 +32,7 @@ export async function loadRent(code:string,month:string,type:HousingType){
     if(parsed.page!==null&&parsed.page!==page)throw new RentError('PAGE','거래 페이지 응답이 요청과 달라 통계를 제공하지 않습니다.');
     if(page>1&&parsed.total!==total)throw new RentError('CHANGED','조회 중 거래 자료가 변경되었습니다. 다시 조회해 주세요.');
     total=parsed.total;received+=parsed.itemsCount;excluded+=parsed.excluded;trades.push(...parsed.trades);
-    if(received===total){if(total>0&&!trades.length)throw new RentError('FIELDS','거래의 필수 금액·지역·계약일을 확인할 수 없어 통계를 제공하지 않습니다.');const value={trades,total,excluded,retrievedAt:new Date().toISOString(),expires:Date.now()+15*60*1000};if(cache.size>=50)cache.delete(cache.keys().next().value!);cache.set(identity,value);return value;}
+    if(received===total){if(total>0&&!trades.length)throw new RentError('FIELDS','거래의 필수 금액·지역·계약일을 확인할 수 없어 통계를 제공하지 않습니다.');const value={trades,total,excluded,retrievedAt:new Date().toISOString(),expires:Date.now()+rentCacheTtl};if(cache.size>=50)cache.delete(cache.keys().next().value!);cache.set(identity,value);return value;}
     if(!parsed.itemsCount||received>total)break;
   }
   throw new RentError('INCOMPLETE','전체 거래 자료를 확보하지 못해 통계를 제공하지 않습니다. 다시 조회해 주세요.');

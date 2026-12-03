@@ -2,7 +2,7 @@
 import {searchRadius} from '@/lib/facilities';
 import {useEffect,useReducer,useRef,useState} from 'react';
 import {housingTypes,rentMonths} from '@/lib/rent';
-import {compareAddress,compareJourney,comparisonFacilities,comparisonStations,type ComparisonData} from '@/lib/comparison';
+import {compareAddress,compareJourney,comparisonFacilities,comparisonStations,comparisonKeys,comparisonRecord,comparisonChanges,comparisonResult,comparisonParts,emptyComparisonState,type CompareOptions,type ComparisonPart,type ComparisonData} from '@/lib/comparison';
 import type {AddressRecord,Coordinates} from '@/lib/demo-data';
 import {fetchWalking,peekWalking,subscribeRoutes,walkingStatus} from '@/lib/route-client';
 import {monthlyFormula} from '@/lib/transit';
@@ -13,16 +13,51 @@ import {useAutoWalk} from './facility-walking';
 import {formatComparisonText} from '@/lib/compare-summary-format';
 export function useComparison(items:AddressRecord[]){
   // 비교 조건은 주택 유형만 고른다. 월세는 가장 최근 계약월·보증금 제한 없음, 교통비는 주요 장소 화면의 월 이용 일수·왕복 설정을 쓴다.
-  const {data}=useApp();const [info,setInfo]=useState(false);const [type,setType]=useState('sh'),[month]=useState(()=>rentMonths()[0]),min='0',max='';
-  const [results,setResults]=useState<Record<string,ComparisonData>>({}),[loading,setLoading]=useState(false),[queried,setQueried]=useState(''),[revision,setRevision]=useState(0);const abort=useRef<AbortController|null>(null);
-  useEffect(()=>{const times=Object.values(results).flatMap(r=>r.routes?.expiresAt?[Date.parse(r.routes.expiresAt)]:[]);if(!times.length)return;const timer=setTimeout(()=>setResults(old=>Object.fromEntries(Object.entries(old).map(([id,r])=>[id,r.routes?.expiresAt&&Date.parse(r.routes.expiresAt)<=Date.now()?{...r,routes:undefined,routeError:'경로 자료 유효기간 만료 · 교통 탭에서 다시 조회해 주세요.'}:r]))),Math.max(0,Math.min(...times)-Date.now()));return()=>clearTimeout(timer);},[results]);
-  const signature=JSON.stringify({items:items.map(a=>[a.id,a.coordinates]),radius:searchRadius,destination:data.destinationLocation,days:data.commuteDays,roundTrip:data.commuteRoundTrip,type,month,min,max});
-  useEffect(()=>{abort.current?.abort();setLoading(false);setResults({});setQueried('');return()=>abort.current?.abort();},[signature]);
-  async function run(event:React.FormEvent){event.preventDefault();abort.current?.abort();const controller=new AbortController();abort.current=controller;setResults({});setQueried(signature);setRevision(v=>v+1);setLoading(true);
-    try{for(const item of items){if(controller.signal.aborted)break;const result=await compareAddress(item,{radius:searchRadius,destination:data.destinationLocation,days:data.commuteDays,roundTrip:data.commuteRoundTrip,type,month,min,max},controller.signal);if(!controller.signal.aborted)setResults(old=>({...old,[item.id]:result}));}}catch{/* Cancellation hides stale results. */}finally{if(!controller.signal.aborted)setLoading(false);}
-  }
-  const controls=<section className="comparison-controls white-panel"><div className="comparison-head"><h2>비교 조건</h2><button type="button" className="info-btn" aria-expanded={info} aria-controls="compare-info" aria-label="비교 기준 보기" onClick={()=>setInfo(v=>!v)}>ⓘ</button></div>{info&&<div id="compare-info" className="info-box"><p><b>월세</b> 선택한 주택 유형의 지난달({`${month.slice(0,4)}년 ${Number(month.slice(4))}월`}) 계약 거래 · 보증금 제한 없음 · 시·군·구 중간값 (국토교통부 실거래가)</p><p><b>월 교통비</b> 가는 편 요금 × 2(왕복일 때) × 월 이용 일수 · 이용 일수와 왕복 여부는 주요 장소 화면 설정을 따름</p><p><b>주요 장소까지</b> 대중교통 경로 중 가장 빠른 것, 없으면 실제 도보 경로</p><p><b>시설·정류장</b> 각 주소에서 2km 안, 직선거리 가까운 순 (카카오 장소 검색) · 도보 시간은 실제 경로가 확인된 곳만</p><p><b>소음</b> 각 주소 반경 1km 공식 측정지점 값 · 집 내부 소음이 아님</p></div>}<form onSubmit={run}><div className="rent-fields"><label>주택 유형<select value={type} onChange={e=>setType(e.target.value)}>{Object.entries(housingTypes).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div><button className="ui-button selected" disabled={loading||items.length<2} type="submit">{loading?'같은 조건으로 조회 중…':'같은 조건으로 비교 조회'}</button></form></section>;
-  function cell(key:string,id:string){const result=queried===signature?results[id]:undefined;if(!result)return <><strong>정보 없음</strong><p>{loading&&queried===signature?'실제 자료 조회 중…':'주택 유형을 고르고 비교 조회를 눌러 주세요.'}</p></>;if(result.unavailable)return <p>{result.unavailable}</p>;
+  const {data,ready,comparisonState,setComparisonState,comparisonScope}=useApp();const [info,setInfo]=useState(false);
+  const state=comparisonState.scope===comparisonScope?comparisonState:emptyComparisonState(comparisonScope);
+  const type=state.type,[month]=useState(()=>rentMonths()[0]),min='0',max='';
+  const [loading,setLoading]=useState(false),[revision,setRevision]=useState(0),[expiry,setExpiry]=useState(0),handledRevision=useRef(0);
+  const options:CompareOptions={radius:searchRadius,destination:data.destinationLocation,days:data.commuteDays,roundTrip:data.commuteRoundTrip,type,month,min,max};
+  // Days/round-trip only change local calculations, not the fetched facts.
+  const signature=JSON.stringify([comparisonScope,items.map(a=>comparisonKeys(a,options))]);
+  const live=useRef({signature,scope:comparisonScope});live.current={signature,scope:comparisonScope};
+  const results:Record<string,ComparisonData>={};for(const item of items){const record=comparisonRecord(state,comparisonScope,item);if(record)results[item.id]=record.result;}
+  const setType=(value:string)=>setComparisonState(old=>({...old,type:value}));
+  useEffect(()=>{setComparisonState(old=>{
+    if(old.scope!==comparisonScope)return old;
+    const records=Object.fromEntries(items.flatMap(a=>{const record=comparisonRecord(old,comparisonScope,a);return record?[[a.id,record]]:[];}));
+    return Object.keys(records).length===Object.keys(old.records).length?old:{...old,records};
+  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[signature,setComparisonState]);
+  useEffect(()=>{
+    const times=items.flatMap(a=>Object.values(comparisonRecord(state,comparisonScope,a)?.expires??{})).filter((t):t is number=>typeof t==='number'&&t>Date.now());
+    if(!times.length)return;const timer=setTimeout(()=>setExpiry(v=>v+1),Math.max(0,Math.min(...times)-Date.now())+1);return()=>clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[state.records,signature]);
+  useEffect(()=>{
+    if(!ready||comparisonScope===null||!state.started||items.length<2){setLoading(false);return;}
+    const controller=new AbortController(),force=revision!==handledRevision.current;
+    const tasks=items.map(address=>{const previous=comparisonRecord(state,comparisonScope,address);return {address,previous,parts:force?[...comparisonParts]:comparisonChanges(previous,address,options)};}).filter(t=>t.parts.length);
+    if(!tasks.length){setLoading(false);return;}
+    setLoading(true);
+    // Scheduling avoids duplicate work during StrictMode's effect setup/cleanup probe.
+    const timer=setTimeout(()=>{handledRevision.current=revision;void (async()=>{
+      try{for(const {address,previous,parts} of tasks){
+        const result=await compareAddress(address,options,controller.signal,previous?.result,parts);
+        if(controller.signal.aborted||live.current.signature!==signature||live.current.scope!==comparisonScope)return;
+        const record=comparisonResult(address,options,result,parts,previous);
+        setComparisonState(old=>old.scope===comparisonScope?{...old,records:{...old.records,[address.id]:record}}:old);
+      }}catch{/* Aborted or obsolete requests never publish results. */}finally{if(!controller.signal.aborted)setLoading(false);}
+    })();},0);
+    return()=>{clearTimeout(timer);controller.abort();};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[ready,comparisonScope,state.started,signature,revision,expiry,setComparisonState]);
+  function run(event:React.FormEvent){event.preventDefault();setComparisonState(old=>({...old,started:true}));setRevision(v=>v+1);}
+  const controls=<section className="comparison-controls white-panel"><div className="comparison-head"><h2>비교 조건</h2><button type="button" className="info-btn" aria-expanded={info} aria-controls="compare-info" aria-label="비교 기준 보기" onClick={()=>setInfo(v=>!v)}>ⓘ</button></div>{info&&<div id="compare-info" className="info-box"><p><b>월세</b> 선택한 주택 유형의 지난달({`${month.slice(0,4)}년 ${Number(month.slice(4))}월`}) 계약 거래 · 보증금 제한 없음 · 시·군·구 중간값 (국토교통부 실거래가)</p><p><b>월 교통비</b> 가는 편 요금 × 2(왕복일 때) × 월 이용 일수 · 이용 일수와 왕복 여부는 주요 장소 화면 설정을 따름</p><p><b>주요 장소까지</b> 대중교통 경로 중 가장 빠른 것, 없으면 실제 도보 경로</p><p><b>시설·정류장</b> 각 주소에서 2km 안, 직선거리 가까운 순 (카카오 장소 검색) · 도보 시간은 실제 경로가 확인된 곳만</p><p><b>소음</b> 각 주소 반경 1km 공식 측정지점 값 · 집 내부 소음이 아님</p></div>}<form onSubmit={run}><div className="rent-fields"><label>주택 유형<select value={type} onChange={e=>setType(e.target.value)}>{Object.entries(housingTypes).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div><button className="ui-button selected" disabled={loading||items.length<2||!ready||comparisonScope===null} type="submit">{loading?'같은 조건으로 조회 중…':'같은 조건으로 비교 조회'}</button></form></section>;
+  function cell(key:string,id:string){const result=results[id];if(!result)return <><strong>정보 없음</strong><p>{loading?'실제 자료 조회 중…':'주택 유형을 고르고 비교 조회를 눌러 주세요.'}</p></>;if(result.unavailable)return <p>{result.unavailable}</p>;
+    const address=items.find(a=>a.id===id)!;const part=({facilities:'facilities',transit:'nearby',route:'routes',cost:'routes',rent:'rent',noise:'noise'} as Record<string,ComparisonPart>)[key];
+    if(part&&comparisonChanges(comparisonRecord(state,comparisonScope,address),address,options).includes(part))return <p role="status">실제 자료 조회 중…</p>;
     const origin=items.find(a=>a.id===id)?.coordinates??null;
     if(key==='facilities')return origin?<FacilitiesCell origin={origin} facilities={result.facilities}/>:<p>정보 없음</p>;
     if(key==='transit')return result.nearby?(origin?<TransitCell origin={origin} nearby={result.nearby}/>:<p>정보 없음</p>):<p>정보 없음 · {result.transitError}</p>;
@@ -34,7 +69,7 @@ export function useComparison(items:AddressRecord[]){
     if(key==='rent'){const rent=result.rent;return rent?<><strong className="cmp-key">{rent.statistics.medianRent===null?'정보 없음':`월세 중위값 ${rent.statistics.medianRent.toLocaleString()}만원`}</strong><small>{rent.region.name} · {housingTypes[rent.type]} · 지역 통계</small><details className="cmp-more"><summary>자세히 보기</summary><p>{rent.month.slice(0,4)}년 {rent.month.slice(4)}월 · 거래 {rent.statistics.count}건 · 보증금 중위값 {rent.statistics.medianDeposit===null?'정보 없음':`${rent.statistics.medianDeposit.toLocaleString()}만원`}</p>{rent.statistics.smallSample&&<p>표본 부족 · 5건 미만</p>}<p>개별 집의 계약 월세가 아닌 시·군·구 참고 통계입니다.</p></details></>:<p>정보 없음 · {result.rentError}</p>;}
     return <strong>정보 없음</strong>;
   }
-  const done=queried===signature&&!loading&&items.length>=2&&items.every(a=>Boolean(results[a.id])&&!results[a.id].unavailable);
+  const done=state.started&&!loading&&items.length>=2&&items.every(a=>Boolean(results[a.id])&&!results[a.id].unavailable&&!comparisonChanges(comparisonRecord(state,comparisonScope,a),a,options).length);
   const ai=done?<CompareSummaryPanel houses={items.map((a,i)=>({name:'집 '+'ABC'[i],result:results[a.id],origin:a.coordinates??null}))} destination={data.destinationLocation?.source==='kakao'?data.destinationLocation.coordinates:null} destinationName={data.destination||data.destinationLocation?.label||null} days={data.commuteDays} roundTrip={data.commuteRoundTrip}/>:<section className="white-panel ai-panel cmp-summary"><h2>✨ AI 집 비교 요약</h2><p>{loading?'비교 조회가 끝나면 요약이 표시돼요.':'같은 조건으로 비교 조회를 완료하면 요약이 표시돼요.'}</p></section>;
   return {controls,cell,ai};
 }

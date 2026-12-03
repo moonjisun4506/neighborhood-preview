@@ -1,6 +1,7 @@
 'use client';
-import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
+import {createContext,useContext,useEffect,useRef,useState,type ReactNode,type Dispatch,type SetStateAction} from 'react';
 import {accountLeaving,useAuth} from './auth-provider';
+import {emptyComparisonState,type ComparisonState} from '@/lib/comparison';
 import type {AiSummary} from '@/lib/ai-summary';
 import {useSavedDatabase,cloudIdsKey} from './saved-database';
 import {mapRadius} from '@/lib/facilities';
@@ -14,7 +15,7 @@ export type Data = {
   legacyPreferences?: Record<string,unknown>;
 };
 const initial:Data={aiSummaries:{},addresses:demoAddresses,selectedId:null,saved:[],compare:[],notes:{},search:'',destination:'',destinationType:'school',destinationName:'',radius:500,layers:facilityCategories.map(c=>c[0]),mapCenter:null,facilityLayerVersion:1,destinationLocation:null,commuteDays:20,commuteRoundTrip:true};
-const Context=createContext<{data:Data;ready:boolean;update:(patch:Partial<Data>)=>void;notify:(s:string)=>void;toggleSaved:(id:string)=>void;toggleCompare:(id:string)=>void;selectAddress:(id:string)=>void;chooseAddress:(address:AddressRecord)=>void;addManualAddress:(query:string)=>string;selected:AddressRecord|undefined;storageAccount:string|null;storageStatus:string;storageError:string;storageBusy:boolean;cloudIds:string[];retryStorage:()=>Promise<void>;saveAddress:(id:string)=>Promise<boolean>;saveMemo:(id:string,memo:string)=>Promise<boolean>}>(null!);
+const Context=createContext<{comparisonState:ComparisonState;setComparisonState:Dispatch<SetStateAction<ComparisonState>>;comparisonScope:string|null;data:Data;ready:boolean;update:(patch:Partial<Data>)=>void;notify:(s:string)=>void;toggleSaved:(id:string)=>void;toggleCompare:(id:string)=>void;selectAddress:(id:string)=>void;chooseAddress:(address:AddressRecord)=>void;addManualAddress:(query:string)=>string;selected:AddressRecord|undefined;storageAccount:string|null;storageStatus:string;storageError:string;storageBusy:boolean;cloudIds:string[];retryStorage:()=>Promise<void>;saveAddress:(id:string)=>Promise<boolean>;saveMemo:(id:string,memo:string)=>Promise<boolean>}>(null!);
 function isAddress(v:unknown):v is AddressRecord {
   if(!v||typeof v!=='object')return false;
   const a=v as AddressRecord;
@@ -47,6 +48,10 @@ export function AppProvider({children}:{children:ReactNode}){
     }catch{}try{const ids:string[]=JSON.parse(localStorage.getItem(cloudIdsKey)??'[]');setData(d=>({...d,saved:d.saved.filter(id=>!ids.includes(id)),compare:d.compare,notes:Object.fromEntries(Object.entries(d.notes).filter(([id])=>!ids.includes(id)))}));}catch{}setReady(true);
   },[]);
   const {auth,sessionExpired}=useAuth();
+  // Runtime state only: reuse the shared provider across pages; never serialize route results.
+  const [comparisonState,setComparisonState]=useState<ComparisonState>(()=>emptyComparisonState(null));
+  const comparisonScope=auth.status==='loading'?null:auth.status==='user'?'user:'+auth.username:'guest';
+  useEffect(()=>{setComparisonState(old=>old.scope===comparisonScope?old:emptyComparisonState(comparisonScope));},[comparisonScope]);
   const database=useSavedDatabase(data,setData,ready,setMessage,sessionExpired);
   // Signed in: account memos live in the DB only, so they are not written to this browser's storage.
   const accountIds=database.storageAccount?database.cloudIds:null;
@@ -76,6 +81,6 @@ export function AppProvider({children}:{children:ReactNode}){
     const id='address-'+crypto.randomUUID();const record:AddressRecord={id,label,address:label,coordinates:null,source:'manual'};
     setData(d=>({...d,addresses:[...d.addresses,record],selectedId:id,mapCenter:null}));return id;
   };
-  return <Context.Provider value={{...database,data,ready,update,notify:setMessage,toggleSaved,toggleCompare,selectAddress,chooseAddress,addManualAddress,selected:data.addresses.find(a=>a.id===data.selectedId)}}>{children}{database.storageError&&<div className="storage-notice" role="alert">{database.storageError}<button type="button" onClick={()=>{void database.retryStorage();}}>DB 연결 다시 시도</button></div>}<div role="status" className="toast" aria-live="polite">{message}</div></Context.Provider>;
+  return <Context.Provider value={{...database,comparisonState,setComparisonState,comparisonScope,data,ready,update,notify:setMessage,toggleSaved,toggleCompare,selectAddress,chooseAddress,addManualAddress,selected:data.addresses.find(a=>a.id===data.selectedId)}}>{children}{database.storageError&&<div className="storage-notice" role="alert">{database.storageError}<button type="button" onClick={()=>{void database.retryStorage();}}>DB 연결 다시 시도</button></div>}<div role="status" className="toast" aria-live="polite">{message}</div></Context.Provider>;
 }
 export const useApp=()=>useContext(Context);

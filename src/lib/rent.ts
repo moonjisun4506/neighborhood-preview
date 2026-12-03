@@ -1,3 +1,4 @@
+export const rentCacheTtl=15*60*1000;
 export const housingTypes={sh:'단독·다가구',rh:'연립·다세대',offi:'오피스텔'} as const;
 export type HousingType=keyof typeof housingTypes;
 export type RentTrade={deposit:number;monthlyRent:number;year:number;month:number;day:number;houseType:string};
