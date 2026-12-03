@@ -2035,6 +2035,8 @@ a.menubar-item, .menubar-brand { color: var(--ink); text-decoration: none; }
 .cmp-summary p, .cmp-summary li { margin: 2px 0; font-size: 13px; line-height: 1.6; }
 .cmp-summary ul { margin: 2px 0; padding-left: 18px; }
 .cmp-summary .cmp-summary-conclusion { font-weight: 700; }
+/* Match conclusion line spacing; override only the inline paragraph gaps. */
+.cmp-summary .cmp-summary-line, .cmp-summary > ul > li { margin-block: 0 !important; }
 /* 저장한 집 카드: 주소 지도 썸네일 */
 .dossier-visual { display: grid; gap: 8px; align-content: start; }
 .saved-map-thumb { display: block; width: 100%; padding: 0; overflow: hidden; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; cursor: pointer; }
