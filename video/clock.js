@@ -6,7 +6,7 @@
  *     진짜 시간이 아니라 __advance(밀리초)를 부를 때만 흐르게 해요.
  *     그래서 화면을 찍는 데 오래 걸려도 영상 속 움직임은 매끄러워요.
  *   - 서버 응답(fetch)은 진짜 시간으로 와요. 기다리는 동안은 record.js가 알아서 건너뛰어요.
- *   - 앱 화면 위 연출 도구: 마우스 커서(__click), 강조 테두리(__ring), 스포트라이트(__spot),
+ *   - 앱 화면 위 연출 도구: 마우스 커서(__click), 강조(__ring: 노란 선 + 주변 살짝 어둡게), 스포트라이트(__spot),
  *     글자 입력(__type), 선택 상자(__select), 부드러운 스크롤(__scrollTo)
  * Heyhyehye/day-app 의 video/clock.js 를 이 앱(Next.js, 카카오 지도)에 맞게 고쳤어요.
  * ===================================================================== */
@@ -214,31 +214,83 @@
   // 커서 없이 바로 누르기 (화면 밖 준비용)
   window.__rawClick = function (sel) { var el = $(sel); if (!el) return false; el.click(); return true; };
 
-  // ----- 강조 테두리 (스티커처럼 먹색 테두리 + 노란 빛) -----
+  // 화면에 실제로 보이는 부분만 재요 (스크롤 상자 밖으로 잘린 부분은 빼요)
+  function visibleRect(el) {
+    var r = el.getBoundingClientRect();
+    var L = r.left, T = r.top, R = r.right, B = r.bottom;
+    for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      var cs = getComputedStyle(p), clipX = /hidden|auto|scroll|clip/.test(cs.overflowX), clipY = /hidden|auto|scroll|clip/.test(cs.overflowY);
+      if (!clipX && !clipY) continue;
+      var pr = p.getBoundingClientRect();
+      if (clipX) { L = Math.max(L, pr.left + p.clientLeft); R = Math.min(R, pr.left + p.clientLeft + p.clientWidth); }
+      if (clipY) { T = Math.max(T, pr.top + p.clientTop); B = Math.min(B, pr.top + p.clientTop + p.clientHeight); }
+    }
+    var cut = { l: L > r.left + 0.5 || L < 0, t: T > r.top + 0.5 || T < 0, r: R < r.right - 0.5 || R > innerWidth, b: B < r.bottom - 0.5 || B > innerHeight };
+    L = Math.max(L, 0); T = Math.max(T, 0); R = Math.min(R, innerWidth); B = Math.min(B, innerHeight);
+    return { left: L, top: T, right: R, bottom: B, width: Math.max(0, R - L), height: Math.max(0, B - T), cut: cut };
+  }
+  // 강조할 상자: 여백(pad)만큼 바깥으로, 잘린 쪽은 바깥으로 넘치지 않게 안쪽으로 붙여요
+  function focusBox(el, pad, radius) {
+    var v = visibleRect(el);
+    if (v.width < 4 || v.height < 4) return null;
+    var x = v.cut.l ? v.left + 3 : v.left - pad, y = v.cut.t ? v.top + 3 : v.top - pad;
+    var w = (v.cut.r ? v.right - 3 : v.right + pad) - x, h = (v.cut.b ? v.bottom - 3 : v.bottom + pad) - y;
+    var rad = radius != null ? radius : (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 10) + pad;
+    return { x: x, y: y, w: w, h: h, r: Math.max(4, Math.min(rad, w / 2, h / 2)) };
+  }
+
+  // ----- 주변 살짝 어둡게: 강조 중인 곳만 구멍을 뚫어 밝게 둬요 (여러 개가 겹쳐도 한 번만 어두워져요) -----
+  var holes = [], dimEl = null, SVGNS = 'http://www.w3.org/2000/svg';
+  function drawDim() {
+    if (!dimEl) dimEl = overlay('left:0;top:0;width:100vw;height:100vh;z-index:2147483400;');
+    var level = 0;
+    holes.forEach(function (h) { level = Math.max(level, h.a * h.k); });
+    if (level < 0.002) { dimEl.innerHTML = ''; return; }
+    var W = innerWidth, H = innerHeight, m = '';
+    holes.forEach(function (h) {
+      var g = Math.round(255 * (1 - h.a));
+      m += '<rect x="' + h.b.x + '" y="' + h.b.y + '" width="' + h.b.w + '" height="' + h.b.h + '" rx="' + h.b.r + '" fill="rgb(' + g + ',' + g + ',' + g + ')"/>';
+    });
+    dimEl.innerHTML = '<svg xmlns="' + SVGNS + '" width="' + W + '" height="' + H + '" style="display:block"><defs><mask id="vdm" maskUnits="userSpaceOnUse" x="0" y="0" width="' + W + '" height="' + H + '">' +
+      '<rect width="' + W + '" height="' + H + '" fill="#fff"/>' + m + '</mask></defs>' +
+      '<rect width="' + W + '" height="' + H + '" fill="rgb(42,42,40)" fill-opacity="' + level.toFixed(3) + '" mask="url(#vdm)"/></svg>';
+  }
+  function addHole(b, k, inDur, holdMs, outDur) {
+    var h = { b: b, k: k, a: 0 };
+    holes.push(h);
+    __tween({ from: 0, to: 1, dur: inDur, ease: 'out', apply: function (v) { h.a = v; drawDim(); } });
+    __tween({ from: 1, to: 0, dur: outDur, delay: holdMs, apply: function (v) { h.a = v; drawDim(); },
+      done: function () { holes.splice(holes.indexOf(h), 1); drawDim(); } });
+  }
+
+  // ----- 강조: 얇은 노란 선이 요소 둘레를 한 바퀴 그리고, 주변은 살짝 어두워져요 -----
   window.__ring = function (sel, dur, pad, radius) {
     var el = $(sel);
     if (!el) { console.error('ring: 못 찾음 ' + sel); return false; }
-    pad = pad == null ? 6 : pad;
-    var r = el.getBoundingClientRect();
-    var rad = radius != null ? radius : (parseFloat(getComputedStyle(el).borderRadius) || 12) + pad;
-    var box = overlay('left:' + (r.left - pad) + 'px;top:' + (r.top - pad) + 'px;width:' + (r.width + pad * 2) + 'px;height:' + (r.height + pad * 2) + 'px;' +
-      'border-radius:' + rad + 'px;box-shadow:0 0 0 3px ' + INK + ', 0 0 0 9px ' + YELLOW + ';opacity:0;');
-    __tween({ from: 0, to: 1, dur: 260, ease: 'out', apply: function (v) { box.style.opacity = v; box.style.transform = 'scale(' + (1.06 - 0.06 * v) + ')'; } });
-    __tween({ from: 1, to: 0, dur: 300, delay: Math.max(300, (dur || 1600) - 300), apply: function (v) { box.style.opacity = v; }, done: function () { box.remove(); } });
+    var b = focusBox(el, pad == null ? 6 : pad, radius);
+    if (!b) return true;
+    dur = dur || 1600;
+    var M = 14, W = b.w + M * 2, H = b.h + M * 2;
+    var box = overlay('left:' + (b.x - M) + 'px;top:' + (b.y - M) + 'px;width:' + W + 'px;height:' + H + 'px;');
+    box.innerHTML = '<svg xmlns="' + SVGNS + '" width="' + W + '" height="' + H + '" style="display:block;overflow:visible">' +
+      '<rect class="glow" x="' + M + '" y="' + M + '" width="' + b.w + '" height="' + b.h + '" rx="' + b.r + '" fill="none" stroke="' + YELLOW + '" stroke-width="7" opacity="0" style="filter:blur(5px)"/>' +
+      '<rect class="line" x="' + M + '" y="' + M + '" width="' + b.w + '" height="' + b.h + '" rx="' + b.r + '" pathLength="100" fill="none" stroke="' + YELLOW + '" stroke-width="3" stroke-linecap="round" stroke-dasharray="100 100" stroke-dashoffset="100"/></svg>';
+    var line = box.querySelector('.line'), glow = box.querySelector('.glow');
+    addHole(b, 0.2, 320, Math.max(320, dur - 320), 320);
+    __tween({ from: 0, to: 1, dur: 520, ease: 'out', apply: function (v) {
+      line.setAttribute('stroke-dashoffset', (100 * (1 - v)).toFixed(2)); glow.setAttribute('opacity', (0.55 * v).toFixed(3)); } });
+    __tween({ from: 1, to: 0, dur: 300, delay: Math.max(560, dur - 300), apply: function (v) { box.style.opacity = v; }, done: function () { box.remove(); } });
     return true;
   };
 
-  // ----- 스포트라이트: 요소만 밝게 두고 나머지를 살짝 어둡게 -----
+  // ----- 스포트라이트: 요소만 밝게 두고 나머지를 더 어둡게 -----
   window.__spot = function (sel, dur, pad, radius) {
     var el = $(sel);
     if (!el) { console.error('spot: 못 찾음 ' + sel); return false; }
-    pad = pad == null ? 8 : pad;
-    var r = el.getBoundingClientRect();
-    var rad = radius != null ? radius : (parseFloat(getComputedStyle(el).borderRadius) || 14) + pad;
-    var box = overlay('left:' + (r.left - pad) + 'px;top:' + (r.top - pad) + 'px;width:' + (r.width + pad * 2) + 'px;height:' + (r.height + pad * 2) + 'px;' +
-      'border-radius:' + rad + 'px;box-shadow:0 0 0 4000px rgba(42,42,40,.46);opacity:0;z-index:2147483500;');
-    __tween({ from: 0, to: 1, dur: 380, apply: function (v) { box.style.opacity = v; } });
-    __tween({ from: 1, to: 0, dur: 380, delay: Math.max(400, (dur || 2000) - 380), apply: function (v) { box.style.opacity = v; }, done: function () { box.remove(); } });
+    var b = focusBox(el, pad == null ? 8 : pad, radius);
+    if (!b) return true;
+    dur = dur || 2000;
+    addHole(b, 0.42, 380, Math.max(400, dur - 380), 380);
     return true;
   };
 

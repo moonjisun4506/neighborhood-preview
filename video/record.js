@@ -40,7 +40,7 @@ const cues = [];      // 효과음: 언제(t초) 무슨 소리(kind)
 const caps = [];      // 자막이 나온 시각 (srt 만들기)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const q = s => JSON.stringify(s);
-function cue(kind, at, pan) { cues.push({ t: +(at / 1000).toFixed(3), kind, pan: pan || 0 }); }
+function cue(kind, at, pan, dur) { const c = { t: +(at / 1000).toFixed(3), kind, pan: pan || 0 }; if (dur) c.dur = +(dur / 1000).toFixed(3); cues.push(c); }
 
 // ---------- 프레임 ----------
 async function advanceAll(dt) {
@@ -112,7 +112,7 @@ async function type(sel, text, gap) {
   Array.from(text).forEach((ch, i) => { if (ch.trim()) cue('key', vt + (i + 1) * (gap || 80)); });
   await hold(ms + 250);
 }
-async function scroll(box, target, dur, offset) { await S(`scroll(${q(box)}, ${q(target)}, ${dur || 800}, ${offset || 0})`); }
+async function scroll(box, target, dur, offset) { cue('scroll', vt, 0, dur || 800); await S(`scroll(${q(box)}, ${q(target)}, ${dur || 800}, ${offset || 0})`); }
 // 카메라 (3D): 각도 rx(위아래로 기울기), ry(좌우로 돌리기), rz(살짝 비틀기), 배율 s 또는 margin/max로 맞춤
 //   빠르게 휙 옮길 때(dur 750ms 이하)는 작은 '슉' 소리를 넣어요. 도착한 뒤에는 저절로 천천히 흘러요(drift).
 function swish(dur) { if (dur != null && dur <= 750) cue('swish', vt + dur * 0.35); }
@@ -731,7 +731,7 @@ function writeSrt(file) {
   for (let i = 0; i < 20; i++) { await sleep(100); await advanceAll(100); }
 
   ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', String(FPS), OUT],
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', String(process.env.CRF || 20), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-r', String(FPS), OUT],
     { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise(r => ffmpeg.on('close', r));
 
