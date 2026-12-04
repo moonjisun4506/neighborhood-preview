@@ -50,7 +50,7 @@ const CAPTIONS = {
 
   // 10. 주소 비교
   compare1: { chip: '주소 비교', num: '10', title: '비교함에 담은 집끼리 <mark>표 하나로 비교</mark>', body: '생활시설, 교통, 주요 장소까지 시간과 교통비, 소음, 월세를 같은 기준으로 봐요' },
-  compare2: { chip: '주소 비교', num: '10', title: '집마다 다른 점은 <mark>AI가 짧게 정리</mark>해요', body: '같은 조건으로 조회한 결과만 가지고 차이를 요약해요' },
+  compare2: { chip: '주소 비교', num: '10', title: '집마다 다른 점은 <mark>AI가 정리</mark>해 줘요', body: '같은 조건으로 조회한 결과만 가지고 차이를 요약해요' },
 
   // 11. 로그인
   login: { chip: '로그인', num: '11', title: '로그인하면 <mark>어느 기기에서든</mark> 이어서', body: '관심 주소, 메모, AI 요약을 PC와 휴대폰에서 함께 볼 수 있어요' },
