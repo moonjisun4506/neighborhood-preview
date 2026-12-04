@@ -180,7 +180,7 @@ const sel = {
 async function intro() {
   await S(`scene('intro')`);
   cue('chime', vt + 250);
-  await hold(3900);
+  await hold(3300);
   await S(`frameIn(950)`);
   await S(`hideScene('intro', 650)`);
   cue('whoosh', vt);
@@ -213,7 +213,7 @@ async function openAddress() {
     const near = document.querySelector('.near-row strong')?.textContent || '';
     return ready && pins >= 6 && !/조회/.test(rent) && !/조회/.test(near);
   }, 2600, '주소 정보 불러오기');
-  await hold(1500);
+  await hold(1000);
   await mark('address');
 }
 
@@ -227,7 +227,7 @@ async function life() {
   });
   await progress(0, 21000);
   await cap('life1');
-  await cam.fit(sel.mapWin, 8, 1.5, 900, 0, -30);
+  await cam.fit('.map-seg && .address-map', 12, 1.6, 900);
   await hold(900);
   const all = await A(() => [...document.querySelectorAll('.life-subs .map-sub')].map(b => b.dataset.category));
   for (const [i, c] of all.entries()) {
@@ -275,7 +275,7 @@ async function transit() {
   await click(sel.seg(2), { after: 200 });
   await A(() => document.querySelector('.facility-popup-close')?.click());
   await until(() => document.querySelectorAll('.transit-map-marker').length >= 2, 1200, '정류장 아이콘');
-  await cam.fit(sel.mapWin, 8, 1.5, 900, 0, -30);
+  await cam.fit('.map-seg && .address-map', 12, 1.6, 900);
   await hold(1000);
   await ring('.map-subs', 1500, 6, 1500);
   await cap('transit2');
@@ -324,11 +324,14 @@ async function safety() {
   await ring(sel.popup, 1200, 6, 1100);
   await ring('.map-sub-route', 1300, 4, 1300);
   await cap('safety2');
+  await click(sel.popup + ' .facility-popup-close', { after: 100, dur: 420 });
   await tag('.map-subs .map-sub', '주의구간 보기', 'crime');
   await click('[data-v="crime"]', { after: 200 });
-  await until(() => !!document.querySelector('.safety-overlay img') || !!document.querySelector('.safety-map-legend'), 1400, '범죄주의구간');
-  await hold(1400);
-  await ring('.safety-map-legend', 1600, 5, 1600);
+  await until(() => { const i = document.querySelector('.safety-overlay img'); return !!i && i.complete && i.naturalWidth > 0 && !!document.querySelector('.safety-map-legend'); }, 1200, '범죄주의구간');
+  await cam.fit('.map-seg && .address-map', 12, 1.6, 800);
+  await hold(1300);
+  await ring('.safety-map-legend', 1700, 5, 1700);
+  await cam.reset(700);
   await mark('safety');
 }
 
@@ -359,36 +362,36 @@ async function places() {
   await sticker('places', async () => { await cap(''); });
   await progress(5, 16000);
   await cap('places1');
-  await cam.fit('.s04', 60, 1.6, 800);
-  await hold(500);
+  await cam.fit('.s04', 60, 1.6, 700);
+  await hold(400);
   await click('.win-plus', { after: 200 });
-  await cam.fit('#detail', 16, 1.45, 900, 0, -60);
-  await hold(800);
+  await cam.fit('#detail .destination-form', 40, 1.9, 800);
+  await hold(500);
   await click('#destination', { after: 100 });
   await type('#destination', INPUTS.school, 110);
   await click('.destination-search-line button', { after: 100 });
   await until(() => !!document.querySelector('.destination-results .address-option'), 1000, '장소 검색 결과');
-  await hold(300);
-  await ring('.destination-results .address-option', 900, 3, 700);
-  await click('.destination-results .address-option', { after: 400 });
+  await hold(200);
+  await click('.destination-results .address-option', { after: 300 });
+  await cam.fit('#detail .detail-body', 20, 1.45, 800, 0, -120);
   await tag('.route-card button', '대중교통 경로 조회', 'route');
   await click('[data-v="route"]', { after: 100 });
   await until(() => !!document.querySelector('.route-sum') && !!document.querySelector('.monthly-settings input'), 1300, '경로 조회');
-  await hold(700);
-  await ring('.route-sum', 1600, 6, 1500);
+  await hold(500);
+  await ring('.route-sum', 1500, 6, 1400);
   await cap('places2');
   await scroll('#detail .detail-body', '.monthly-cost', 700, 30);
   await hold(750);
   await cam.fit('.monthly-cost', 40, 1.9, 800);
   await hold(800);
-  await ring('.monthly-cost-result', 1300, 6, 1200);
+  await ring('.monthly-cost-result', 1100, 6, 1000);
   await click('.monthly-settings input[type="number"]', { after: 150 });
   await type('.monthly-settings input[type="number"]', INPUTS.days, 260);
-  await hold(500);
-  await ring('.monthly-cost-result', 1600, 6, 1600);
+  await hold(400);
+  await ring('.monthly-cost-result', 1500, 6, 1500);
   await cam.reset(800);
-  await click('#detail .detail-close', { after: 500 });
-  await ring('.s04 .place-row', 1800, 5, 1800);
+  await click('#detail .detail-close', { after: 400 });
+  await ring('.s04 .place-row', 1600, 5, 1500);
   await mark('places');
 }
 
@@ -397,11 +400,13 @@ async function chat() {
   await sticker('chat', async () => { await cap(''); });
   await progress(6, 15000);
   await cap('chat1');
-  await cam.fit('.chat-dock', 14, 2.2, 1000, 0, 0);
-  await hold(800);
+  await cam.fit('.chat-dock', 14, 1.5, 900);
+  await hold(500);
+  await cam.fit('.chat-input', 30, 2.4, 900);
   await click('.chat-input textarea', { after: 150 });
-  await type('.chat-input textarea', INPUTS.question, 85);
-  await click('.chat-input button[type="submit"]', { after: 200 });
+  await type('.chat-input textarea', INPUTS.question, 80);
+  await click('.chat-input button[type="submit"]', { after: 150 });
+  await cam.fit('.chat-log', 16, 1.9, 900);
   await until(() => !!document.querySelector('.chat-typing'), 400);
   await hold(900);
   const ok = await until(() => !!document.querySelector('.chat-bubble.chat-assistant:not(.chat-typing), .chat-bubble.chat-error'), 1500, 'AI 답변', 120000);
@@ -434,7 +439,7 @@ async function memo() {
   await hold(700);
   await ring('.memo-intro', 1100, 4, 900);
   await click('.map-memo-btn', { after: 700 });
-  await cam.fit('#memo-panel', 30, 1.55, 900);
+  await cam.fit('#memo-panel .note-memo', 30, 1.8, 900);
   await hold(800);
   await click('.note-memo textarea', { after: 150 });
   await type('.note-memo textarea', INPUTS.memo, 55);
@@ -461,15 +466,17 @@ async function saved() {
     await A(() => document.querySelector('.menubar a[href="/saved"]').click());
   });
   await until(() => document.querySelectorAll('.dossier-card').length >= 3 && !!document.querySelector('.saved-map-canvas'), 800, '저장한 집 화면');
-  await hold(1000);
   await S(`cursorAt(1300, 360)`);
-  await ring('.saved-page .page-heading', 1300, 6, 1100);
+  await cam.look(720, 380, 1.22, 900);
+  await hold(700);
+  await ring('.saved-page .page-heading', 1200, 6, 1000);
   // 천천히 내려서 방금 저장한 집(메모 있는 카드)까지
   await tagLast('.dossier-card', 'lastcard');
   const lastCard = '[data-v="lastcard"]';
-  await scroll(null, lastCard, 3200, 120);
-  await hold(3300);
-  await ring(lastCard + ' textarea', 1600, 4, 1700);
+  await scroll(null, lastCard, 2600, 150);
+  await hold(2700);
+  await ring(lastCard + ' textarea', 1600, 4, 1600);
+  await cam.reset(700);
   await mark('saved');
 }
 
@@ -489,20 +496,22 @@ async function compare() {
     const cells = [...document.querySelectorAll('.comparison-matrix tbody td')];
     return cells.length >= 18 && !cells.some(c => /조회 중|비교 조회를 눌러/.test(c.textContent));
   }, 2000, '비교표 채우기', 120000);
-  await hold(900);
-  await ring('.comparison-matrix thead', 1500, 4, 1300);
-  await scroll(null, '.comparison-matrix tbody tr:nth-child(3)', 2600, 90);
-  await hold(2700);
-  await scroll(null, '.comparison-matrix tbody tr:last-child', 2200, 260);
+  await cam.look(720, 405, 1.2, 800);
+  await hold(600);
+  await ring('.comparison-matrix thead', 1400, 4, 1200);
+  await scroll(null, '.comparison-matrix tbody tr:nth-child(3)', 2200, 90);
   await hold(2300);
+  await scroll(null, '.comparison-matrix tbody tr:last-child', 1900, 260);
+  await hold(2000);
   // AI 집 비교 요약이 나오면 짧게
   const ai = await until(() => { const s = document.querySelector('.cmp-summary'); return !!s && s.textContent.replace(/\s+/g, '').length > 120 && !/요약하는 중|정리 중/.test(s.textContent); }, 600, 'AI 비교 요약', 90000);
   if (ai) {
     await cap('compare2');
-    await scroll(null, '.cmp-summary', 1400, 80);
-    await hold(1500);
-    await ring('.cmp-summary', 2200, 6, 2600);
+    await scroll(null, '.cmp-summary', 1300, 80);
+    await hold(1400);
+    await ring('.cmp-summary', 2200, 6, 2400);
   }
+  await cam.reset(600);
   await mark('compare');
 }
 

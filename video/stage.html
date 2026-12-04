@@ -158,7 +158,15 @@
         __tween({ from: [cam.s, cam.x, cam.y], to: to, dur: dur, ease: ease, apply: function (v) { cam.s = v[0]; cam.x = v[1]; cam.y = v[2]; applyCam(); } });
         return true;
       }
+      // 'A && B' 처럼 쓰면 두 요소를 함께 감싸는 영역이에요
       function rectOf(sel) {
+        if (typeof sel === 'string' && sel.indexOf(' && ') > 0) {
+          var rs = sel.split(' && ').map(rectOf);
+          if (rs.some(function (r) { return !r; })) return null;
+          var l = Math.min.apply(null, rs.map(function (r) { return r.left; })), t = Math.min.apply(null, rs.map(function (r) { return r.top; }));
+          var rr = Math.max.apply(null, rs.map(function (r) { return r.right; })), b = Math.max.apply(null, rs.map(function (r) { return r.bottom; }));
+          return { left: l, top: t, right: rr, bottom: b, width: rr - l, height: b - t };
+        }
         var el = typeof sel === 'string' ? doc().querySelector(sel) : sel;
         if (!el) { console.error('못 찾음 ' + sel); return null; }
         return el.getBoundingClientRect();
