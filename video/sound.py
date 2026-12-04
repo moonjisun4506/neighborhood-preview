@@ -15,7 +15,7 @@ video/sound.py : 설명 영상에 깔끔한 배경 음악과 효과음을 입혀
 소리 종류 (record.js가 적어 줘요)
   tap      마우스 클릭: '딸깍'
   key      키보드 타자: 작은 '톡'
-  scroll   스크롤: 휠이 도는 '드르륵' (스크롤하는 시간만큼)
+  wheel    스크롤: 화면이 휠 한 칸만큼 움직일 때마다 작은 '틱'
   swish    카메라가 휙 움직일 때: 아주 작은 바람 소리
   whoosh   장면이 넘어갈 때: '슉'
   ding     AI 답변 도착, 메모 저장: 맑은 알림음
@@ -316,23 +316,12 @@ def sfx_key(c=None):
     return (n + 0.35 * thock) * ramp_in(t, 0.0003)
 
 
-def sfx_scroll(c=None):
-    """스크롤: 휠이 '드르륵' 돌아가는 작은 딸깍 소리들. 화면이 빨리 움직일 때 더 촘촘해요."""
-    dur = float((c or {}).get('dur', 0.8))
-    n = int((dur + 0.1) * SR)
-    y = np.zeros(n)
-    tick_t = tt(0.012)
-    pos, at = 0.0, 0.0
-    while at < dur:
-        k = at / dur
-        speed = np.sin(np.pi * k) ** 0.8                     # 천천히 시작해서 빨라졌다가 천천히 멈춰요
-        gap = 0.028 + 0.06 * (1 - speed)
-        tk = fft_filter(rng.standard_normal(len(tick_t)), lo=2500, hi=7000) * np.exp(-tick_t / 0.0015)
-        tk += 0.4 * np.sin(2 * np.pi * 1400 * tick_t) * np.exp(-tick_t / 0.003)
-        i = int(at * SR)
-        y[i:i + len(tk)] += tk[:max(0, n - i)] * (0.45 + 0.55 * speed)
-        at += gap * rng.uniform(0.85, 1.15)
-    return y
+def sfx_wheel(c=None):
+    """마우스 휠이 한 칸 돌 때 작은 '틱'. 칠 때마다 조금씩 달라요."""
+    t = tt(0.03)
+    n = fft_filter(rng.standard_normal(len(t)), lo=2500, hi=7500) * np.exp(-t / rng.uniform(0.0012, 0.0019))
+    n += 0.35 * np.sin(2 * np.pi * rng.uniform(1300, 1500) * t) * np.exp(-t / 0.003)
+    return n * ramp_in(t, 0.0002) * rng.uniform(0.75, 1.0)
 
 
 def sfx_air(dur, lo=250, hi=3000, peak=0.45):
@@ -363,7 +352,7 @@ SFX = {
     # 소리 종류: (만드는 함수, 크기, 매번 새로 만들지)
     'tap': (sfx_click, 0.26, True),
     'key': (sfx_key, 0.08, True),
-    'scroll': (sfx_scroll, 0.075, True),
+    'wheel': (sfx_wheel, 0.07, True),
     'swish': (lambda c: sfx_air(0.36, lo=300, hi=2600), 0.07, True),
     'whoosh': (lambda c: sfx_air(0.62, lo=200, hi=3600, peak=0.5), 0.2, True),
     'ding': (lambda c: notify([81, 86]), 0.12, False),

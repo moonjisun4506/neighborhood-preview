@@ -102,7 +102,7 @@ async function click(sel, opt) {
 }
 async function moveTo(sel, dur) { const ms = await S(`moveTo(${q(sel)}, ${dur || 'undefined'})`); if (ms) await hold(ms); }
 async function ring(sel, dur, pad, wait) {
-  if (await S(`ring(${q(sel)}, ${dur || 1600}, ${pad == null ? 6 : pad})`)) cue('ring', vt + 60);
+  await S(`ring(${q(sel)}, ${dur || 1600}, ${pad == null ? 6 : pad})`);
   if (wait !== false) await hold(wait == null ? (dur || 1600) : wait);
 }
 async function spot(sel, dur, pad) { return S(`spot(${q(sel)}, ${dur || 2000}, ${pad == null ? 8 : pad})`); }
@@ -112,7 +112,11 @@ async function type(sel, text, gap) {
   Array.from(text).forEach((ch, i) => { if (ch.trim()) cue('key', vt + (i + 1) * (gap || 80)); });
   await hold(ms + 250);
 }
-async function scroll(box, target, dur, offset) { cue('scroll', vt, 0, dur || 800); await S(`scroll(${q(box)}, ${q(target)}, ${dur || 800}, ${offset || 0})`); }
+// 스크롤: 휠이 한 칸 돌 때마다 '틱' (화면이 실제로 움직이는 때에 맞춰요)
+async function scroll(box, target, dur, offset) {
+  const r = await S(`scroll(${q(box)}, ${q(target)}, ${dur || 800}, ${offset || 0})`);
+  if (r && r.ticks) r.ticks.forEach(ms => cue('wheel', vt + ms));
+}
 // 카메라 (3D): 각도 rx(위아래로 기울기), ry(좌우로 돌리기), rz(살짝 비틀기), 배율 s 또는 margin/max로 맞춤
 //   빠르게 휙 옮길 때(dur 750ms 이하)는 작은 '슉' 소리를 넣어요. 도착한 뒤에는 저절로 천천히 흘러요(drift).
 function swish(dur) { if (dur != null && dur <= 750) cue('swish', vt + dur * 0.35); }
