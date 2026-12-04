@@ -59,18 +59,6 @@ const CAPTIONS = {
   end: { chip: '미리보기.zip', title: '자취 전에, <mark>동네를 미리</mark> 살아 보세요', body: '' }
 };
 
-// 장 구분 스티커: [아이콘, 제목, 작은 설명]
-const STICKERS = {
-  map: ['🗺', '지도.app', '생활 · 교통 · 소음 · 치안'],
-  summary: ['📦', '동네정보.zip', '한눈에 보는 요약'],
-  places: ['📍', '주요장소.zip', '학교·직장까지 시간과 교통비'],
-  chat: ['🤖', 'AI챗봇.app', '궁금한 건 바로 질문'],
-  memo: ['📝', '메모장.txt', '직접 본 느낌까지 기록'],
-  saved: ['📁', '저장한 집', '관심 있는 집 모아 보기'],
-  compare: ['⚖', '주소 비교', '여러 집을 같은 기준으로'],
-  login: ['👤', '로그인', '다른 기기에서도 그대로']
-};
-
 // 영상 속에서 입력하는 글자
 const INPUTS = {
   home: '서울 마포구 포은로 8',                     // 처음 검색하는 집 주소
@@ -86,4 +74,4 @@ const SETUP_HOUSES = [
   ['신촌 푸르지오', '']
 ];
 
-module.exports = { PROGRESS, CAPTIONS, STICKERS, INPUTS, SETUP_HOUSES };
+module.exports = { PROGRESS, CAPTIONS, INPUTS, SETUP_HOUSES };

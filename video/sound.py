@@ -16,7 +16,8 @@ video/sound.py : 설명 영상에 잔잔한 배경 음악과 효과음을 입혀
   ding     AI 답변이 도착했을 때: '띠링'
   success  저장·비교 완료: '띠리링'
   whoosh   장면 바뀜: '슉'
-  pop      장 구분 스티커가 붙을 때: 통통 튀는 '뽁'
+  pop      통통 튀는 '뽁' (지금은 쓰지 않아요)
+  swish    카메라가 휙 움직일 때: 작은 '슉'
   chime    로고가 나올 때: 맑은 종소리
 
 필요한 것: Python 3, numpy, ffmpeg
@@ -367,6 +368,7 @@ SFX = {
     'ding': (lambda: chime_notes([83, 88], 0.09), 0.14),                      # 띠링
     'success': (lambda: chime_notes([84, 88, 91, 96], 0.075, True), 0.13),    # 띠리링
     'whoosh': (sfx_whoosh, 0.3),
+    'swish': (lambda: sfx_whoosh(0.38), 0.11),                              # 카메라가 휙 움직일 때 작게
     'pop': (sfx_pop, 0.22),
     'chime': (lambda: chime_notes([89, 96], 0.0, True, 0.6), 0.1),
 }
@@ -381,7 +383,7 @@ def effects(n_samples, cues):
         if kind not in SFX:
             continue
         fn, gain = SFX[kind]
-        if kind not in made or kind in ('whoosh',):      # 슉 소리는 매번 조금씩 다르게
+        if kind not in made or kind in ('whoosh', 'swish'):      # 슉 소리는 매번 조금씩 다르게
             made[kind] = fn()
         sig = made[kind]
         count[kind] = count.get(kind, 0) + 1
