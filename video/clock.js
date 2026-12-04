@@ -224,6 +224,15 @@
       var pr = p.getBoundingClientRect();
       if (clipX) { L = Math.max(L, pr.left + p.clientLeft); R = Math.min(R, pr.left + p.clientLeft + p.clientWidth); }
       if (clipY) { T = Math.max(T, pr.top + p.clientTop); B = Math.min(B, pr.top + p.clientTop + p.clientHeight); }
+      // 스크롤 상자 위·아래에 붙어 있는 머리글(sticky)이 가리는 부분도 빼요 (예: AI 챗봇 위쪽 안내 카드)
+      for (var i = 0; i < p.children.length; i++) {
+        var c = p.children[i];
+        if (c === el || c.contains(el) || getComputedStyle(c).position !== 'sticky') continue;
+        var cr = c.getBoundingClientRect();
+        if (!cr.height || cr.right <= L || cr.left >= R) continue;
+        if (cr.top <= T + 1 && cr.bottom > T) T = cr.bottom;
+        else if (cr.bottom >= B - 1 && cr.top < B) B = cr.top;
+      }
     }
     var cut = { l: L > r.left + 0.5 || L < 0, t: T > r.top + 0.5 || T < 0, r: R < r.right - 0.5 || R > innerWidth, b: B < r.bottom - 0.5 || B > innerHeight };
     L = Math.max(L, 0); T = Math.max(T, 0); R = Math.min(R, innerWidth); B = Math.min(B, innerHeight);
