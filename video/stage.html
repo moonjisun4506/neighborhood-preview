@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<!-- =====================================================================
+  video/stage.html : 설명 영상 촬영용 '무대' 페이지 (1920x1080)
+
+  - 진짜 앱(배포된 사이트)을 브라우저 창 모양 틀 안 iframe(1440x810)에 띄워요.
+  - 카메라(확대, 이동), 아래 자막, 진행 막대, 장면 카드(소개, 장 구분 스티커, 마무리)를 얹어요.
+  - 자막은 앱 화면 밖(아래 띠)에만 나와서 실제 UI를 가리지 않아요.
+  - 직접 움직이지 않고, record.js가 장면 순서대로 S.xxx() 를 불러서 움직여요.
+  - record.js가 이 파일을 앱과 같은 주소(/__video/stage.html)로 보여 줘야 iframe 안을 조작할 수 있어요.
+====================================================================== -->
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>미리보기.zip 설명 영상 무대</title>
+  <style>
+    @font-face { font-family: 'Pretendard'; src: url('/fonts/pretendard.woff2') format('woff2'); font-weight: 45 920; }
+    :root {
+      --bg: #f1eee9; --surface: #fbf9f5; --ink: #2a2a28; --muted: #6e6a62; --line: #e2ddd3;
+      --yellow: #ffd84d; --band: #f7ecc4;
+      --font: 'Pretendard', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+    body { font-family: var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; word-break: keep-all; }
+    /* 바탕: 앱과 같은 미색 + 점무늬 */
+    #bg { position: absolute; inset: 0; background-color: var(--bg);
+      background-image: radial-gradient(rgba(42, 42, 40, .13) 1.3px, transparent 1.4px); background-size: 22px 22px; }
+    mark, .hl { background: linear-gradient(transparent 58%, var(--yellow) 58%, var(--yellow) 92%, transparent 92%); color: inherit; padding: 0 2px; }
+
+    /* 브라우저 창 틀 */
+    #frame { position: absolute; left: 237px; top: 30px; width: 1446px; height: 850px; border: 3px solid var(--ink); border-radius: 18px;
+      background: var(--surface); box-shadow: 0 7px 0 var(--ink), 0 30px 60px rgba(42, 42, 40, .16); overflow: hidden; transform-origin: 50% 50%; }
+    #bar { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 2.5px solid var(--ink); background: #e9e4da; }
+    #bar i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ink); }
+    #bar i:first-child { background: var(--ink); }
+    #url { margin: 0 auto; min-width: 520px; text-align: center; font-size: 15px; font-weight: 600; color: var(--muted); background: var(--surface);
+      border: 2px solid var(--ink); border-radius: 999px; padding: 2px 18px; letter-spacing: -.01em; }
+    #url b { color: var(--ink); font-weight: 700; }
+    #vp { position: relative; width: 1440px; height: 810px; overflow: hidden; background: var(--bg); }
+    #cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+    #app { display: block; width: 1440px; height: 810px; border: 0; background: var(--bg); }
+    #dim { position: absolute; inset: 0; background: rgba(42, 42, 40, .34); opacity: 0; pointer-events: none; }
+
+    /* 아래 자막 */
+    #cap { position: absolute; left: 240px; width: 1440px; top: 900px; height: 128px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    #capChip { display: inline-flex; align-items: center; gap: 9px; height: 34px; padding: 0 16px 0 6px; border-radius: 999px; background: var(--ink); color: var(--surface);
+      font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+    #capChip b { display: inline-grid; place-items: center; min-width: 25px; height: 25px; padding: 0 5px; border-radius: 999px; background: var(--yellow); color: var(--ink); font-size: 14px; font-weight: 800; }
+    #capChip.no-num b { display: none; }
+    #capChip.no-num { padding-left: 16px; }
+    #capTitle { margin: 9px 0 0; font-size: 40px; line-height: 1.22; font-weight: 800; letter-spacing: -.035em; white-space: nowrap; }
+    #capBody { margin: 7px 0 0; font-size: 23px; line-height: 1.4; font-weight: 500; color: var(--muted); letter-spacing: -.015em; white-space: nowrap; }
+    #cap.is-empty { opacity: 0 !important; }
+
+    /* 진행 막대: 지금 몇 번째 기능인지 */
+    #prog { position: absolute; left: 240px; width: 1440px; top: 1040px; display: flex; gap: 6px; }
+    #prog .seg { flex: 1; }
+    #prog .seg i { display: block; height: 5px; border-radius: 3px; background: #ddd7cb; overflow: hidden; }
+    #prog .seg i s { display: block; height: 100%; width: 0; background: var(--ink); }
+    #prog .seg span { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; color: #a29d93; text-align: center; letter-spacing: -.01em; }
+    #prog .seg.on span { color: var(--ink); font-weight: 800; }
+    #prog .seg.done span { color: var(--muted); }
+    #prog { opacity: 0; }
+
+    /* 장면 카드 (화면 전체) */
+    .scene { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; }
+    .scene.is-on { display: flex; }
+    .scene .back { position: absolute; inset: 0; background-color: var(--bg);
+      background-image: radial-gradient(rgba(42, 42, 40, .13) 1.3px, transparent 1.4px); background-size: 22px 22px; }
+    .scene > :not(.back) { position: relative; }
+    [data-in] { opacity: 0; }
+    #s-intro .logo { width: 330px; height: auto; }
+    #s-intro h1 { margin: 26px 0 0; font-size: 68px; font-weight: 800; letter-spacing: -.045em; }
+    #s-intro p { margin: 14px 0 0; font-size: 28px; font-weight: 500; color: var(--muted); letter-spacing: -.02em; }
+    .chips { display: flex; gap: 18px; margin-top: 44px; }
+    .chip { display: flex; align-items: center; gap: 10px; padding: 10px 24px 10px 12px; font-size: 30px; font-weight: 800; letter-spacing: -.03em;
+      background: var(--surface); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 5px 0 var(--ink); }
+    .chip img, .chip .em { width: 48px; height: 48px; object-fit: contain; display: grid; place-items: center; font-size: 34px; }
+
+    #s-outro .logo { width: 250px; height: auto; }
+    #s-outro h2 { margin: 30px 0 0; font-size: 64px; font-weight: 800; letter-spacing: -.045em; text-align: center; line-height: 1.25; }
+    #s-outro p { margin: 18px 0 0; font-size: 28px; font-weight: 500; color: var(--muted); }
+    #s-outro .site { margin-top: 38px; font-size: 26px; font-weight: 700; padding: 12px 30px; border: 3px solid var(--ink); border-radius: 999px; background: var(--surface); box-shadow: 0 5px 0 var(--ink); }
+
+    /* 장 구분 스티커 */
+    #sticker { position: absolute; left: 960px; top: 455px; display: none; }
+    #sticker .card { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 26px; white-space: nowrap;
+      padding: 30px 54px 30px 30px; background: var(--surface); border: 4px solid var(--ink); border-radius: 30px; box-shadow: 0 9px 0 var(--ink), 0 40px 80px rgba(42, 42, 40, .25); }
+    #sticker .num { width: 96px; height: 96px; border-radius: 50%; background: var(--yellow); border: 4px solid var(--ink); display: grid; place-items: center; font-size: 42px; font-weight: 900; letter-spacing: -.03em; }
+    #sticker h3 { margin: 0; font-size: 62px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
+    #sticker p { margin: 8px 0 0; font-size: 26px; font-weight: 600; color: var(--muted); letter-spacing: -.02em; }
+  </style>
+</head>
+<body>
+  <div id="bg"></div>
+
+  <div id="frame">
+    <div id="bar"><i></i><i></i><i></i><div id="url"></div></div>
+    <div id="vp">
+      <div id="cam"><iframe id="app" title="미리보기.zip"></iframe></div>
+      <div id="dim"></div>
+    </div>
+  </div>
+
+  <div id="cap" class="is-empty"><span id="capChip"><b id="capNum"></b><span id="capChipText"></span></span><h2 id="capTitle"></h2><p id="capBody"></p></div>
+  <div id="prog"></div>
+
+  <section class="scene" id="s-intro">
+    <div class="back"></div>
+    <img class="logo" src="/icons/logo.png" alt="" data-in="pop">
+    <h1 data-in>자취 전에, 동네를 미리 살아 보세요</h1>
+    <p data-in>집 주소 하나로 그 동네의 생활을 한 화면에서 미리 봐요</p>
+    <div class="chips">
+      <span class="chip" data-in="pop"><span class="em">💰</span>월세</span>
+      <span class="chip" data-in="pop"><img src="/icons/convenience.png" alt="">생활</span>
+      <span class="chip" data-in="pop"><img src="/icons/bus.png" alt="">교통</span>
+      <span class="chip" data-in="pop"><img src="/icons/noise.svg" alt="">소음</span>
+      <span class="chip" data-in="pop"><span class="em">🚓</span>치안</span>
+    </div>
+  </section>
+
+  <section class="scene" id="s-outro">
+    <div class="back"></div>
+    <img class="logo" src="/icons/logo.png" alt="" data-in="pop">
+    <h2 data-in>계약 전에, 동네부터<br><mark>미리보기.zip</mark></h2>
+    <p data-in>월세 · 생활 · 교통 · 소음 · 치안을 한 화면에서</p>
+    <div class="site" data-in id="outroSite"></div>
+  </section>
+
+  <div id="sticker"><div class="card"><div class="num" id="stNum"></div><div><h3 id="stTitle"></h3><p id="stSub"></p></div></div></div>
+
+  <script>
+    /* ===== 무대 조작 도구: record.js가 S.xxx() 를 불러요 ===== */
+    var S = (function () {
+      var cam = { s: 1, x: 0, y: 0 };
+      var VW = 1440, VH = 810;
+      var camEl = document.getElementById('cam');
+      var app = document.getElementById('app');
+      function win() { return app.contentWindow; }
+      function doc() { return app.contentDocument; }
+
+      function applyCam() {
+        camEl.style.transform = 'translate(' + cam.x + 'px,' + cam.y + 'px) scale(' + cam.s + ')';
+        var w = win();
+        if (w) { w.__camScale = cam.s; if (w.__placeCursor) w.__placeCursor(); }
+      }
+      // 앱 화면의 점 (ax, ay)를 창 가운데에 두고 배율 s로 보기 (가장자리 밖은 보이지 않게 맞춰요)
+      function target(ax, ay, s) {
+        s = Math.max(1, s);
+        var x = VW / 2 - ax * s, y = VH / 2 - ay * s;
+        x = Math.min(0, Math.max(VW - VW * s, x));
+        y = Math.min(0, Math.max(VH - VH * s, y));
+        return [s, x, y];
+      }
+      function look(ax, ay, s, dur, ease) {
+        var to = target(ax, ay, s);
+        if (!dur) { cam.s = to[0]; cam.x = to[1]; cam.y = to[2]; applyCam(); return true; }
+        __tween({ from: [cam.s, cam.x, cam.y], to: to, dur: dur, ease: ease, apply: function (v) { cam.s = v[0]; cam.x = v[1]; cam.y = v[2]; applyCam(); } });
+        return true;
+      }
+      function rectOf(sel) {
+        var el = typeof sel === 'string' ? doc().querySelector(sel) : sel;
+        if (!el) { console.error('못 찾음 ' + sel); return null; }
+        return el.getBoundingClientRect();
+      }
+      function el(id) { return document.getElementById(id); }
+
+      // 진행 막대 칸 만들기
+      var chapters = [];
+      function buildProgress(list) {
+        chapters = list;
+        el('prog').innerHTML = list.map(function (name) { return '<div class="seg"><i><s></s></i><span>' + name + '</span></div>'; }).join('');
+      }
+
+      // 주소 표시줄: iframe 주소를 따라가요
+      var site = '';
+      function syncUrl() {
+        try {
+          var p = win().location.pathname;
+          el('url').innerHTML = site + (p && p !== '/' ? '<b>' + p + '</b>' : '');
+        } catch (e) { /* 무시 */ }
+        requestAnimationFrame(syncUrl);
+      }
+
+      return {
+        win: win, doc: doc,
+        // 처음 준비: 앱 주소, 진행 막대 이름
+        setup: function (src, siteLabel, progress) {
+          site = siteLabel; el('outroSite').textContent = siteLabel;
+          buildProgress(progress || []);
+          app.src = src;
+          requestAnimationFrame(syncUrl);
+          return true;
+        },
+        // 카메라
+        look: look,
+        reset: function (dur) { return look(VW / 2, VH / 2, 1, dur); },
+        focus: function (sel, s, dur, dx, dy) { var r = rectOf(sel); if (!r) return false; return look(r.left + r.width / 2 + (dx || 0), r.top + r.height / 2 + (dy || 0), s, dur); },
+        // 요소가 창에 꽉 차게 (margin: 여백, max: 최대 배율)
+        fit: function (sel, margin, max, dur, dx, dy) {
+          var r = rectOf(sel); if (!r) return false;
+          margin = margin == null ? 40 : margin;
+          var s = Math.min(VW / (r.width + margin * 2), VH / (r.height + margin * 2), max || 2.4);
+          return look(r.left + r.width / 2 + (dx || 0), r.top + r.height / 2 + (dy || 0), s, dur);
+        },
+        camScale: function () { return cam.s; },
+        // 창 전체를 살짝 키웠다 줄이기 (장면이 바뀔 때 박자감)
+        punch: function () {
+          var f = el('frame');
+          __tween({ from: 1, to: 0.985, dur: 160, ease: 'out', apply: function (v) { f.style.transform = 'scale(' + v + ')'; } });
+          __tween({ from: 0.985, to: 1, dur: 380, delay: 170, ease: 'back', apply: function (v) { f.style.transform = 'scale(' + v + ')'; } });
+          return true;
+        },
+        // 아래 자막 (살짝 사라졌다가 아래에서 올라와요)
+        caption: function (chip, num, title, body) {
+          var cap = el('cap');
+          var wasEmpty = cap.classList.contains('is-empty');
+          var swap = function () {
+            if (!title) { cap.classList.add('is-empty'); return; }
+            cap.classList.remove('is-empty');
+            el('capChip').style.display = chip ? '' : 'none';
+            el('capChip').classList.toggle('no-num', !num);
+            el('capNum').textContent = num || '';
+            el('capChipText').textContent = chip || '';
+            el('capTitle').innerHTML = title || '';
+            el('capBody').innerHTML = body || '';
+            el('capBody').style.display = body ? '' : 'none';
+            __tween({ from: [0, 18], to: [1, 0], dur: 480, ease: 'out', apply: function (v) { cap.style.opacity = v[0]; cap.style.transform = 'translateY(' + v[1] + 'px)'; } });
+          };
+          if (wasEmpty) { cap.style.opacity = 0; swap(); return true; }
+          __tween({ from: 1, to: 0, dur: 180, apply: function (v) { cap.style.opacity = v; }, done: swap });
+          return true;
+        },
+        // 진행 막대: i번째 기능 진행 중 (0부터), -1이면 모두 끔
+        progress: function (i, dur) {
+          var segs = el('prog').querySelectorAll('.seg');
+          Array.prototype.forEach.call(segs, function (seg, k) {
+            seg.classList.toggle('on', k === i);
+            seg.classList.toggle('done', k < i);
+            var fill = seg.querySelector('s');
+            var from = parseFloat(fill.style.width) || 0;
+            var to = k < i ? 100 : k === i ? 100 : 0;
+            if (from === to) return;
+            __tween({ from: from, to: to, dur: k === i ? (dur || 6000) : 300, ease: k === i ? 'linear' : 'out', apply: function (v) { fill.style.width = v + '%'; } });
+          });
+          return true;
+        },
+        showProgress: function (on, dur) {
+          var p = el('prog'); var from = Number(p.style.opacity || 0);
+          __tween({ from: from, to: on ? 1 : 0, dur: dur || 500, apply: function (v) { p.style.opacity = v; } });
+          return true;
+        },
+        // 장면 카드 보이기, 숨기기
+        scene: function (id) {
+          var sc = el('s-' + id);
+          sc.style.opacity = 1;
+          sc.classList.add('is-on');
+          Array.prototype.forEach.call(sc.querySelectorAll('[data-in]'), function (node, i) {
+            node.style.opacity = 0;
+            var pop = node.getAttribute('data-in') === 'pop';
+            __tween({ from: [0, pop ? 0.55 : 28], to: [1, pop ? 1 : 0], dur: pop ? 620 : 560, delay: 120 + i * 150, ease: pop ? 'back' : 'out', apply: function (v) {
+              node.style.opacity = v[0];
+              node.style.transform = pop ? 'scale(' + v[1] + ')' : 'translateY(' + v[1] + 'px)';
+            } });
+          });
+          return true;
+        },
+        hideScene: function (id, dur) {
+          var sc = el('s-' + id);
+          __tween({ from: 1, to: 0, dur: dur || 450, apply: function (v) { sc.style.opacity = v; }, done: function () { sc.classList.remove('is-on'); } });
+          return true;
+        },
+        // 소개 카드가 사라지면서 창이 날아 들어와요
+        frameIn: function (dur) {
+          var f = el('frame');
+          __tween({ from: [0.86, 60, 0], to: [1, 0, 1], dur: dur || 900, ease: 'out', apply: function (v) { f.style.transform = 'translateY(' + v[1] + 'px) scale(' + v[0] + ')'; f.style.opacity = v[2]; } });
+          return true;
+        },
+        // 장 구분 스티커: 툭 붙었다가 위로 날아가요 (hold: 머무는 시간)
+        sticker: function (num, title, sub, hold) {
+          var st = el('sticker'), card = st.querySelector('.card'), dim = el('dim');
+          el('stNum').textContent = num; el('stTitle').textContent = title; el('stSub').textContent = sub || '';
+          el('stSub').style.display = sub ? '' : 'none';
+          st.style.display = 'block';
+          hold = hold || 700;
+          __tween({ from: 0, to: 1, dur: 220, apply: function (v) { dim.style.opacity = v; } });
+          __tween({ from: [0, 1.5, -9], to: [1, 1, -2.5], dur: 340, ease: 'back', apply: function (v) {
+            card.style.opacity = v[0]; card.style.transform = 'translate(-50%,-50%) scale(' + v[1] + ') rotate(' + v[2] + 'deg)'; } });
+          __tween({ from: [1, 0, -2.5], to: [0, -70, 2], dur: 260, delay: 340 + hold, ease: 'in', apply: function (v) {
+            card.style.opacity = v[0]; card.style.transform = 'translate(-50%,calc(-50% + ' + v[1] + 'px)) rotate(' + v[2] + 'deg)'; }, done: function () { st.style.display = 'none'; } });
+          __tween({ from: 1, to: 0, dur: 260, delay: 340 + hold, apply: function (v) { dim.style.opacity = v; } });
+          return 340 + hold + 260;
+        },
+        // 앱 안 조작 (clock.js의 도구를 앱 화면에서 불러요)
+        click: function (sel, opt) { return win().__click(sel, opt); },
+        moveTo: function (sel, dur, dx, dy) { return win().__moveTo(sel, dur, dx, dy); },
+        cursor: function (on, dur) { win().__cursorShow(on, dur); return true; },
+        cursorAt: function (x, y) { win().__cursorAt(x, y); return true; },
+        ring: function (sel, dur, pad, radius) { return win().__ring(sel, dur, pad, radius); },
+        spot: function (sel, dur, pad, radius) { return win().__spot(sel, dur, pad, radius); },
+        type: function (sel, text, gap, keep) { return win().__type(sel, text, gap, keep); },
+        setValue: function (sel, value) { return win().__setValue(sel, value); },
+        scroll: function (box, target, dur, offset) { return win().__scrollTo(box, target, dur, offset); },
+        raw: function (sel) { return win().__rawClick(sel); },
+        exists: function (sel) { return !!doc().querySelector(sel); },
+        text: function (sel) { var n = doc().querySelector(sel); return n ? n.innerText : null; }
+      };
+    })();
+  </script>
+</body>
+</html>
