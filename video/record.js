@@ -327,9 +327,14 @@ async function safety() {
   await click(sel.popup + ' .facility-popup-close', { after: 100, dur: 420 });
   await tag('.map-subs .map-sub', '주의구간 보기', 'crime');
   await click('[data-v="crime"]', { after: 200 });
-  await until(() => { const i = document.querySelector('.safety-overlay img'); return !!i && i.complete && i.naturalWidth > 0 && !!document.querySelector('.safety-map-legend'); }, 1200, '범죄주의구간');
+  await until(() => {
+    const i = document.querySelector('.safety-overlay img');
+    const tiles = [...document.querySelectorAll('.kakao-map-canvas img')];
+    return !!i && i.complete && i.naturalWidth > 0 && !!document.querySelector('.safety-map-legend') && tiles.every(t => t.complete);
+  }, 600, '범죄주의구간', 30000);
+  await hold(900);   // 지도가 범위에 맞춰 움직이는 동안은 그대로
   await cam.fit('.map-seg && .address-map', 12, 1.6, 800);
-  await hold(1300);
+  await hold(1200);
   await ring('.safety-map-legend', 1700, 5, 1700);
   await cam.reset(700);
   await mark('safety');
@@ -364,7 +369,7 @@ async function places() {
   await cap('places1');
   await cam.fit('.s04', 60, 1.6, 700);
   await hold(400);
-  await click('.win-plus', { after: 200 });
+  await click('.win-plus', { after: 550 });   // 상세 창이 다 열린 뒤에 확대
   await cam.fit('#detail .destination-form', 40, 1.9, 800);
   await hold(500);
   await click('#destination', { after: 100 });
@@ -495,7 +500,7 @@ async function compare() {
   await until(() => {
     const cells = [...document.querySelectorAll('.comparison-matrix tbody td')];
     return cells.length >= 18 && !cells.some(c => /조회 중|비교 조회를 눌러/.test(c.textContent));
-  }, 2000, '비교표 채우기', 120000);
+  }, 700, '비교표 채우기', 120000);
   await cam.look(720, 405, 1.2, 800);
   await hold(600);
   await ring('.comparison-matrix thead', 1400, 4, 1200);
@@ -541,7 +546,7 @@ async function ending() {
   await cap('end');
   await until(() => !!document.querySelector('.kakao-map-canvas[data-map-ready="true"]') && document.querySelectorAll('.facility-map-marker, .map-cluster').length >= 4, 1200, '메인 화면');
   await S(`cursor(false, 400)`);
-  await hold(3000);
+  await hold(2700);
   await mark('main');
   await cap('');
   await S(`showProgress(false, 400)`);
