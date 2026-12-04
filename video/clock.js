@@ -17,7 +17,11 @@
   var RealDate = Date;
   var BASE = RealDate.now();       // 이 화면이 열린 진짜 시각에서 시작해요
   var t = 0;                       // 이 화면이 열린 뒤 흐른 가상 시간 (밀리초)
-  function nowMs() { return BASE + t; }
+  var shift = 0;                   // 날짜(Date)만 진짜 시각에 맞추려고 더한 시간
+  function nowMs() { return BASE + t + shift; }
+  // 찍는 데 시간이 걸려서 가상 시계가 진짜 시각보다 늦어지면, 날짜만 진짜 시각으로 당겨요.
+  // (앱이 서버 응답의 유효 시각을 이 기기 시계와 비교하기 때문이에요. 움직임과 타이머는 그대로예요)
+  window.__syncDate = function () { var gap = RealDate.now() - nowMs(); if (gap > 0) shift += gap; return gap; };
 
   // ----- 시계 -----
   function VDate() {

@@ -46,6 +46,10 @@ function cue(kind, at, pan) { cues.push({ t: +(at / 1000).toFixed(3), kind, pan:
 async function advanceAll(dt) {
   for (const f of page.frames()) await f.evaluate(d => { if (window.__advance) window.__advance(d); }, dt).catch(() => {});
 }
+// 날짜를 진짜 시각에 맞춰요 (장면이 끝날 때마다)
+async function syncDates() {
+  for (const f of page.frames()) await f.evaluate(() => window.__syncDate ? window.__syncDate() : 0).catch(() => {});
+}
 async function settleAll() {
   for (const f of page.frames()) await f.evaluate(() => window.__settle ? window.__settle() : null).catch(() => {});
 }
@@ -155,6 +159,7 @@ async function tagLast(selector, name) {
   return A(([s, n]) => { const all = document.querySelectorAll(s); const el = all[all.length - 1]; if (el) el.setAttribute('data-v', n); return !!el; }, [selector, name]);
 }
 async function mark(name) {
+  await syncDates();
   marks.push({ name, sec: (vt / 1000).toFixed(1) });
   console.log(`[${(vt / 1000).toFixed(1)}s] ${name}  (${frameNo}프레임)`);
   if (SNAP) {
@@ -380,6 +385,7 @@ async function places() {
   await click('.destination-results .address-option', { after: 300 });
   await cam.fit('#detail .detail-body', 20, 1.45, 800, 0, -120);
   await tag('.route-card button', '대중교통 경로 조회', 'route');
+  await syncDates();   // 경로 응답의 유효 시각을 확인하므로 시계를 맞춰 두고 눌러요
   await click('[data-v="route"]', { after: 100 });
   await until(() => !!document.querySelector('.route-sum') && !!document.querySelector('.monthly-settings input'), 1300, '경로 조회');
   await hold(500);
@@ -494,12 +500,13 @@ async function compare() {
   await until(() => !!document.querySelector('.comparison-controls'), 800, '비교 화면');
   await hold(600);
   await tag('.comparison-controls button', '같은 조건으로 비교 조회', 'run');
+  await syncDates();
   await click('[data-v="run"]', { after: 300 });
   await scroll(null, '.matrix-scroll', 1100, 70);
   await hold(1100);
   await until(() => {
     const cells = [...document.querySelectorAll('.comparison-matrix tbody td')];
-    return cells.length >= 18 && !cells.some(c => /조회 중|비교 조회를 눌러/.test(c.textContent));
+    return cells.length >= 18 && !cells.some(c => /조회 중|확인 중|비교 조회를 눌러/.test(c.textContent));
   }, 700, '비교표 채우기', 120000);
   await cam.look(720, 405, 1.2, 800);
   await hold(600);
