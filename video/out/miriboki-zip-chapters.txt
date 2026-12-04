@@ -1,0 +1,15 @@
+4.4s  intro
+12.2s  address
+30.7s  life
+41.3s  transit
+48.4s  noise
+60.1s  safety
+66.5s  summary
+84.2s  places
+98.6s  chat
+108.9s  memo
+120.4s  saved
+134.4s  compare
+140.6s  login
+144.2s  main
+149.4s  outro
