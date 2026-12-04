@@ -7,7 +7,7 @@ import {walkingRoute} from './walk-route.server';
 // 도보는 화면과 같은 캐시 우선(카카오 → 한도 초과 시 TMAP) 경로를 쓴다.
 const walkingLive=async(o:Coordinates,d:Coordinates)=>(await walkingRoute(o,d))!;// cacheOnly가 아니면 null을 돌려주지 않는다
 import {sortPaths} from './transit';
-import {anchorVerdict,zoneStatus,hasDistanceCondition,hasTimeCondition,type Anchor,type AnchorResult,type AnchorRole,type Check,type Conditions,type Zone,type ZoneResult} from './recommend';
+import {alternativeCheck,anchorVerdict,zoneStatus,hasDistanceCondition,hasTimeCondition,type Anchor,type AnchorResult,type AnchorRole,type Check,type Conditions,type Zone,type ZoneResult} from './recommend';
 
 const kakaoKey=()=>{const key=process.env.KAKAO_REST_API_KEY?.trim();if(!key)throw new Error('KAKAO_REST_API_KEY');return key;};
 async function kakao(path:string,params:Record<string,string>,signal:AbortSignal){
@@ -44,7 +44,7 @@ function hull(points:Coordinates[]):Coordinates[]{
 export const searchRadius=(minutes:number)=>Math.min(2000,Math.ceil(minutes*60*1.6));
 
 /** Seoul 행정동 zones around the destination; prefiltered by straight distance and facility coordinates only (no route calls). */
-export async function candidateZones(c:Conditions,signal:AbortSignal):Promise<{zones:Zone[];scanned:number;excluded:number}>{
+export async function candidateZones(c:Conditions,signal:AbortSignal,exclude:string[]=[]):Promise<{zones:Zone[];scanned:number;excluded:number}>{
   const dest=c.destination!.coordinates,walk=c.mode==='walk',timed=hasTimeCondition(c);
   // Time and distance are independent: the grid covers what both allow. Distance is a plain coordinate radius.
   const timeReach=!timed?Infinity:walk?Math.min(4000,c.maxMinutes!*85):Math.min(7000,Math.max(2000,c.maxMinutes!*180));
@@ -63,7 +63,7 @@ export async function candidateZones(c:Conditions,signal:AbortSignal):Promise<{z
   const required=c.facilities.filter(f=>f.required);
   const present=await pool(zones,4,signal,async z=>{const extent=Math.max(...z.cells.map(p=>straightLineDistance(p,z.centroid)))+z.spacing/2;
     for(const f of required){const r=await searchFacilities(z.centroid,Math.min(20000,Math.round(extent+searchRadius(f.maxWalkMinutes))),f.category,signal);if(!r.failed&&!r.places.length)return false;}return true;});
-  const kept=zones.filter((_,i)=>present[i]);zones=kept.slice(0,6);
+  const kept=zones.filter((_,i)=>present[i]);zones=kept.filter(z=>!exclude.includes(z.code)).slice(0,6);
   await pool(zones,2,signal,async z=>{z.anchors=await anchors(z,signal);});
   return {zones:zones.filter(z=>z.anchors.length>=3),scanned,excluded:scanned-kept.length};
 }
@@ -129,6 +129,7 @@ function distanceCheck(anchor:Anchor,c:Conditions):Check{
   return {key:'distance',required:c.destinationRequired,limit,status:meters<=limit?'ok':'over',minutes:null,meters,target:c.destination!.label,detail:'좌표 기준 직선거리'};
 }
 async function destinationCheck(anchor:Anchor,c:Conditions,budget:Budget):Promise<Check>{
+  if(c.mode==='either')return alternativeCheck(()=>destinationCheck(anchor,{...c,mode:'walk'},budget),()=>destinationCheck(anchor,{...c,mode:'transit'},budget));
   const base={key:'destination' as const,required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label};
   try{
     if(c.mode==='walk'){const walk=await routeCall(budget,()=>walkingLive(anchor.coordinates,c.destination!.coordinates));if(walk.status!=='ok'||walk.seconds===null)return {...base,status:'unknown',minutes:null,meters:null,detail:'도보 경로 없음 · 미확인'};const m=minutes(walk.seconds);return {...base,status:m<=base.limit?'ok':'over',minutes:m,meters:walk.distanceMeters,detail:walk.provider==='tmap'?'TMAP 도보 경로':'카카오 도보 경로'};}
@@ -154,8 +155,8 @@ export async function verifyZone(zone:Zone,c:Conditions,signal:AbortSignal):Prom
   for(const r of results){
     signal.throwIfAborted();const anchor=zone.anchors.find(a=>a.id===r.anchorId)!;
     if(!hasTimeCondition(c))continue;// Distance-only: no destination route call at all.
-    if(r.verdict==='fail'&&c.mode==='transit')r.checks.unshift({key:'destination',required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label,status:'skipped',minutes:null,meters:null,detail:'다른 필수 조건 미충족으로 대중교통 조회 생략(호출량 절약)'});
-    else if(quotaHit&&c.mode==='transit')r.checks.unshift({key:'destination',required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label,status:'quota',minutes:null,meters:null,detail:'카카오 경로 호출 한도(429) 도달 · 확인 불가'});
+    if(r.verdict==='fail'&&c.mode!=='walk')r.checks.unshift({key:'destination',required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label,status:'skipped',minutes:null,meters:null,detail:'다른 필수 조건 미충족으로 대중교통 조회 생략(호출량 절약)'});
+    else if(quotaHit&&c.mode!=='walk')r.checks.unshift({key:'destination',required:c.destinationRequired,limit:c.maxMinutes!,target:c.destination!.label,status:'quota',minutes:null,meters:null,detail:'카카오 경로 호출 한도(429) 도달 · 확인 불가'});
     else{const check=await destinationCheck(anchor,c,budget);if(check.status==='quota')quotaHit=true;r.checks.unshift(check);}
     r.verdict=anchorVerdict(r.checks);
   }

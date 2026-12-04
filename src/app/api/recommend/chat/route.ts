@@ -3,7 +3,7 @@ import {chatTurn,type ChatMessage} from '@/lib/recommend-ai.server';
 import {findDestination} from '@/lib/recommend.server';
 import {guard,json,ready,validAddress,validConditions} from '@/lib/recommend-route.server';
 import {AiError} from '@/lib/ai.server';
-import {emptyConditions,hasDistanceCondition} from '@/lib/recommend';
+import {conditionText,emptyConditions} from '@/lib/recommend';
 export const runtime='nodejs';
 export const maxDuration=60;
 export async function POST(request:NextRequest){
@@ -21,9 +21,9 @@ export async function POST(request:NextRequest){
       if(!found)return json({action:'ask',reply:`'${c.destinationQuery}' 위치를 찾지 못했습니다. 학교·직장 이름이나 주소를 조금 더 정확히 알려 주세요.`,options:[],conditions:{...c,destinationQuery:null}});
       c.destination=found;
     }
-    // A clear distance condition is enough: do not ask for a travel mode the user never mentioned.
-    if(turn.action==='ask'&&c.destination&&hasDistanceCondition(c)&&!c.mode&&c.maxMinutes===null&&/도보|대중교통|이동\s*수단/.test(turn.reply+' '+turn.options.join(' ')))
-      return json({action:'search',reply:`${c.destination.label}에서 직선거리 ${c.maxKm}km 이내 동네를 찾아볼게요.`,options:[],conditions:c});
+    // Resolving a place can complete the state after extraction. Never repeat an answered question.
+    if(turn.action==='ask'&&ready(c))
+      return json({action:'search',reply:`${conditionText(c).join(', ')} 조건으로 찾아볼게요.`,options:[],conditions:c});
     // Deterministic guard: never search without a destination and a distance or (mode + time) condition, whatever the AI said.
     if(turn.action==='search'&&!ready(c)){
       const reply=!c.destination?(saved?`목적지를 등록한 ${saved.label}(으)로 할까요?`:'학교나 직장 등 목적지를 알려 주세요.'):!c.mode?`${c.destination.label}까지 도보로 가시나요, 대중교통도 괜찮으신가요?`:`${c.destination.label}까지 최대 몇 분 이내를 원하시나요?`;

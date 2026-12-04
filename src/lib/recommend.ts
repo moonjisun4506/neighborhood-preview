@@ -1,7 +1,7 @@
 import type {Coordinates} from './demo-data';
 import {facilityCategories,type FacilityCategory} from './facilities';
 // Shared by the recommender UI and server. Only provider-verified values become times; nothing is estimated.
-export type TravelMode='transit'|'walk';
+export type TravelMode='transit'|'walk'|'either';
 export type FacilityCondition={category:FacilityCategory;maxWalkMinutes:number;required:boolean};
 export type Destination={label:string;address:string;coordinates:Coordinates};
 /** maxKm: straight-line distance (km) from the destination, checked on coordinates only — never converted to travel time. */
@@ -13,6 +13,15 @@ export type Anchor={id:string;role:AnchorRole;name:string;address:string;coordin
 export type Zone={code:string;name:string;district:string;cells:Coordinates[];spacing:number;centroid:Coordinates;hull:Coordinates[];anchors:Anchor[];straightKm:number};
 export type CheckStatus='ok'|'over'|'none'|'unknown'|'quota'|'skipped';
 export type Check={key:'destination'|'distance'|FacilityCategory;required:boolean;limit:number;status:CheckStatus;minutes:number|null;meters:number|null;target:string|null;detail:string|null};
+/** OR evaluation: stop at a verified pass; a missing route cannot prove that both failed. */
+export async function alternativeCheck(walk:()=>Promise<Check>,transit:()=>Promise<Check>):Promise<Check>{
+  const first=await walk();
+  if(first.status==='ok'||first.status==='quota')return first;
+  const second=await transit();
+  if(second.status==='ok')return second;
+  if(first.status==='over'&&second.status==='over')return first.minutes!<=second.minutes!?first:second;
+  return {...second,status:second.status==='quota'?'quota':'unknown',minutes:null,detail:'도보 또는 대중교통 중 미확인 경로 있음'};
+}
 export type AnchorResult={anchorId:string;checks:Check[];verdict:'pass'|'fail'|'unknown'};
 export type ZoneStatus='met'|'partial'|'unmet'|'unknown';
 export type ZoneResult={zone:Zone;anchors:AnchorResult[];status:ZoneStatus;quotaHit:boolean;checkedAt:string;reason?:string};
@@ -50,7 +59,7 @@ export function conditionText(c:Conditions){
   const parts:string[]=[];
   const place=c.destination?.label??c.destinationQuery,pref=c.destinationRequired?'':' (선호)';
   if(place&&hasDistanceCondition(c))parts.push(`${place}에서 직선거리 ${c.maxKm}km 이내${pref}`);
-  if(place&&(!hasDistanceCondition(c)||c.mode||c.maxMinutes!==null))parts.push(`${place}까지 ${c.mode==='walk'?'도보':c.mode==='transit'?'대중교통':'이동수단 미정'} ${c.maxMinutes===null?'시간 미정':c.maxMinutes+'분 이내'}${pref}`);
+  if(place&&(!hasDistanceCondition(c)||c.mode||c.maxMinutes!==null))parts.push(`${place}까지 ${c.mode==='walk'?'도보':c.mode==='transit'?'대중교통':c.mode==='either'?'도보 또는 대중교통':'이동수단 미정'} ${c.maxMinutes===null?'시간 미정':c.maxMinutes+'분 이내'}${pref}`);
   for(const f of c.facilities)parts.push(`${categoryLabel(f.category)} 도보 ${f.maxWalkMinutes}분${f.required?'':' (선호)'}`);
   return parts;
 }

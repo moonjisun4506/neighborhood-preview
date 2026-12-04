@@ -4,7 +4,7 @@ import {useApp} from './app-provider';
 import {useTransit} from './transit-provider';
 import {Icon} from './shell';
 import {useRecommend} from './recommend-provider';
-import {RecommendConversation,RecommendResultCards} from './recommend-screen';
+import {RecommendConversation} from './recommend-screen';
 import {rentMonths} from '@/lib/rent';
 import type {SummaryRequest} from '@/lib/ai-summary';
 import {useFacilities} from './facilities-provider';
@@ -91,7 +91,7 @@ export function AiArea(){
         <header className="win-bar chat-head"><span className="win-dots" aria-hidden="true"><i/><i/><i/></span><div className="chat-head-text"><h2 className="win-title">🤖 AI챗봇.app</h2><small>{mode==='recommend'?'AI 동네 추천 대화 중':usable?`기준 주소 · ${selected!.address}`:'주소를 선택하면 질문할 수 있어요'}</small></div>{isRecommend&&<button type="button" className="chat-back" aria-label="일반 챗봇으로 돌아가기" title="일반 챗봇으로 돌아가기" onClick={ai.endRecommend}>←</button>}<button type="button" className="chat-close" aria-label="챗봇 닫기" onClick={()=>setOpen(false)}><Icon name="close"/></button></header>
         {isRecommend?<div className="chat-recommend" ref={log}>
           <div className="chat-mode-bar"><strong><Icon name="travel_explore"/> AI 동네 추천 중</strong><button type="button" className="ui-button" onClick={recommend.reset} disabled={recommend.busy==='thinking'}>새 대화</button><button type="button" className="ui-button" onClick={ai.endRecommend}>추천 종료</button></div>
-          <RecommendConversation compact/><RecommendResultCards onShowMap={()=>setOpen(false)}/>
+          <RecommendConversation compact onShowMap={()=>setOpen(false)}/>
         </div>:
         <div className="chat-log" ref={log} aria-live="polite">
           <div className="chat-top"><button type="button" className="chat-recommend-start ui-button" onClick={ai.startRecommend}><strong>{"🏡 나에게 맞는 동네 찾기"}</strong><span>{"학교·직장 거리, 주변 편의시설 등 원하는 조건을 알려주세요."}</span></button>
