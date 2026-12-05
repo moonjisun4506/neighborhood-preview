@@ -279,10 +279,12 @@ async function mapTour() {
   });
   console.log('  누른 시설:', pick);
   await click('[data-v="pick"]', { after: 200 });
-  await until(() => /도보 \d+분/.test(document.querySelector('.address-map .facility-popup')?.textContent || ''), 800, '도보 시간');
-  await cam.shot(sel.popup, { s: 1.9, dy: 40, dur: 800 });
+  // 오른쪽 상세 창에서 고른 시설의 도보 시간을 보여 줘요
+  await until(() => document.querySelector('#detail')?.classList.contains('is-open') &&
+    /도보 \d+분/.test(document.querySelector('.life-tiles .tile.is-selected')?.textContent || ''), 800, '도보 시간');
+  await cam.shot('.life-tiles .tile.is-selected', { s: 1.8, dy: 40, dur: 800 });
   await hold(400);
-  await ring(sel.popup, 2200, 6, 2400);
+  await ring('.life-tiles .tile.is-selected', 2200, 6, 2400);
   await mark('map');
 }
 
