@@ -70,8 +70,8 @@ async function hold(ms) {
 function appFrame() { return page.frames().find(f => f !== page.mainFrame() && f.parentFrame() === page.mainFrame()); }
 async function A(fn, arg) { return appFrame().evaluate(fn, arg); }
 // 조건이 맞을 때까지 기다려요. 영상에는 최대 showMs까지만 담고, 그 뒤로는 찍지 않고(영상에서 건너뛰고) 기다려요.
-async function until(fn, showMs, label, timeoutMs) {
-  const ok = async () => !!(await A(fn).catch(() => false));
+async function until(fn, showMs, label, timeoutMs, arg) {
+  const ok = async () => !!(await A(fn, arg).catch(() => false));
   const start = vt;
   while (vt - start < (showMs || 0)) { if (await ok()) return true; await frame(); }
   const t0 = Date.now();
@@ -236,151 +236,54 @@ async function openAddress() {
   await mark('address');
 }
 
-// 1. 생활
-async function life() {
-  await cut(async () => {
-    // 스티커가 가린 사이: 생활 시설 종류를 모두 꺼 두고 하나씩 켜 보여 줘요 (이미 불러온 자료라 바로 나타나요)
-    await cap('');
-    await clickEach('.life-subs .map-sub[aria-pressed="true"]');
-    await S(`cursorAt(700, 300)`);
-    // 지도를 오른쪽에서 비스듬히 본 자리에서 시작해, 시설이 켜지는 동안 왼쪽으로 천천히 돌아요
-    await cam.shot('.map-seg && .address-map', { margin: 14, max: 1.62, rx: 7, ry: 15, rz: -1.2, dur: 0, drift: { ry: -24, rx: 1, zoom: 0.07, dur: 8000 } });
-  });
-  await progress(0, 21000);
-  await cap('life1');
-  await hold(500);
-  const all = await A(() => [...document.querySelectorAll('.life-subs .map-sub')].map(b => b.dataset.category));
-  for (const [i, c] of all.entries()) {
-    await click(`.life-subs .map-sub[data-category="${c}"]`, { after: i < 3 ? 480 : 180, dur: i < 3 ? undefined : 250 });
+// 1. 지도: 지도에 어떤 정보가 뜨는지 가볍게 훑어봐요 (생활 → 교통 → 소음 → 치안), 끝에 시설 하나만 눌러 도보 시간
+async function showLayer(n, marker, label) {
+  await click(sel.seg(n), { after: 200 });
+  await A(() => document.querySelectorAll('.facility-popup-close').forEach(b => b.click()));
+  if (!await until(m => document.querySelectorAll(m).length >= 1, 1000, label, 20000, marker)) {
+    await click(sel.tab(n), { after: 200 });      // 상세 창을 열어야 불러오는 경우
+    await until(m => document.querySelectorAll(m).length >= 1, 600, label, 60000, marker);
   }
+}
+async function mapTour() {
+  await progress(0, 19000);
+  await cap('map1');
+  await cam.shot('.map-seg && .address-map', { margin: 14, max: 1.6, dur: 1000 });
+  await hold(500);
+  await ring('.map-subs', 1700, 6, 1500);
   await hold(900);
-  // 시설 하나 누르기: 혼자 있는 아이콘 중 다이소 → 없으면 아무거나
-  await cap('life2');
+  await cap('map2');
+  await showLayer(2, '.transit-map-marker', '정류장 아이콘');
+  await hold(2300);
+  await cap('map3');
+  await showLayer(3, '.noise-map-marker', '소음 아이콘');
+  await hold(2300);
+  await cap('map4');
+  await showLayer(4, '.safety-infra-marker', '치안 아이콘');
+  await hold(2300);
+  // 생활로 돌아와 시설 하나만 눌러 봐요
+  await cap('map5');
+  await click(sel.seg(1), { after: 200 });
+  await until(() => document.querySelectorAll('.facility-map-marker, .map-cluster').length >= 4, 800, '생활 아이콘');
+  await hold(300);
   const pick = await A(() => {
     const box = document.querySelector('.address-map').getBoundingClientRect();
     const singles = [...document.querySelectorAll('.facility-map-marker')].filter(b => {
       const r = b.getBoundingClientRect();
       return r.left > box.left + 40 && r.right < box.right - 40 && r.top > box.top + 40 && r.bottom < box.bottom - 40;
     });
-    const want = ['daiso', 'study', 'market', 'oliveyoung', 'print'];
+    const want = ['daiso', 'oliveyoung', 'convenience', 'market', 'cafe'];
     for (const w of want) { const b = singles.find(x => x.dataset.category === w); if (b) { b.setAttribute('data-v', 'pick'); return w; } }
     if (singles[0]) { singles[0].setAttribute('data-v', 'pick'); return singles[0].dataset.category; }
     return null;
   });
   console.log('  누른 시설:', pick);
   await click('[data-v="pick"]', { after: 200 });
-  await until(() => !!document.querySelector('.address-map .facility-popup') && document.querySelector('#detail')?.classList.contains('is-open'), 600, '시설 상세');
-  await until(() => /도보 \d+분/.test(document.querySelector('.address-map .facility-popup')?.textContent || ''), 1200, '도보 시간');
-  // 왼쪽 위 팝업으로 휙 → 오른쪽 상세 창으로 휙
-  await cam.shot(sel.popup, { s: 2.0, dy: 40, rx: 6, ry: 12, rz: -1, dur: 650 });
-  await hold(500);
-  await ring(sel.popup, 1400, 6, 1300);
-  await cam.shot('.life-tiles .tile.is-selected', { s: 1.75, dy: 60, rx: 5, ry: -13, rz: 1, dur: 700 });
-  await hold(450);
-  await ring('.life-tiles .tile.is-selected', 1500, 5, 1400);
-  // 상세 창에서 다른 시설 누르기 → 지도가 따라가요 (지도와 목록이 함께 보이게)
-  await cap('life3');
-  await cam.look(905, 430, 1.18, 900, { rx: 5, ry: -14, rz: 0.6, drift: { ry: 8, zoom: 0.04, dur: 7000 } });
+  await until(() => /도보 \d+분/.test(document.querySelector('.address-map .facility-popup')?.textContent || ''), 800, '도보 시간');
+  await cam.shot(sel.popup, { s: 1.9, dy: 40, dur: 800 });
   await hold(400);
-  for (const c of ['oliveyoung', 'laundry']) {
-    if (c === pick) continue;
-    await click(`.life-tiles .tile[data-category="${c}"] .tile-name`, { after: 300 });
-    await until(() => /도보 \d+분|직선/.test(document.querySelector('.address-map .facility-popup')?.textContent || ''), 900, '시설 상세 2');
-    await hold(500);
-    await ring(sel.popup, 1300, 6, 1200);
-  }
-  await hold(200);
-  await mark('life');
-}
-
-// 2. 교통
-async function transit() {
-  await progress(1, 11000);
-  await cap('transit1');
-  // 지도 위로 반대 각도에서
-  await cam.shot('.map-seg && .address-map', { margin: 14, max: 1.6, rx: 9, ry: -13, rz: 1.2, dur: 800, drift: { ry: 14, zoom: 0.05, dur: 6000 } });
-  await hold(300);
-  await click(sel.seg(2), { after: 200 });
-  await A(() => document.querySelector('.facility-popup-close')?.click());
-  await until(() => document.querySelectorAll('.transit-map-marker').length >= 2, 1200, '정류장 아이콘');
-  await hold(700);
-  await ring('.map-subs', 1400, 6, 1300);
-  await cap('transit2');
-  await click('.transit-map-marker[data-kind="bus"]', { after: 200 });
-  await until(() => !!document.querySelector('.address-map .facility-popup') && /교통/.test(document.querySelector('#detail-title')?.textContent || ''), 900, '정류장 상세');
-  await cam.shot(sel.popup, { s: 2.05, dy: 30, rx: 7, ry: 12, rz: -1, dur: 650 });
-  await hold(450);
-  await ring(sel.popup, 1500, 6, 1400);
-  await cam.shot('#detail .station-layer-filters', { s: 1.8, dy: 40, rx: 5, ry: -12, rz: 1, dur: 700 });
-  await hold(400);
-  await ring('#detail .station-layer-filters', 1700, 6, 1600);
-  await cam.look(905, 430, 1.18, 900, { rx: 6, ry: -13, rz: 0.5, drift: { ry: 7, zoom: 0.04, dur: 6000 } });
-  await hold(300);
-  await click('#detail .transit-station-list .facility-result[data-kind="subway"]', { after: 300 });
-  await until(() => /도보|직선/.test(document.querySelector('.address-map .facility-popup')?.textContent || ''), 900, '역 상세');
-  await hold(400);
-  await ring(sel.popup, 1300, 6, 1200);
-  await mark('transit');
-}
-
-// 3. 소음
-async function noise() {
-  await progress(2, 8000);
-  await cap('noise1');
-  await A(() => document.querySelector('.facility-popup-close')?.click());
-  await cam.wide(800, { s: 0.98, rx: 7, ry: 9, rz: -1, drift: { ry: -5, zoom: 0.05, dur: 5000 } });
-  await click(sel.seg(3), { after: 200 });
-  await click(sel.tab(3), { after: 200 });
-  await until(() => document.querySelectorAll('.noise-map-marker').length >= 1, 1000, '소음 아이콘');
-  await hold(600);
-  await click('.noise-map-marker', { after: 300 });
-  await until(() => !!document.querySelector('.noise-popup'), 600, '소음 상세');
-  await cam.shot('.noise-popup', { margin: 24, max: 1.75, rx: 5, ry: 13, rz: -1, dur: 650 });
-  await hold(400);
-  await ring('.noise-popup', 1600, 4, 1500);
-  await cam.shot('#detail .detail-body > *:first-child', { margin: 24, max: 1.75, rx: 5, ry: -12, rz: 1, dur: 700 });
-  await hold(400);
-  await ring('#detail .detail-body > *:first-child', 1600, 4, 1500);
-  await mark('noise');
-}
-
-// 4. 치안
-async function safety() {
-  await progress(3, 11000);
-  await cap('safety1');
-  await A(() => document.querySelector('.noise-popup .facility-popup-close')?.click());
-  // 낮은 각도로 지도 위를 훑어요
-  await cam.shot('.map-seg && .address-map', { margin: 14, max: 1.55, rx: 12, ry: 8, rz: -1, dur: 800, drift: { ry: -12, zoom: 0.05, dur: 6000 } });
-  await hold(200);
-  await click(sel.seg(4), { after: 200 });
-  await click(sel.tab(4), { after: 200 });
-  await until(() => document.querySelectorAll('.safety-infra-marker').length >= 1, 1200, '치안 아이콘');
-  await hold(500);
-  await ring('.map-subs [data-safety-kind]:nth-child(1)', 900, 4, 550);
-  await ring('.map-subs [data-safety-kind]:nth-child(2)', 900, 4, 550);
-  await click('.safety-infra-marker', { after: 300 });
-  await cam.shot(sel.popup, { s: 2.0, dy: 30, rx: 6, ry: 12, rz: -1, dur: 650 });
-  await hold(350);
-  await ring(sel.popup, 1100, 6, 1000);
-  await cam.shot('.map-sub-route', { s: 2.0, dx: 60, rx: 8, ry: -8, rz: 0.8, dur: 650 });
-  await hold(300);
-  await ring('.map-sub-route', 1200, 4, 1100);
-  await cap('safety2');
-  await cam.shot('.map-seg && .address-map', { margin: 14, max: 1.5, rx: 8, ry: -6, dur: 700, drift: { ry: 6, zoom: 0.03, dur: 5000 } });
-  await click(sel.popup + ' .facility-popup-close', { after: 100, dur: 420 });
-  await tag('.map-subs .map-sub', '주의구간 보기', 'crime');
-  await click('[data-v="crime"]', { after: 200 });
-  await until(() => {
-    const i = document.querySelector('.safety-overlay img');
-    const tiles = [...document.querySelectorAll('.kakao-map-canvas img')];
-    return !!i && i.complete && i.naturalWidth > 0 && !!document.querySelector('.safety-map-legend') && tiles.every(t => t.complete);
-  }, 600, '범죄주의구간', 30000);
-  await hold(900);   // 지도가 범위에 맞춰 움직이는 동안은 그대로
-  // 범죄주의구간이 깔린 지도를 낮게 깔린 각도로
-  await cam.shot('.address-map', { margin: 10, max: 1.7, dy: 20, rx: 15, ry: -10, rz: 1, dur: 900, drift: { ry: 10, zoom: 0.05, dur: 5000 } });
-  await hold(1100);
-  await ring('.safety-map-legend', 1600, 5, 1600);
-  await mark('safety');
+  await ring(sel.popup, 2200, 6, 2400);
+  await mark('map');
 }
 
 // 5. 첫 화면 요약
@@ -396,7 +299,7 @@ async function summary() {
     // 요약 창 둘레를 오른쪽에서 왼쪽으로 돌아요
     await cam.shot('.s03', { margin: 30, max: 1.75, rx: 7, ry: 17, rz: -1.5, dur: 0, drift: { ry: -30, rx: -3, zoom: 0.06, dur: 7500 } });
   });
-  await progress(4, 8000);
+  await progress(1, 8000);
   await cap('summary');
   await hold(300);
   await spot('.s03', 6300, 6);
@@ -413,7 +316,7 @@ async function places() {
     await cap('');
     await cam.shot('.s04', { margin: 60, max: 1.7, rx: 8, ry: -14, rz: 1, dur: 0, drift: { ry: 6, zoom: 0.05, dur: 4000 } });
   });
-  await progress(5, 16000);
+  await progress(2, 16000);
   await cap('places1');
   await hold(400);
   await click('.win-plus', { after: 550 });   // 상세 창이 다 열린 뒤에 다가가요
@@ -457,7 +360,7 @@ async function chat() {
     await cap('');
     await cam.shot('.chat-dock', { margin: 14, max: 1.5, rx: 6, ry: 15, rz: -1.5, dur: 0, drift: { ry: -6, zoom: 0.04, dur: 3000 } });
   });
-  await progress(6, 15000);
+  await progress(3, 15000);
   await cap('chat1');
   await hold(500);
   // 입력 칸으로 크게 들어가요
@@ -496,7 +399,7 @@ async function memo() {
     await cap('');
     await cam.shot('.map-memo-guide', { s: 1.8, dx: -110, dy: 30, rx: 7, ry: 12, rz: -1, dur: 0, drift: { ry: -5, zoom: 0.04, dur: 3000 } });
   });
-  await progress(7, 10000);
+  await progress(4, 10000);
   await cap('memo');
   await hold(500);
   await ring('.memo-intro', 1100, 4, 900);
@@ -515,7 +418,7 @@ async function memo() {
 
 // 9. 저장한 집
 async function saved() {
-  await progress(8, 10000);
+  await progress(5, 10000);
   await cap('saved');
   await click('.memo-close', { after: 300 });
   await cam.shot('.map-home-actions', { margin: 60, max: 1.9, rx: 10, ry: 9, rz: -1, dur: 800 });
@@ -552,7 +455,7 @@ async function compare() {
     await cap('');
     await cam.wide(0, { s: 1.02, rx: 6, ry: 10, rz: -1, drift: { ry: -6, zoom: 0.04, dur: 4000 } });
   });
-  await progress(9, 15000);
+  await progress(6, 15000);
   await cap('compare1');
   await click('.comparison-tray .ui-button.selected', { after: 300 });
   await until(() => !!document.querySelector('.comparison-controls'), 800, '비교 화면');
@@ -595,7 +498,7 @@ async function login() {
     await A(() => window.scrollTo(0, 0));
     await cam.wide(0, { s: 0.98, rx: 6, ry: -9, rz: 0.8, drift: false });
   });
-  await progress(10, 7000);
+  await progress(7, 7000);
   await cap('login');
   await click('.user-menu-button', { after: 300 });
   await cam.shot('#mb-acct-drop', { margin: 70, max: 2.05, dy: 20, rx: 10, ry: -10, rz: 1, dur: 850, drift: { ry: 8, zoom: 0.05, dur: 6000 } });
@@ -612,7 +515,7 @@ async function ending() {
   await cam.shot('.menubar a[href="/"]:not(.menubar-brand)', { s: 1.9, dy: 60, rx: 8, ry: 9, rz: -1, dur: 700 });
   await hold(200);
   await click('.menubar a[href="/"]:not(.menubar-brand)', { after: 200 });
-  await S(`progress(11, 300)`);
+  await S(`progress(8, 300)`);
   await cap('end');
   // 천천히 물러나며 처음처럼 비스듬한 전체 화면으로
   await cam.wide(1800, { s: 0.9, rx: 7, ry: 12, rz: -1.2, drift: { ry: -7, zoom: 0.03, dur: 6000 } });
@@ -741,11 +644,12 @@ function writeSrt(file) {
 
   const t0 = Date.now();
   try {
-    await intro();
-    await openAddress();
-    await life(); await transit(); await noise(); await safety();
-    await summary(); await places(); await chat(); await memo();
-    await saved(); await compare(); await login(); await ending();
+    // UNTIL=map 처럼 주면 그 장면까지만 찍어요 (빠른 확인용)
+    const order = [intro, openAddress, mapTour, summary, places, chat, memo, saved, compare, login, ending];
+    for (const scene of order) {
+      await scene();
+      if (process.env.UNTIL && scene.name === process.env.UNTIL) break;
+    }
   } finally {
     await hold(200);
     ffmpeg.stdin.end();

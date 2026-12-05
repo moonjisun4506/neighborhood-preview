@@ -203,7 +203,7 @@ def section_times(marks):
         start[m['name']] = prev
         prev = float(m['sec'])
     bass_from = start.get('address', 5.0)                  # 주소를 검색할 때부터 베이스
-    groove_from = start.get('life', 16.0)                  # 지도 기능 소개부터 가벼운 박자
+    groove_from = start.get('map', start.get('life', 16.0))                  # 지도 기능 소개부터 가벼운 박자
     calm_from = min([start[n] for n in ('login', 'main') if n in start] or [1e9])   # 로그인부터 다시 가볍게
     outro_at = start.get('outro')
     return bass_from, groove_from, calm_from, outro_at, names

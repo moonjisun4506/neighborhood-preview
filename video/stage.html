@@ -148,6 +148,8 @@
       var frameEl = document.getElementById('frame');
       var bgEl = document.getElementById('bg');
       var app = document.getElementById('app');
+      // FLAT: 카메라를 기울이거나 돌리지 않고, 확대·이동만 해요 (false로 바꾸면 비스듬한 각도와 흐름이 다시 켜져요)
+      var FLAT = true;
       var tok = 0, driftDir = 1;
       function win() { return app.contentWindow; }
       function doc() { return app.contentDocument; }
@@ -163,6 +165,7 @@
       function setPose(v) { KEYS.forEach(function (k, i) { cam[k] = v[i]; }); applyCam(); }
       // to: 가고 싶은 자세 (빠진 각도는 0), dur: 걸리는 시간, ease: 움직임 느낌, drift: 도착 뒤 흐름 ({zoom, rx, ry, x, y, dur} 또는 false)
       function move(to, dur, ease, drift) {
+        if (FLAT) { to = Object.assign({}, to, { rx: 0, ry: 0, rz: 0 }); drift = false; }
         var my = ++tok;
         var from = KEYS.map(function (k) { return cam[k]; });
         var dest = KEYS.map(function (k) { return to[k] != null ? to[k] : (k === 'x' || k === 'y' || k === 's') ? cam[k] : 0; });
