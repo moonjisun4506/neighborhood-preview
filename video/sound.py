@@ -34,7 +34,7 @@ import tempfile
 import numpy as np
 
 SR = 48000                         # 1초에 48000번 (영상용 표준)
-MUSIC_DB = -4.0                    # 배경 음악 크기 (dB). 0이 처음 크기, 낮출수록 작아져요. 효과음 크기는 그대로예요
+MUSIC_DB = -14.0                   # 배경 음악 크기 (dB). 0이 처음 크기, 낮출수록 작아져요. 효과음 크기는 그대로예요
 rng = np.random.default_rng(7)     # 늘 같은 소리가 나게 고정
 
 

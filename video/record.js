@@ -434,40 +434,16 @@ async function findPlace() {
   await tag('.chat-recommend .recommend-card', '', 'card1');
   await ring('[data-v="card1"] .recommend-metrics', 1500, 4, 1400);
   if (await A(() => !!document.querySelector('[data-v="card1"] .recommend-reason'))) await ring('[data-v="card1"] .recommend-reason', 1300, 4, 1200);
-  // 다른 추천 동네도 휙 내려 보고, 첫 번째 동네를 지도에서 봐요
+  // 다른 추천 동네도 휙 내려 본 뒤, 첫 번째 동네로 돌아와 마무리해요
+  // (추천 동네 지도는 보여 주지 않아요: 대화창의 추천 카드까지만)
   const cards = await A(() => document.querySelectorAll('.chat-recommend .recommend-card').length);
   if (cards > 1) {
     await scroll('.chat-recommend', 99999, 1100);
-    await hold(1300);
-    await scroll('.chat-recommend', '[data-v="card1"] .recommend-actions', 700, 260);
-    await hold(750);
+    await hold(1500);
+    await scroll('.chat-recommend', '[data-v="card1"]', 800, 8);
+    await hold(600);
   }
-  await tag('.chat-recommend .recommend-card .recommend-actions button', '지도에서 보기', 'zonemap');
-  await cap('find4');
-  await click('[data-v="zonemap"]', { after: 300 });
-  await until(() => !!document.querySelector('.recommend-map .kakao-map-canvas[data-map-ready="true"]') && document.querySelectorAll('.recommend-map .anchor-marker').length > 0, 800, '추천 동네 지도', 30000);
-  await cam.shot('.recommend-map-panel', { margin: 20, max: 1.5, rx: 6, ry: -9, rz: 0.8, dur: 900, drift: { ry: 5, zoom: 0.04, dur: 7000 } });
-  await hold(500);
-  await ring('.recommend-map-legend', 900, 4, 700);
-  // 조건을 충족한 기준점 하나를 눌러 실제 시간을 봐요
-  const anchor = await A(() => {
-    const box = document.querySelector('.recommend-map').getBoundingClientRect();
-    const all = [...document.querySelectorAll('.recommend-map .anchor-marker')].filter(b => {
-      const r = b.getBoundingClientRect();
-      return r.left > box.left + 60 && r.right < box.right - 60 && r.top > box.top + 90 && r.bottom < box.bottom - 60;
-    });
-    const b = all.find(x => x.dataset.verdict === 'pass') || all[0];
-    if (b) b.setAttribute('data-v', 'anchor');
-    return b ? b.dataset.verdict : null;
-  });
-  console.log('  누른 기준점:', anchor);
-  if (anchor) {
-    await click('[data-v="anchor"]', { after: 300 });
-    await until(() => !!document.querySelector('.anchor-popup'), 600, '기준점 결과');
-    await cam.shot('.anchor-popup', { margin: 50, max: 2.0, rx: 8, ry: 9, rz: -1, dur: 750, drift: { ry: -5, zoom: 0.04, dur: 5000 } });
-    await hold(500);
-    await ring('.anchor-popup .anchor-checks', 1800, 4, 2000);
-  }
+  await ring('[data-v="card1"]', 1800, 4, 1800);
 }
 
 // 8. 메모
@@ -475,9 +451,6 @@ async function memo() {
   await cut(async () => {
     await cap('');
     // 추천 동네 지도를 닫고(집 주소 지도로 돌아가기), 챗봇은 일반 질문 화면으로
-    await clickEach('.anchor-popup .facility-popup-close');
-    await A(() => document.querySelector('.recommend-map-banner .ui-button')?.click());
-    await advanceAll(16); await settleAll();
     await A(() => document.querySelector('.chat-back')?.click());
     await until(() => !document.querySelector('.recommend-map') && !!document.querySelector('.kakao-map-canvas[data-map-ready="true"]') &&
       document.querySelectorAll('.facility-map-marker, .map-cluster').length >= 4 && !!document.querySelector('.map-memo-guide'), 0, '집 주소 지도', 30000);
