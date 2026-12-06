@@ -356,7 +356,7 @@ SFX = {
     'swish': (lambda c: sfx_air(0.36, lo=300, hi=2600), 0.012, True),
     'whoosh': (lambda c: sfx_air(0.62, lo=200, hi=3600, peak=0.5), 0.025, True),
     'ding': (lambda c: notify([81, 86]), 0.04, False),
-    'chime': (lambda c: notify([74, 81, 86], gap=0.12, tail=2.2), 0.035, False),
+    'chime': (lambda c: notify([74, 81, 86], gap=0.12, tail=2.2), 0.012, False),
     # 'ring'(강조), 'pin', 'success', 'pop' 표시는 소리 없이 넘어가요
 }
 
