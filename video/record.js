@@ -362,7 +362,7 @@ async function chat() {
     await cap('');
     await cam.shot('.chat-dock', { margin: 14, max: 1.5, rx: 6, ry: 15, rz: -1.5, dur: 0, drift: { ry: -6, zoom: 0.04, dur: 3000 } });
   });
-  await progress(3, 40000);
+  await progress(3, 30000);
   await cap('chat1');
   await hold(400);
   // 입력 칸으로 크게 들어가요
@@ -402,12 +402,12 @@ async function findPlace() {
   await scroll('.chat-log', 0, 700);
   await cam.shot('.chat-recommend-start', { margin: 60, max: 2.4, rx: 7, ry: 9, rz: -1, dur: 800, drift: { ry: -4, zoom: 0.04, dur: 5000 } });
   await hold(400);
-  await ring('.chat-recommend-start', 1200, 6, 1000);
-  await click('.chat-recommend-start', { after: 500 });
+  await ring('.chat-recommend-start', 1000, 6, 800);
+  await click('.chat-recommend-start', { after: 400 });
   // 원하는 조건을 말로 적어요
   await cam.shot('.chat-input', { margin: 30, max: 2.6, rx: 10, ry: -8, rz: 1.5, dur: 750, drift: { ry: 5, zoom: 0.05, dur: 6000 } });
   await click('.chat-input textarea', { after: 150 });
-  await type('.chat-input textarea', INPUTS.find, 50);
+  await type('.chat-input textarea', INPUTS.find, 40);
   await click('.chat-input button[type="submit"]', { after: 150 });
   await cam.shot('.chat-dock', { margin: 14, max: 1.6, rx: 5, ry: 10, rz: -1, dur: 800, drift: { ry: -6, zoom: 0.04, dur: 9000 } });
   // AI가 조건을 정리해요. 되물으면 첫 번째 선택지를 골라요.
@@ -422,7 +422,7 @@ async function findPlace() {
   // 동네마다 기준점 여러 곳의 실제 경로를 확인하는 중
   if (await A(() => !!document.querySelector('.recommend-progress'))) {
     await cam.shot('.recommend-progress', { margin: 40, max: 2.3, rx: 8, ry: -8, rz: 1, dur: 700, drift: { ry: 4, zoom: 0.04, dur: 5000 } });
-    await hold(2200);
+    await hold(1700);
   }
   const done = await until(() => !document.querySelector('.recommend-progress') && document.querySelectorAll('.chat-recommend .recommend-card').length > 0, 300, '추천 결과', 480000);
   if (done) cue('ding', vt + 50);
@@ -432,24 +432,23 @@ async function findPlace() {
   await scroll('.chat-recommend', '.chat-recommend .recommend-results', 800, 8);
   await hold(900);
   await tag('.chat-recommend .recommend-card', '', 'card1');
-  await ring('[data-v="card1"] header', 1000, 4, 800);
   await ring('[data-v="card1"] .recommend-metrics', 1500, 4, 1400);
   if (await A(() => !!document.querySelector('[data-v="card1"] .recommend-reason'))) await ring('[data-v="card1"] .recommend-reason', 1300, 4, 1200);
   // 다른 추천 동네도 휙 내려 보고, 첫 번째 동네를 지도에서 봐요
   const cards = await A(() => document.querySelectorAll('.chat-recommend .recommend-card').length);
   if (cards > 1) {
-    await scroll('.chat-recommend', 99999, 1500);
-    await hold(1700);
-    await scroll('.chat-recommend', '[data-v="card1"] .recommend-actions', 900, 260);
-    await hold(1000);
+    await scroll('.chat-recommend', 99999, 1100);
+    await hold(1300);
+    await scroll('.chat-recommend', '[data-v="card1"] .recommend-actions', 700, 260);
+    await hold(750);
   }
   await tag('.chat-recommend .recommend-card .recommend-actions button', '지도에서 보기', 'zonemap');
   await cap('find4');
   await click('[data-v="zonemap"]', { after: 300 });
   await until(() => !!document.querySelector('.recommend-map .kakao-map-canvas[data-map-ready="true"]') && document.querySelectorAll('.recommend-map .anchor-marker').length > 0, 800, '추천 동네 지도', 30000);
   await cam.shot('.recommend-map-panel', { margin: 20, max: 1.5, rx: 6, ry: -9, rz: 0.8, dur: 900, drift: { ry: 5, zoom: 0.04, dur: 7000 } });
-  await hold(700);
-  await ring('.recommend-map-legend', 1200, 4, 1000);
+  await hold(500);
+  await ring('.recommend-map-legend', 900, 4, 700);
   // 조건을 충족한 기준점 하나를 눌러 실제 시간을 봐요
   const anchor = await A(() => {
     const box = document.querySelector('.recommend-map').getBoundingClientRect();
