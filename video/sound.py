@@ -34,7 +34,7 @@ import tempfile
 import numpy as np
 
 SR = 48000                         # 1초에 48000번 (영상용 표준)
-MUSIC_DB = -14.0                   # 배경 음악 크기 (dB). 0이 처음 크기, 낮출수록 작아져요. 효과음 크기는 그대로예요
+MUSIC_DB = -24.0                   # 배경 음악 크기 (dB). 0이 처음 크기, 낮출수록 작아져요. 효과음 크기는 그대로예요
 rng = np.random.default_rng(7)     # 늘 같은 소리가 나게 고정
 
 
@@ -350,13 +350,13 @@ def notify(notes, gap=0.09, tail=1.4):
 
 SFX = {
     # 소리 종류: (만드는 함수, 크기, 매번 새로 만들지)
-    'tap': (sfx_click, 0.26, True),
-    'key': (sfx_key, 0.08, True),
-    'wheel': (sfx_wheel, 0.07, True),
-    'swish': (lambda c: sfx_air(0.36, lo=300, hi=2600), 0.07, True),
-    'whoosh': (lambda c: sfx_air(0.62, lo=200, hi=3600, peak=0.5), 0.2, True),
-    'ding': (lambda c: notify([81, 86]), 0.12, False),
-    'chime': (lambda c: notify([74, 81, 86], gap=0.12, tail=2.2), 0.11, False),
+    'tap': (sfx_click, 0.2, True),
+    'key': (sfx_key, 0.05, True),
+    'wheel': (sfx_wheel, 0.06, True),
+    'swish': (lambda c: sfx_air(0.36, lo=300, hi=2600), 0.012, True),
+    'whoosh': (lambda c: sfx_air(0.62, lo=200, hi=3600, peak=0.5), 0.025, True),
+    'ding': (lambda c: notify([81, 86]), 0.04, False),
+    'chime': (lambda c: notify([74, 81, 86], gap=0.12, tail=2.2), 0.035, False),
     # 'ring'(강조), 'pin', 'success', 'pop' 표시는 소리 없이 넘어가요
 }
 
@@ -441,11 +441,7 @@ def main(video):
     gain = k * 10 ** ((-16 - lufs) / 20) if lufs is not None else k
     # 같은 배율로 섞되 음악만 MUSIC_DB 만큼 줄여요 (효과음 크기는 그대로), 튀는 곳만 살짝 눌러요 (가장 큰 곳 -1.5dB)
     mix = (m * 10 ** (MUSIC_DB / 20) + fx) * fade * gain
-    # 음악을 줄인 만큼 전체가 작아졌으니, 다 섞은 소리를 다시 재서 -17 LUFS에 맞춰요
-    write_wav(wav, np.clip(mix, -1, 1) * 0.5)
-    now = loudness(wav)
-    if now is not None:
-        mix *= 0.5 * 10 ** ((-17 - now) / 20)
+    # 음악을 줄인 뒤에 전체 크기를 다시 키우지 않아요 (다시 키우면 효과음까지 같이 커져요)
     mix = limit(mix, 10 ** (-1.5 / 20))
     write_wav(wav, mix)
     print('  소리 크기: %.1f LUFS, 가장 큰 곳 %.1f dB' % (loudness(wav), 20 * np.log10(np.max(np.abs(mix)))))
