@@ -356,49 +356,133 @@ async function places() {
   await mark('places');
 }
 
-// 7. AI 챗봇
+// 7. AI 챗봇: 질문에 답하기 → 나에게 맞는 동네 찾기
 async function chat() {
   await cut(async () => {
     await cap('');
     await cam.shot('.chat-dock', { margin: 14, max: 1.5, rx: 6, ry: 15, rz: -1.5, dur: 0, drift: { ry: -6, zoom: 0.04, dur: 3000 } });
   });
-  await progress(3, 15000);
+  await progress(3, 40000);
   await cap('chat1');
-  await hold(500);
+  await hold(400);
   // 입력 칸으로 크게 들어가요
-  await cam.shot('.chat-input', { margin: 30, max: 2.7, rx: 11, ry: 9, rz: -2, dur: 850, drift: { ry: -5, zoom: 0.05, dur: 6000 } });
+  await cam.shot('.chat-input', { margin: 30, max: 2.7, rx: 11, ry: 9, rz: -2, dur: 800, drift: { ry: -5, zoom: 0.05, dur: 6000 } });
   await click('.chat-input textarea', { after: 150 });
-  await type('.chat-input textarea', INPUTS.question, 80);
+  await type('.chat-input textarea', INPUTS.question, 70);
   await click('.chat-input button[type="submit"]', { after: 150 });
   // 대화창으로 쑥 빠지며 반대 각도로
   await cam.shot('.chat-log', { margin: 16, max: 1.95, rx: 4, ry: -10, rz: 1, dur: 800, drift: { ry: 6, zoom: 0.04, dur: 9000 } });
   await until(() => !!document.querySelector('.chat-typing'), 400);
-  await hold(900);
-  const ok = await until(() => !!document.querySelector('.chat-bubble.chat-assistant:not(.chat-typing), .chat-bubble.chat-error'), 1500, 'AI 답변', 120000);
+  await hold(700);
+  const ok = await until(() => !!document.querySelector('.chat-bubble.chat-assistant:not(.chat-typing), .chat-bubble.chat-error'), 1200, 'AI 답변', 120000);
   if (ok) cue('ding', vt + 50);
   await cap('chat2');
   // 답변 처음부터 천천히 내려 읽기
   await tagLast('.chat-log .chat-bubble.chat-user', 'q');
   await scroll('.chat-log', '[data-v="q"]', 600, 8);
-  await hold(1300);
+  await hold(1000);
   const h = await A(() => { const l = document.querySelector('.chat-log'); return l.scrollHeight - l.clientHeight - l.scrollTop; });
-  await scroll('.chat-log', 99999, Math.min(5000, Math.max(1500, h * 9)));
-  await hold(Math.min(5000, Math.max(1500, h * 9)) + 300);
+  const readMs = Math.min(3000, Math.max(1200, h * 6));
+  await scroll('.chat-log', 99999, readMs);
+  await hold(readMs + 200);
   if (await tagLast('.chat-log .chat-bubble.chat-assistant .chat-sources', 'src')) {
-    await click('[data-v="src"] summary', { after: 300 });
-    await scroll('.chat-log', 99999, 900);
-    await hold(1000);
-    await ring('[data-v="src"]', 1600, 4, 1600);
+    await click('[data-v="src"] summary', { after: 200 });
+    await scroll('.chat-log', 99999, 800);
+    await hold(800);
+    await ring('[data-v="src"]', 1300, 4, 1300);
   }
-  await cam.wide(900, { s: 0.96, rx: 5, ry: 9, rz: -0.8 });
-  await hold(500);
+  await findPlace();
   await mark('chat');
+}
+
+// 7-2. AI 챗봇: 나에게 맞는 동네 찾기 (조건을 말로 적으면 → AI가 조건 정리 → 동네마다 실제 경로 확인 → 추천 카드 → 지도)
+async function findPlace() {
+  await cap('find1');
+  // 대화창 맨 위의 '나에게 맞는 동네 찾기' 버튼
+  await scroll('.chat-log', 0, 700);
+  await cam.shot('.chat-recommend-start', { margin: 60, max: 2.4, rx: 7, ry: 9, rz: -1, dur: 800, drift: { ry: -4, zoom: 0.04, dur: 5000 } });
+  await hold(400);
+  await ring('.chat-recommend-start', 1200, 6, 1000);
+  await click('.chat-recommend-start', { after: 500 });
+  // 원하는 조건을 말로 적어요
+  await cam.shot('.chat-input', { margin: 30, max: 2.6, rx: 10, ry: -8, rz: 1.5, dur: 750, drift: { ry: 5, zoom: 0.05, dur: 6000 } });
+  await click('.chat-input textarea', { after: 150 });
+  await type('.chat-input textarea', INPUTS.find, 50);
+  await click('.chat-input button[type="submit"]', { after: 150 });
+  await cam.shot('.chat-dock', { margin: 14, max: 1.6, rx: 5, ry: 10, rz: -1, dur: 800, drift: { ry: -6, zoom: 0.04, dur: 9000 } });
+  // AI가 조건을 정리해요. 되물으면 첫 번째 선택지를 골라요.
+  const asked = () => !document.querySelector('.recommend-progress') && !!document.querySelector('.chat-recommend .recommend-options button:not([disabled])');
+  await until(() => !!document.querySelector('.recommend-progress') || !!document.querySelector('.chat-recommend .recommend-options button:not([disabled])'), 1200, '조건 정리', 90000);
+  if (await A(asked)) {
+    await click('.chat-recommend .recommend-options button', { after: 300 });
+    await until(() => !!document.querySelector('.recommend-progress'), 1000, '조건 정리 (선택지 뒤)', 90000);
+  }
+  await cap('find2');
+  await ring('.chat-recommend .recommend-conditions', 1300, 4, 1100);
+  // 동네마다 기준점 여러 곳의 실제 경로를 확인하는 중
+  if (await A(() => !!document.querySelector('.recommend-progress'))) {
+    await cam.shot('.recommend-progress', { margin: 40, max: 2.3, rx: 8, ry: -8, rz: 1, dur: 700, drift: { ry: 4, zoom: 0.04, dur: 5000 } });
+    await hold(2200);
+  }
+  const done = await until(() => !document.querySelector('.recommend-progress') && document.querySelectorAll('.chat-recommend .recommend-card').length > 0, 300, '추천 결과', 480000);
+  if (done) cue('ding', vt + 50);
+  await cap('find3');
+  // 추천 카드를 처음부터 내려 봐요
+  await cam.shot('.chat-dock', { margin: 14, max: 1.6, rx: 5, ry: -10, rz: 1, dur: 700, drift: { ry: 6, zoom: 0.04, dur: 9000 } });
+  await scroll('.chat-recommend', '.chat-recommend .recommend-results', 800, 8);
+  await hold(900);
+  await tag('.chat-recommend .recommend-card', '', 'card1');
+  await ring('[data-v="card1"] header', 1000, 4, 800);
+  await ring('[data-v="card1"] .recommend-metrics', 1500, 4, 1400);
+  if (await A(() => !!document.querySelector('[data-v="card1"] .recommend-reason'))) await ring('[data-v="card1"] .recommend-reason', 1300, 4, 1200);
+  // 다른 추천 동네도 휙 내려 보고, 첫 번째 동네를 지도에서 봐요
+  const cards = await A(() => document.querySelectorAll('.chat-recommend .recommend-card').length);
+  if (cards > 1) {
+    await scroll('.chat-recommend', 99999, 1500);
+    await hold(1700);
+    await scroll('.chat-recommend', '[data-v="card1"] .recommend-actions', 900, 260);
+    await hold(1000);
+  }
+  await tag('.chat-recommend .recommend-card .recommend-actions button', '지도에서 보기', 'zonemap');
+  await cap('find4');
+  await click('[data-v="zonemap"]', { after: 300 });
+  await until(() => !!document.querySelector('.recommend-map .kakao-map-canvas[data-map-ready="true"]') && document.querySelectorAll('.recommend-map .anchor-marker').length > 0, 800, '추천 동네 지도', 30000);
+  await cam.shot('.recommend-map-panel', { margin: 20, max: 1.5, rx: 6, ry: -9, rz: 0.8, dur: 900, drift: { ry: 5, zoom: 0.04, dur: 7000 } });
+  await hold(700);
+  await ring('.recommend-map-legend', 1200, 4, 1000);
+  // 조건을 충족한 기준점 하나를 눌러 실제 시간을 봐요
+  const anchor = await A(() => {
+    const box = document.querySelector('.recommend-map').getBoundingClientRect();
+    const all = [...document.querySelectorAll('.recommend-map .anchor-marker')].filter(b => {
+      const r = b.getBoundingClientRect();
+      return r.left > box.left + 60 && r.right < box.right - 60 && r.top > box.top + 90 && r.bottom < box.bottom - 60;
+    });
+    const b = all.find(x => x.dataset.verdict === 'pass') || all[0];
+    if (b) b.setAttribute('data-v', 'anchor');
+    return b ? b.dataset.verdict : null;
+  });
+  console.log('  누른 기준점:', anchor);
+  if (anchor) {
+    await click('[data-v="anchor"]', { after: 300 });
+    await until(() => !!document.querySelector('.anchor-popup'), 600, '기준점 결과');
+    await cam.shot('.anchor-popup', { margin: 50, max: 2.0, rx: 8, ry: 9, rz: -1, dur: 750, drift: { ry: -5, zoom: 0.04, dur: 5000 } });
+    await hold(500);
+    await ring('.anchor-popup .anchor-checks', 1800, 4, 2000);
+  }
 }
 
 // 8. 메모
 async function memo() {
   await cut(async () => {
     await cap('');
+    // 추천 동네 지도를 닫고(집 주소 지도로 돌아가기), 챗봇은 일반 질문 화면으로
+    await clickEach('.anchor-popup .facility-popup-close');
+    await A(() => document.querySelector('.recommend-map-banner .ui-button')?.click());
+    await advanceAll(16); await settleAll();
+    await A(() => document.querySelector('.chat-back')?.click());
+    await until(() => !document.querySelector('.recommend-map') && !!document.querySelector('.kakao-map-canvas[data-map-ready="true"]') &&
+      document.querySelectorAll('.facility-map-marker, .map-cluster').length >= 4 && !!document.querySelector('.map-memo-guide'), 0, '집 주소 지도', 30000);
+    await A(() => { const l = document.querySelector('.chat-log'); if (l) l.scrollTop = l.scrollHeight; });
     await cam.shot('.map-memo-guide', { s: 1.8, dx: -110, dy: 30, rx: 7, ry: 12, rz: -1, dur: 0, drift: { ry: -5, zoom: 0.04, dur: 3000 } });
   });
   await progress(4, 10000);
@@ -493,31 +577,12 @@ async function compare() {
   await mark('compare');
 }
 
-// 11. 로그인
-async function login() {
-  await cut(async () => {
-    await cap('');
-    await A(() => window.scrollTo(0, 0));
-    await cam.wide(0, { s: 0.98, rx: 6, ry: -9, rz: 0.8, drift: false });
-  });
-  await progress(7, 7000);
-  await cap('login');
-  await click('.user-menu-button', { after: 300 });
-  await cam.shot('#mb-acct-drop', { margin: 70, max: 2.05, dy: 20, rx: 10, ry: -10, rz: 1, dur: 850, drift: { ry: 8, zoom: 0.05, dur: 6000 } });
-  await hold(800);
-  await ring('#mb-acct-drop .drop-label', 2200, 6, 2200);
-  await ring('#mb-acct-drop .header-login', 900, 4, 700);
-  await ring('#mb-acct-drop .header-signup', 900, 4, 900);
-  await mark('login');
-}
-
-// 12. 메인 화면으로 돌아와 마무리
+// 11. 메인 화면으로 돌아와 마무리
 async function ending() {
-  await A(() => document.querySelector('.user-menu-button')?.click());
   await cam.shot('.menubar a[href="/"]:not(.menubar-brand)', { s: 1.9, dy: 60, rx: 8, ry: 9, rz: -1, dur: 700 });
   await hold(200);
   await click('.menubar a[href="/"]:not(.menubar-brand)', { after: 200 });
-  await S(`progress(8, 300)`);
+  await S(`progress(${PROGRESS.length}, 300)`);
   await cap('end');
   // 천천히 물러나며 처음처럼 비스듬한 전체 화면으로
   await cam.wide(1800, { s: 0.9, rx: 7, ry: 12, rz: -1.2, drift: { ry: -7, zoom: 0.03, dur: 6000 } });
@@ -647,7 +712,7 @@ function writeSrt(file) {
   const t0 = Date.now();
   try {
     // UNTIL=map 처럼 주면 그 장면까지만 찍어요 (빠른 확인용)
-    const order = [intro, openAddress, mapTour, summary, places, chat, memo, saved, compare, login, ending];
+    const order = [intro, openAddress, mapTour, summary, places, chat, memo, saved, compare, ending];
     for (const scene of order) {
       await scene();
       if (process.env.UNTIL && scene.name === process.env.UNTIL) break;
